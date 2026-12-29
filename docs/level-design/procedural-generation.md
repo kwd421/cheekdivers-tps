@@ -1,5 +1,9 @@
 # Procedural generation of shooter maps: research notes
 
+**분리 전 연구 자료** · [현재 TPS 지형](README.md)을 먼저 확인한다. 아래 작은 맵의 거리와 카메라는 당시 조건이다.
+
+[지형](#1-terrain) · [장소와 연결](#2-layout-first-generation-the-core) · [출시작 사례](#3-how-shipped-games-do-it) · [장애물](#4-cover-and-obstacle-scattering) · [검증](#5-validation-and-scoring) · [제약](#6-constraint-methods-wfc-model-synthesis-grammars) · [한계](#9-where-sources-were-thin)
+
 Scope: generating one JSON map document for a 200 × 200 m outdoor top-down / quarter-view shooter.
 The document holds a terrain height grid (2 m step), a ground-tile grid (1 m cells), and placed
 elements: walls/blocks, buildings, rocks/props, roads (polylines), a river (polyline + width),

@@ -1,6 +1,16 @@
-현행 들판의 지형과 인원, 검증 조건은 [들판 설계](../level-design/README.md)를 우선한다. 아래의 분리 전 외부 자료 경로는 출처이며 실행에 필요하지 않다.
+# 원전과 조사 찾기
 
-목적: 조사·회의·명세를 다시 하기 전에 여기서 먼저 찾는다.
+| 확인하려는 것 | 먼저 볼 곳 |
+|---|---|
+| 현재 들판, 주둔, 지형 | [현재 배치](../level-design/README.md)와 [지형 조사](../level-design/tps-field-reference.md#3-지형과-거점의-모양) |
+| 임무와 원전 영상 | [다섯 현장](../level-design/tps-field-reference.md#다섯-현장)과 [연출](../level-design/field-feel-scenes.md) |
+| 애셋·표면·색 | 사용자 첨부 원본과 [미술 방향](../../ART_DIRECTION.md), [출처 장부](../asset-sources.md) |
+| 이름·복장·세계관 | 작업 공간에 인계 자료가 있으면 `windows-source-handoff/HANDOFF.md`에서 출발한다. `python3 ~/.codex/skills/cheekdivers/scripts/context.py --repo . '모나티엄' --lore`로 원전 단서를 찾는다. |
+
+원전의 장면과 시각, 우리 각색, 확인 안 된 수치를 분리한다. 아래 옛 경로와 제목에 들어간 FINAL은 당시 기록이다. 파일 목록만 있으면 관찰한 자료로 쓰지 않는다.
+
+## 분리 전 자료 경로
+
 경로 표기: `REEDLINE-작업파일/...`은 `C:/Users/Fleurdelys/Downloads/REEDLINE-작업파일/...`을 뜻한다.
 
 | 주제 | 파일/폴더 | 한 줄 내용 |

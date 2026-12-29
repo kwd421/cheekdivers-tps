@@ -1,11 +1,20 @@
-# REEDLINE — 이미 있는 기능
+# 현재 TPS 기능 찾기
 
-현재 기준은 [들판 설계](../level-design/README.md), [실행 안내](../../README.md)와 실제 `dist/js/`다. 2026-12-29에 정적 시험 맵, 타 모드의 인벤토리와 진행 규칙, 모드 선택 UI를 삭제했다. 개발용 지도 설명과 아래 분리 전 인덱스는 해당 함수가 남아 있는지 확인한 뒤 사용한다.
+아래 경로는 `dist/js/` 기준이다. 작업하는 동작과 그 동작을 부르는 쪽을 같이 검색한다. [API](../ENGINE_API.md)와 분리 전 기록은 함수가 실제로 남아 있을 때만 참고한다.
 
-새 기능 작업 전에 기능명·동의어와 아래 코드 위치부터 찾고 기존 시스템을 늘린다. 파일 경로는 별도 표시가 없으면 `dist/js/` 기준이다. 사용법·공용 API는 [ENGINE_API.md](../ENGINE_API.md) 참조.
-`문서`는 `dist/maps/`의 schemaVersion 1 JSON, `map`은 맵 팩토리 반환값, `팩`은 콘텐츠 팩 레코드다. `API`는 코드 연결이 필요하며 JSON 키만으로 자동 실행되지 않는다. 현재 작업 사본의 구현을 확인했다.
+| 플레이어가 보는 것 | 먼저 열 코드 |
+|---|---|
+| 이동, 달리기, 지도, 좌석 | `rules/game/move-command.js` · `content/settings/settings.js` · `rules/actors/player-controller.js` |
+| 들판의 주둔지, 경계, 기지 도면 | `content/maps/mapgen/hd2/{stamps,gen-plan,gen-ground}.js` · `content/maps/mapgen/hd2-field-parts.js` |
+| 경비, 생활관 출동, 순찰 | `content/maps/mapgen/{site-squads,site-guards}.js` · `rules/ai/{barracks,patrol-squads}.js` |
+| 건물, 울타리, 잔해, 표면 | `view/world/map-field.js` · `view/world/geometry/{factory-paint,field-wreck}.js` · `view/world/wreck-part.js` |
+| 시야, 사격, 지원, 파괴 | `rules/game/sight.js` · `rules/combat/{enemy-range-attack,support-sentries}.js` · `view/combat/wreck-fx.js` |
+| 임무, 운반, 인계, 귀환 | `rules/campaign/job-cargo.js` · `view/campaign/work-control.js` · [다섯 현장](../level-design/tps-field-reference.md#다섯-현장) |
+| 갑판과 출격, 장비와 협동 | `view/game/screen-flow.js` · `rules/inventory/session.js` · [협동](../../server/signal/README.md) |
 
-플레이어가 보는 화면·소리·조작이 바뀌면 먼저 [공용 game-feel](skills/game-feel/SKILL.md)과 [이 게임의 장면별 요구](../level-design/field-feel-scenes.md)를 적용한다. 입력에서 다음 조작까지 이어서 확인한다.
+## 분리 전 상세 기록을 찾을 때
+
+아래는 2026-12-29 분리 전 표다. 시험 맵, 모드 선택, 옛 인벤토리와 저장 규칙은 현행 기능이 아니다. `rg -n '검색어' docs/agents/features.md`로 먼저 행을 찾고 주변 항목만 읽는다.
 
 ## 지면 표시
 

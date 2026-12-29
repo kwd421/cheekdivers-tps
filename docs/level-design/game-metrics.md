@@ -1,5 +1,7 @@
 # Game metrics for level design (measured from the code, 2026-11-16)
 
+**분리 전 측정** · 당시 카메라와 적, 거리를 [현재 TPS](README.md)의 조정값으로 쓰지 않는다. 현행 데이터와 해당 빌드에서 다시 잰다.
+
 Every number here was read from `dist/js` (file in brackets). The research notes
 (`shooter-level-design.md`) assumed a 30 m view and 5 m/s; the real game is
 tighter. **Design from this file, not from those assumptions.**

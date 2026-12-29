@@ -1,5 +1,7 @@
 # Shooter level design: research notes for 200 × 200 m test maps
 
+**분리 전 연구 자료** · [현재 TPS 지형](README.md)을 먼저 확인한다. [탈출형](#part-1--extraction-shooters) · [무리와 임무](#part-2--top-down-horde-and-mission-shooters) · [수치의 한계](#part-3--general-rules-with-numbers-where-sources-give-them)
+
 Scope: a top-down / quarter-view 3D shooter. The camera sits above the player, who sees about 25–35 m around them and runs at about 5 m/s. AI enemies patrol, hear shots and take cover. Maps are built from terrain height, walls, cliffs, rocks, water, containers, houses, roads and vegetation.
 
 Labels used in this file:

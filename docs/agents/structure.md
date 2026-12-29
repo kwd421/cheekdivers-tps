@@ -2,6 +2,12 @@
 
 2026-12-29부터 이 프로젝트는 협동 3인칭 전용이다. `content/games/shoulder.js`가 실행 규칙과 시작 장비를 정한다. 들판은 `content/maps/mapgen`에서 만들고 `view/world/map-field.js`에서 그린다. `rules/game/move-command.js`의 입력을 갑판, 야외, 협동 예측이 공유한다. `rules/inventory/session.js`가 소지품과 출격을 관리한다. 개발 도구는 공개 빌드에 포함하지 않는다.
 
+## 지금 수정할 곳
+
+- `dist/js/content`는 데이터와 맵 생성, `rules`는 시뮬레이션과 판정, `view`는 화면과 음향, `engine`은 게임에 독립적인 서비스를 맡는다. [기능별 진입점](features.md)과 [작업 규칙](rules.md)을 따른다.
+- `tools/tests`는 동작 계약, `tools/headless`는 브라우저 관찰, `server/signal`은 방 연결을 다룬다. [실행 명령](commands.md)과 [협동 서버](../../server/signal/README.md)를 확인한다.
+- 분리 과정은 [변경한 파일](#2026-12-29에-나눈-파일과-이유)에 남겼다. 아래 옛 구조는 해당 함수가 남아 있는지 확인한 뒤 참고한다.
+
 ## 분리 전 구조와 프레임 순서 기록
 
 [AGENTS.md](../../AGENTS.md) 목차에서 연결. 기능별 위치는 [features.md](features.md), 공용 함수 사용법은 [ENGINE_API.md](../ENGINE_API.md).

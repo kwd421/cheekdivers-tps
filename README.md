@@ -27,6 +27,8 @@ python3 -m http.server 8733 --bind 127.0.0.1 --directory deploy
 
 ## 어디서 수정하나
 
+[작업 순서](AGENTS.md)에서 관련 자료만 골라 보고 [검수 기준](docs/agents/review.md)으로 같은 장면을 비교한다. 분리 전 기록은 조사용이다.
+
 | 작업 | 시작점 |
 |---|---|
 | 기획과 지형 생성 | [들판 설계](docs/level-design/README.md) · [원전과 사용자 정정](docs/level-design/tps-field-reference.md) |

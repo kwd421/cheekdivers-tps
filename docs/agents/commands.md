@@ -1,9 +1,11 @@
 # TPS 작업 명령
 
-루트에서 Node 24와 `npm ci`로 준비한다. 개발 서버에 개발 API가 포함된 파일을 사용할 때는 루프백에만 연결한다.
+TPS 루트에서 Node 24를 사용한다. 새 사본은 `npm ci`로 준비한다. 개발 서버에 개발 API가 포함된 파일을 사용할 때는 루프백에만 연결한다.
 
 | 목적 | 명령 |
 |---|---|
+| 작업판과 미반영 변경 | `git status -sb` 및 `git log --oneline -15` |
+| 위치·호출자 찾기 | `python3 ~/.codex/skills/cheekdivers/scripts/context.py --repo . 주둔지` 또는 `rg -n "barracks" dist/js tools/tests` |
 | 실제 배포 폴더 만들기 | `npm run build` |
 | 로컬에서 공개판 열기 | `python3 -m http.server 8733 --bind 127.0.0.1 --directory deploy` |
 | 개발용 빌드 | `node build.mjs --dev-api` |
@@ -18,3 +20,5 @@
 개발 빌드에서는 `node tools/headless/tps-play.mjs`로 갑판에서 출발해 이동과 지도를 확인한다. `node tools/headless/coop.mjs`는 네 명의 쓰러짐과 복귀 동기화를 검사한다. `node tools/headless/draw-batching.mjs --guard`는 기본 장면, 거점, 교전, 폭발 장면의 호출과 객체 생성을 잰다. 프레임 비교 때는 다른 브라우저 검사를 동시에 돌리지 않는다.
 
 브라우저 검사는 빌드 폴더를 공유한다. 전체 검사 중에 빌드를 바꾸지 않는다. 개발 빌드는 배포 폴더를 지운다. 수동 확인이 끝나면 다시 `npm run build`를 실행하고 공개할 파일에는 개발 API와 원본 설계 파일이 없는지 확인한다.
+
+[판정 방법](review.md)에서 확인 범위를 고른다. 도구가 정상 종료했어도 비교 위치나 소리, 손맛은 실제 자료로 확인한다.

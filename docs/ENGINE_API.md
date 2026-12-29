@@ -1,5 +1,16 @@
 # REEDLINE engine and library API
 
+## 현재 TPS에서 이 색인을 쓰는 법
+
+먼저 [작업별 기능](agents/features.md)에서 경로를 찾는다. `rg -n '함수명' dist/js docs/ENGINE_API.md`로 **실제 선언과 호출**을 확인하고 일치하는 절을 읽는다. 아래 자료는 분리 전 계약도 보존한다. 옛 모드의 ID, 키와 예시를 현재 코드에 추가하지 않는다.
+
+- [월드 생성](#world-building) · [공간 질의](#queries) · [지면 투영](#ground-projections) · [상호작용](#interaction)
+- [캐릭터](#actors) · [적](#enemies) · [전투](#combat) · [협동 전송](#협동-출격-전송)
+- [표시 객체](#runtime-render-objects) · [툰 재질](#toon-shading) · [소리](#audio-viewaudioworld-audiojs-worldaudio) · [프레임](#frame-and-lifecycle)
+- [검사 도구](#testing-and-tools) · [유틸리티](#utilities) · [HUD](#hud-and-ui)
+
+## 분리 전 계약과 이후 변경 이력
+
 This is the pre-split design index. Only the third-person game ships here. Check the signature in this repository and [the TPS field guide](level-design/README.md) before extending an existing path. Older map modes, lobby selection and the shared progression inventory have been retired.
 
 What the shared systems offer and how to call them. Read this before adding a
@@ -1679,18 +1690,13 @@ sets its radius to the home site's radius plus 15 m.
 `enemySpawn.mob` becomes `route.mob`, a shared response key for all marching
 groups at one site. The key defaults to `route.group` for independent patrols.
 Unkeyed routes stay independent. Departure spacing still uses `route.group`.
-`enemySpawn.profile` is laid over the role's (as a patrol member's `profile`); the site
-guards of the top-down generated field are `content/maps/mapgen/site-guards.js` (post slots
-`scav`, `guard`, `marksman`, `foreman`). The third-person field's sites hold squads instead
-(`content/maps/mapgen/site-squads.js` `siteSquads`): `SITE_SQUADS` squads a site kind
-(objective and fortress 2, outpost and nest 1), each drawn from the faction's patrol squads at
-the field's difficulty until it holds 3 (at most 7), each member its own unit's profile and the
-squad's `group`; the squads marked `heavy` stand at the kinds `HEAVIES_FROM` names from its
-difficulty (objective 1, fortress 7). Its squads are the faction's `patrolsHd2` (Helldivers 2's:
-3-6 infantry, sometimes one medium first; `scale: 10`), at the map's difficulty on 1-10:
-`fieldCombat(faction, difficulty, scale)` reads every table on that scale (`onScale`: a table's
-own `scale`, HD1's 15 when unset, read straight onto it; `HD1_LEVELS`, `HD2_LEVELS`). Its document has no
-`enemyRules.roles` (no site slots), so no unit is laid over another's.
+`enemySpawn.profile` is laid over the role's (as a patrol member's `profile`). TPS uses
+`content/maps/mapgen/site-squads.js` → `placeSquads(f, grid, facilities, difficulty)`.
+It reads the faction's `garrisonsHd2[difficulty]`, choosing the outpost roster by tier.
+`SITE_SQUADS` is a fallback, **not** the machine faction's difficulty-five roster.
+Individual post slots from older maps do not determine the TPS squad size.
+`hd2-field.js` records positions in `patrolWaves.posts` including roadside crews.
+A roadside crew has no named landmark. Recheck both lists and the actual map UI.
 The third-person generator uses a faction's optional `reinforcementHd2` in place of
 `reinforcement`. Both use the same pool format and difficulty conversion. The machine
 faction changes one slot from `bulwark` to `shieldbearer`, keeping its order and group size.
