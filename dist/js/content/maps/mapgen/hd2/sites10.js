@@ -36,6 +36,7 @@ export function reserveSites(map, seed, macro) {
 // Both the tyre marks and the clear ground outside use these coordinates.
 export function gatesOf(s) {
   const gates = [];
+  if (!s.grid.length) return gates;
   for (const side of [-1, 1]) for (const horizontal of [true, false]) {
     const edge = side < 0 ? 0 : (horizontal ? s.h : s.w) - 1;
     const line = horizontal ? s.grid[edge] : s.grid.map(row => row[edge]);
@@ -62,12 +63,11 @@ function siteRelief(s, noise, x0, y0, width, rows, H) {
   const ground=new Float32Array(width*rows);
   const cx=s.x0+s.w-x0, cy=s.y0+s.h-y0;
   const tilt=noise(s.cx*.012,s.cy*.012);
-  const sin=Math.sin(s.quarter*Math.PI/2), cos=Math.cos(s.quarter*Math.PI/2);
   // Include the rear wall of the market and the outer footing of the press.
   const apronEdge=(x,z)=>Math.max(Math.abs(x)-16.5,Math.abs(z)-14.5);
   function lift(x,z) {
     const grain=noise((x+s.cx)/19,(z+s.cy)/16);
-    if ((s.keep || s.role==="objective") && s.mirror) x=-x;
+    if (s.mirror) x=-x;
     if (s.keep) {
       // One shoulder follows the line of the quarters, the other side
       // drops behind the workshop. Keep the working area and lorry flat.
@@ -80,22 +80,14 @@ function siteRelief(s, noise, x0, y0, width, rows, H) {
       const slope=yard+1.3*grain-1.7*smoothstep(14,37,-x)*smoothstep(3,26,z);
       return s.keep+lerp(slope,-3.55*ramp,arc*ramp)*smoothstep(.4,13,apronEdge(x,z));
     }
-    if (s.role==="objective") {
-      const ridge=(1-smoothstep(-24,5,z+.69*x+grain*4));
-      return smoothstep(.4,13,apronEdge(x,z))*((s.shelf+1.65)*ridge-1.94+1.45*grain);
-    }
-    // Each outpost's long high side rotates with the sleeping/work bays.
-    // Lower gate, level cross-aisle, short rise to the second workplace.
-    const u=(cos*x+sin*z)*(s.mirror ? -1 : 1), v=cos*z-sin*x;
-    const run=Math.min(13,.83*Math.min(s.w,s.h));
-    const shoulder=v+u*(.38+.19*tilt)+grain*1.9;
-    return s.shelf*(.8-smoothstep(-run,run,shoulder))+.65*grain;
+    const ridge=1-smoothstep(-24,5,z+.69*x+grain*4);
+    return smoothstep(.4,13,apronEdge(x,z))*((s.shelf+1.65)*ridge-1.94+1.45*grain);
   }
   for (let j=0;j<rows;j++) for (let i=0;i<width;i++)
     {
       const x=i+.5-cx, z=j+.5-cy;
       const outside=apronEdge(x,z)-.5;
-      const blend=(s.keep || s.role==="objective") ? smoothstep(0,22,outside)*.31 : 0;
+      const blend=smoothstep(0,22,outside)*.31;
       const edge=H[(y0+j)*N+x0+i]-s.baseH;
       const desired=lift(x,z);
       ground[j*width+i]=desired+clamp(edge-desired,-5,5)*blend;
@@ -112,7 +104,7 @@ function siteRelief(s, noise, x0, y0, width, rows, H) {
       if (fixed[k]) continue;
       const gap=Math.hypot(Math.max(0,Math.abs(dx+.5)-w),Math.max(0,Math.abs(dz+.5)-d));
       let shoulder=1-smoothstep(.75,4.9,gap);
-      if (gap>.75 && (s.keep || s.role==="objective")) {
+      if (gap>.75) {
         // Stop the embankment of the next shed at the machine apron.
         // The right-hand footing of the broadcast tower reaches 15.6 m.
         const edge=apronEdge(x+dx+.5-cx,y+dz+.5-cy);

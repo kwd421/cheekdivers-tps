@@ -24,78 +24,17 @@ function yard(w,h,parts) {
   return grid.map(row=>row.join(''));
 }
 
+// Map markers and squad ranges only. No ground or structures.
+const post = (label, w, h, tier) => ({ label, w, h, tier, kind: 'outpost', flat: 0 });
 const T = {
-  outpost_fort: {
-    label: 'Outpost', kind: 'outpost', floor: '#9b9a92', flat: 1,
-    rows: [
-      'T####.g.####T',
-      '#...........#',
-      '#..c.....c..#',
-      '#...........#',
-      '#....bbb....#',
-      'g....bbb....g',
-      'g...........g',
-      'g..c........g',
-      '#...........#',
-      '#....s.s....#',
-      '#...........#',
-      '#...........#',
-      'T####.g.####T',
-    ],
-  },
-  // Small patrol stops keep two sides open. "=" is see-through wire here.
-  outpost_workshop: {
-    label: '정비소', shelf: 3.6, tier: 1, kind: 'outpost', floor: '#a59473', flat: 1, wire: true,
-    rows: yard(16,13,[
-      ['=',2,0,6],['w',3,1,5,3],['p',11,2,2,2],['c',10,3],
-      ['=',0,2,1,4],['g',0,6,1,3],['l',5,5,2],['l',10,7,1,2],
-      ['=',14,5,1,5],['l',2,10,2],['g',6,12,4],['=',10,11,4],
-    ]),
-  },
-  outpost_pump: {
-    label: '펌프장', shelf: 3.7, tier: 1, kind: 'outpost', floor: '#a59473', flat: 1, wire: true,
-    rows: yard(15,13,[
-      ['=',3,0,9],['i',2,3],['i',3,2],['i',4,3],['q',7,2,5,3],
-      ['=',13,2,1,4],['g',14,6,1,3],['l',8,6,2],['c',9,7],
-      ['=',1,6,1,4],['p',3,8,2,2],['l',11,9,1,2],['g',6,12,4],
-    ]),
-  },
-  outpost_watch: {
-    label: '관측소', shelf: 2.1, tier: 0, kind: 'outpost', floor: '#a59473', flat: 1, wire: true,
-    rows: yard(11,9,[
-      ['=',3,0,5],['T',7,2],['p',3,2,2,2],['l',6,5,2],['c',2,6],
-      ['=',1,3,1,3],['g',10,4,1,3],['g',3,8,3],
-    ]),
-  },
-  outpost_depot: {
-    label: '적재장', shelf: 3.6, tier: 1, kind: 'outpost', floor: '#a59473', flat: 1, wire: true,
-    rows: yard(16,13,[
-      ['=',4,0,7],['q',3,2,5,3],['l',10,3,2],['c',11,4],
-      ['g',0,6,1,3],['l',5,6,1,2],['l',6,7,2],['=',14,4,1,6],
-      ['w',10,8,3,2],['p',2,9,2,2],['g',6,12,4],['=',10,11,3],
-    ]),
-  },
-  // Two different roadside stops, one off the shoulder and the other
-  // with supplies under the awning. Neither spans the through road.
-  sentry: {
-    label: '간이 초소', kind: 'outpost', tier: 0, shelf: 1.4, floor: '#a59473', flat: 1, wire: true,
-    rows: yard(7,6,[['p',1,1,2,2],['l',4,2,2],['s',1,4],['g',3,5,3]]),
-  },
-  weighbridge: {
-    label: '검문소', kind: 'outpost', tier: 0, shelf: 1.8, floor: '#a59473', flat: 1, wire: true,
-    rows: yard(8,6,[['p',4,1,2,2],['c',3,1],['s',1,3],['s',2,3],['l',6,3,1,2],['g',3,5,3]]),
-  },
-  // Upper barracks and a lower loading apron across a short patrol beat.
-  motor_pool: {
-    label: '차량 정비대', kind: 'outpost', tier: 2, shelf: 3.9, floor: '#a59473', flat: 1, wire: true,
-    rows: yard(22,18,[
-      ['q',4,1,6,3],['=',11,1,6],['w',14,3,5,3],['i',19,4],['i',19,5],
-      ['p',1,4,2,2],['=',1,7,1,3],['g',0,10,1,4],['s',4,9],['s',5,9],
-      ['l',7,6,3],['l',9,7,1,2],['c',8,7],['T',19,8],['=',20,7,1,5],
-      ['w',3,13,4,2],['l',14,11,1,3],['c',15,12],['l',8,13,2],
-      ['g',9,17,4],['p',15,14,2,2],['=',17,15,3],['=',6,16,3],
-    ]),
-  },
+  outpost_fort: post('Outpost', 13, 13),
+  outpost_workshop: post('정비소', 16, 13, 1),
+  outpost_pump: post('펌프장', 15, 13, 1),
+  outpost_watch: post('관측소', 11, 9, 0),
+  outpost_depot: post('적재장', 16, 13, 1),
+  sentry: post('간이 초소', 7, 6, 0),
+  weighbridge: post('검문소', 8, 6, 0),
+  motor_pool: post('차량 정비대', 22, 18, 2),
   // The upper end is a service ridge. A loading cut separates two occupied
   // terraces. The truck and foot traffic share the southern bend.
   citadel: {
@@ -299,14 +238,15 @@ const T = {
   },
 };
 for (const [k, t] of Object.entries(T)) {
+  t.id = k;
+  if (!t.rows) continue;
   const w = t.rows[0].length;
   for (const r of t.rows) if (r.length !== w) throw new Error(`stamp ${k}: ragged row "${r}" (${r.length} != ${w})`);
-  t.id = k; t.w = w; t.h = t.rows.length;
+  t.w = w; t.h = t.rows.length;
 }
 export const TEMPLATES = T;
-export const POI_VARIANTS = ['poi_crates', 'poi_pump', 'poi_watch', 'poi_yard'];
 export const OUTPOST_VARIANTS = ['outpost_workshop', 'outpost_pump', 'outpost_watch', 'outpost_depot'];
-
+export const POI_VARIANTS = ['poi_crates', 'poi_pump', 'poi_watch', 'poi_yard'];
 export function rotateRows(rows, quarter, mirror) {
   let g = rows.map(r => r.split(''));
   if (mirror) g = g.map(r => r.slice().reverse());
@@ -323,7 +263,7 @@ export function rotateRows(rows, quarter, mirror) {
 const RUNS = new Set(["#", "=", "T", "b", "O", "q", "p", "l", "w"]);
 export function visitParts(s,block) {
   const used=s.grid.map(row=>row.map(()=>false));
-  for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
+  for (let j = 0; j < s.grid.length; j++) for (let i = 0; i < s.w; i++) {
     const ch = s.grid[j][i];
     if (used[j][i] || !SOLID.has(ch)) continue;
     let across = 1, along = 1;

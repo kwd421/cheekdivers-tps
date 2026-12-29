@@ -274,8 +274,7 @@ export function dirt(f, map) {
         // Leave intact wedges of turf behind the sheds and along the bank.
         const a=s.x0+s.w+x, b=s.y0+s.h+z;
         const service=s.stores.some(([mx,my])=>Math.hypot(a-mx,b-my)<4.5);
-        const lobby=s.role==="objective" || s.keep;
-        const apron=lobby ? Math.hypot(x/(s.keep?13.6:11.7),z/(s.keep?10.8:10)) : Math.hypot(x/(s.w*.74),z/(s.h*.68));
+        const apron=Math.hypot(x/(s.keep?13.6:11.7),z/(s.keep?10.8:10));
         const route=!s.lanes && s.gates.some(({x:gx,y:gy})=>{
           const ex=gx-s.x0-s.w, ez=gy-s.y0-s.h, k=(x*ex+z*ez)/(ex*ex+ez*ez);
           return k>=0 && k<=1.1 && Math.hypot(x-ex*k,z-ez*k)<2.95;

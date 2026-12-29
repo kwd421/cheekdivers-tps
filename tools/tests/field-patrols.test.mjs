@@ -8,16 +8,23 @@ import { fieldFromDocument, walkGrid } from "../../dist/js/content/maps/mapgen/f
 import { clear } from "../../dist/js/content/maps/mapgen/field-checks.js";
 import { patrolRegion } from "../../dist/js/rules/ai/spawn-placement.js";
 
-test("small workplaces have no fortified perimeter and a stamp never adds rocks to a field", () => {
+test("post markers have no structures, footprint or gates, and stamps add no rocks", () => {
   assert.ok(!OUTPOST_VARIANTS.includes("outpost_fort"));
   for (const [name, stamp] of Object.entries(TEMPLATES)) {
-    assert.doesNotMatch(stamp.rows.join(""), /[nr]/, name);
-    if (OUTPOST_VARIANTS.includes(name)) assert.doesNotMatch(stamp.rows.join(""), /[s#]/, name);
+    if (stamp.kind === "outpost" && !stamp.keep) {
+      assert.equal(stamp.rows, undefined, name);
+      assert.equal(stamp.floor, undefined, name);
+      assert.equal(stamp.flat, 0, name);
+    } else assert.doesNotMatch(stamp.rows.join(""), /[nr]/, name);
   }
   const map = hd2Map(3, { planet: "temperate", difficulty: 5, preview: false });
   assert.equal(map.stamps.filter(s => s.type === "outpost_fort").length, 1);
   const small = map.stamps.filter(s => OUTPOST_VARIANTS.includes(s.type));
   assert.equal(new Set(small.map(s => s.type)).size, small.length);
+  for (const site of map.stamps.filter(s => s.role === "outpost")) {
+    assert.deepEqual(site.gates, []);
+    assert.equal(map.stampId.includes(site.id), false);
+  }
   const doc = hd2FieldDocument(3);
   assert.equal(doc.generator.seed, map.seed);
   const rocks = doc.entities.filter(e => e.look === "stones").flatMap(e => e.parts.filter(p => p[5]));
@@ -48,7 +55,7 @@ for (const [planet, difficulty] of [["temperate", 5], ["desert", 1], ["frozen", 
 }
 
 test("the fort and relay gate markings track the actual openings after rotation and reflection", () => {
-  for (const [type, count] of [["outpost_fort", 4], ["objective", 3], ["objective_yard", 3], ["objective_shelf", 2],
+  for (const [type, count] of [["objective", 3], ["objective_yard", 3], ["objective_shelf", 2],
     ["extract", 3], ["compound", 3], ["citadel", 3]]) {
     for (const mirror of [true, false]) for (let turn = 0; turn < 4; turn++) {
       const grid = rotateRows(TEMPLATES[type].rows, turn, mirror), h = grid.length, w = grid[0].length;
@@ -67,7 +74,7 @@ test("the fort and relay gate markings track the actual openings after rotation 
   }
 });
 
-test("workshop pads share a grade while the guard posts step across the slope", () => {
+test("workshop pads share a grade and field markers retain their guard units without structures", () => {
   const doc=hd2FieldDocument(930,{job:"press",faction:"machine"});
   const f=fieldFromDocument(doc), buildings=f.of("block");
   assert.equal(doc.generator.seed,930);
@@ -83,12 +90,11 @@ test("workshop pads share a grade while the guard posts step across the slope", 
         assert.ok(Math.abs(f.h(part.x+u*part.w/2,part.z+v*part.d/2)-y)<.03,part.look);
     }
   }
-  for (const place of f.of("landmark").filter(e=>e.siteKind==="outpost")) {
-    const near=buildings.filter(p=>Math.hypot(p.x-place.x,p.z-place.z)<24);
-    assert.ok(near.some(p=>p.look==="booth" && p.breakable?.collapse==="building"));
-    const rise=[];
-    for(let i=-5;i<=5;i++) for(let j=-5;j<=5;j++) rise.push(f.h(place.x+i,place.z+j));
-    assert.ok(Math.max(...rise)-Math.min(...rise)>.21,place.name);
+  const posts=doc.patrolWaves.posts.filter(p=>!f.of("landmark").some(l=>l.type==="objective" && l.x===p.x && l.z===p.z));
+  assert.equal(posts.length,5);
+  for (const place of posts) {
+    assert.ok(f.of("enemySpawn").some(e=>e.patrolArea?.x===place.x && e.patrolArea.z===place.z));
+    assert.ok(!buildings.some(b=>b.breakable && Math.hypot(b.x-place.x,b.z-place.z)<7));
   }
   const fort=f.of("landmark").find(e=>e.siteKind==="fort");
   assert.ok(f.h(fort.x,fort.z-32)-f.h(fort.x,fort.z+32)>3);

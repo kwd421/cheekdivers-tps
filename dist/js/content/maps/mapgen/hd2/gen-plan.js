@@ -173,6 +173,8 @@ export function step2(map, S) {
 // ---------------------------------------------------------------- step 3: stamps
 function transformStamp(tplId, cx, cy, quarter, mirror) {
   const tpl = TEMPLATES[tplId];
+  if (!tpl.rows) return { ...tpl, type: tplId, cx, cy, quarter, mirror, grid: [], stores: [],
+    x0: Math.round(cx - tpl.w), y0: Math.round(cy - tpl.h), R: Math.max(tpl.w, tpl.h) * STAMP_CELL * .54 };
   const grid = rotateRows(tpl.rows, quarter, mirror);
   const h = grid.length, w = grid[0].length;
   const x0 = Math.round(cx - w), y0 = Math.round(cy - h), stores = [];
@@ -364,7 +366,7 @@ export function step3(map, S, objectiveStamp) {
   // rasterise
   const stampId = new Int16Array(N * N).fill(-1), stampCode = new Uint8Array(N * N), stampCh = new Uint8Array(N * N);
   for (const s of stamps) {
-    for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
+    for (let j = 0; j < s.grid.length; j++) for (let i = 0; i < s.w; i++) {
       const ch = s.grid[j][i]; if (ch === ' ') continue;
       for (let dy = 0; dy < STAMP_CELL; dy++) for (let dx = 0; dx < STAMP_CELL; dx++) {
         const x = s.x0 + i * STAMP_CELL + dx, y = s.y0 + j * STAMP_CELL + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue;
