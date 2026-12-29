@@ -106,7 +106,7 @@ async function run(players, dist) {
       await g.key("KeyW", false);
       if (g !== host) assert.ok(await g.evaluate("!!reedline.worker.query.physics?.physics"), "guest physics world");
     }
-    // A guest opens only their own chart. Its marker, including (0,0),
+    // A guest opens only their own chart. The off-centre marker
     // must replicate to every seat and clearing it must follow the same path.
     await guest.tap("Tab");
     await guest.until('!!document.querySelector(".round-map:not([hidden])")', "guest chart");

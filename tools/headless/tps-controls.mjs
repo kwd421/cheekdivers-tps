@@ -53,7 +53,23 @@ export function tpsControls(game, visitDeck) {
   }
   async function tap(code) { await key(code, true); await key(code, false); }
   async function mapPin() {
-    const point = await evaluate("({x: innerWidth / 2, y: innerHeight / 2})");
+    // A DOM marker can exist while the entire chart lies below the viewport.
+    const point = await evaluate(`(() => {
+      const chart = document.querySelector(".round-map:not([hidden])"), rect = chart.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1 || rect.left < 0 || rect.top < 0 ||
+          rect.right > innerWidth || rect.bottom > innerHeight) return null;
+      const paper = chart.querySelector(".chart-paper").getBoundingClientRect();
+      return { x: Math.round(paper.left + .62 * paper.width), y: Math.round(paper.top + .56 * paper.height) };
+    })()`);
+    if (!point) throw new Error("Chart outside viewport");
+    if (!await evaluate("!!document.pointerLockElement")) {
+      await send("Input.dispatchMouseEvent", { type:"mouseMoved", ...point });
+      await until(`(() => {
+        const cursor = document.querySelector(".round-map-cursor").getBoundingClientRect();
+        return Math.abs(cursor.left + cursor.width / 2 - ${point.x}) < 2 &&
+          Math.abs(cursor.top + cursor.height / 2 - ${point.y}) < 2;
+      })()`, "map cursor follows mouse", 3000);
+    }
     for (const type of ["mousePressed", "mouseReleased"])
       await send("Input.dispatchMouseEvent", { type, ...point, button: "left", modifiers: 1, clickCount: 1 });
   }

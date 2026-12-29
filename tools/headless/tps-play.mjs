@@ -68,6 +68,10 @@ try {
   await until('__reedlineRaid.player.pinX != null && !!document.querySelector(".round-map-pin:not([hidden])")', "visible pin");
   const pin = await evaluate("[__reedlineRaid.player.pinX, __reedlineRaid.player.pinZ]");
   assert.ok(pin.every(Number.isFinite));
+  assert.ok(await evaluate(`(() => {
+    const r = document.querySelector(".round-map-pin:not([hidden]) b").getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+  })()`), "numbered pin inside viewport");
   await shot("pin");
   await game.mapPin();
   await until('__reedlineRaid.player.pinX == null && !document.querySelector(".round-map-pin:not([hidden])")', "cleared pin");
