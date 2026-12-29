@@ -1,0 +1,11 @@
+Fire flipbook textures (flame.png, smoke.png, smoke-outline.png)
+
+From "Unity URP VFX - Fire Toon Particle" by Wallcoeur,
+https://wallcoeur.itch.io/unity-urp-vfx-fire-toon-particle
+Terms on that page: "You can use it in all your projects! BUT you may not
+resell the assets!" Scaled to 768 px greyscale for REEDLINE.
+
+Hit sweet pieces (dist/assets/vfx/candy/*-N.png)
+
+Cut from the 마카롱/왕사탕/별사탕/돌사탕 icons the user supplied (2026-11-02),
+trimmed and scaled to 128 px for REEDLINE.

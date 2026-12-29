@@ -1,0 +1,115 @@
+/* ==== UI kit =============================================================
+   One set of tokens and components for every screen. Containers own the
+   spacing between children (gap), components own their inner margin
+   (padding); nothing positions itself with ad-hoc margins.
+     tokens      --ui-*  sizes, --ui-* colours
+     .ui-panel   framed panel: fill, edge, radius, inner margin
+     .ui-section-head  title row at the top of a panel section
+     .ui-bar     load bar (track + fill + light and danger lines)
+     .ui-menu    item action menu
+     buttons / selects inside a kit screen share one look; .ui-primary is the
+     light call-to-action.
+   ======================================================================== */
+:root{
+  --ui-screen-pad:16px;--ui-pad:12px;--ui-border:2px;--ui-gap:10px;--ui-section-gap:16px;
+  --ui-cell:60px;--ui-cell-gap:4px;--ui-gear-gap:12px;--ui-slot:58px;--ui-slot-small:42px;--ui-radius:14px;--ui-radius-sm:9px;
+  --ui-panel:rgba(20,38,58,.91);--ui-panel-2:rgba(13,27,40,.94);--ui-edge:#4f7d99;--ui-drop:#070f17;
+  --ui-head:#0f3434;--ui-cell-fill:#0f2030;--ui-cell-edge:#2c4c63;
+  --ui-ink:#fffaf0;--ui-ink-strong:#fffdf2;--ui-sub:#c0d0dd;--ui-muted:#93aab7;
+  --ui-button:linear-gradient(180deg,#1b5352,#123d3e);--ui-button-hover:linear-gradient(180deg,#22625f,#174a4a);
+  --ui-primary:#e9eef2;--ui-primary-edge:#8299a8;--ui-primary-ink:#2b1a0b;
+  --ui-accent:#ecdc9c;
+  /* Item rarity, sampled from Hearthstone's rarity gems (common, rare, epic,
+     legendary; 2026-10-28): body, highlight (-hi) and shade (-dark) of each
+     gem. Our uncommon/rare/legendary take HS rare/epic/legendary. Common's
+     body is its gem's shade (the silver body hides white labels); quest
+     stays gold, lit and shaded by mixing. */
+  --rarity-common:#717e8b;--rarity-uncommon:#336fcb;--rarity-rare:#8431a3;--rarity-legendary:#df8510;--rarity-quest:#9a7a3c;
+  --rarity-common-hi:#acc1d1;--rarity-uncommon-hi:#4198fc;--rarity-rare-hi:#b043d6;--rarity-legendary-hi:#fab917;
+  --rarity-quest-hi:color-mix(in srgb,#9a7a3c 60%,#fff);
+  --rarity-common-dark:#3e464e;--rarity-uncommon-dark:#223f6b;--rarity-rare-dark:#45195c;--rarity-legendary-dark:#7a490d;
+  --rarity-quest-dark:color-mix(in srgb,#9a7a3c 55%,#000);--ui-warn:#f2c94c;--ui-bad:#e5574b;--ui-bar-fill:#9cc59a;
+  --ui-text:var(--ui-title);
+  --ui-title:'ONE Mobile POP','Jua','Pretendard',sans-serif;--ui-label:var(--ui-title);
+  --left-w:calc(5*var(--ui-cell) + 4*var(--ui-cell-gap) + 2*var(--ui-pad));
+  --secure-w:calc(var(--ui-cell) + 2*var(--ui-pad));
+}
+@media(max-height:820px){:root{--ui-cell:52px}}
+@media(max-height:700px){:root{--ui-cell:48px}}
+/* Shared controls on any .ui-kit surface (inventory, pause menu). */
+.ui-kit [hidden]{display:none!important}
+.ui-kit button{box-sizing:border-box;padding:8px 12px;background:var(--ui-button);border:2px solid var(--ui-edge);
+  border-radius:10px;box-shadow:0 3px 0 var(--ui-drop);color:var(--ui-ink);font:700 12px var(--ui-text);cursor:pointer}
+.ui-kit button:hover:not(:disabled){background:var(--ui-button-hover)}
+.ui-kit button:disabled{opacity:.45;cursor:default}
+.ui-kit .ui-primary,.ui-kit button.active{background:var(--ui-primary);border-color:var(--ui-primary-edge);
+  box-shadow:0 3px 0 var(--ui-primary-edge);color:var(--ui-primary-ink)}
+.ui-kit select{padding:9px 34px 9px 12px;appearance:none;background:#0d2f30 var(--v2-select-arrow) no-repeat right 12px center;
+  border:2px solid var(--ui-edge);border-radius:10px;box-shadow:0 3px 0 var(--ui-drop);color:var(--ui-ink);font:700 12px var(--ui-text)}
+.ui-panel.ui-roomy{padding:calc(2*var(--ui-pad) - var(--ui-border))}
+.ui-panel{box-sizing:border-box;padding:calc(var(--ui-pad) - var(--ui-border));
+  background:linear-gradient(180deg,var(--ui-panel),var(--ui-panel-2));border:var(--ui-border) solid var(--ui-edge);
+  border-radius:var(--ui-radius);box-shadow:0 4px 0 var(--ui-drop),0 10px 28px #0006;color:var(--ui-ink)}
+.ui-panel{border-color:transparent;background:none;border-image:var(--ui-panel-art) 24 fill / 14px stretch}
+.ui-section-head{box-sizing:border-box;display:flex;align-items:center;gap:var(--ui-gap);min-height:30px;
+  padding:4px 10px;margin:0 0 var(--ui-gap);background:var(--ui-head);border-radius:8px}
+.ui-section-head h3{margin:0;font:700 15px/1 var(--ui-label);color:var(--ui-ink-strong)}
+.ui-section-head small{margin-left:auto;font-size:12px;color:var(--ui-sub);white-space:nowrap}
+.ui-kit .ui-section-head button{margin-left:auto;padding:5px 7px;font-size:11px}
+.ui-section-head small + button{margin-left:0}
+.ui-bar{display:grid;gap:3px;flex:1;min-width:0}
+.ui-bar span{font:700 12px/1 var(--ui-label);color:var(--ui-ink-strong)}
+.ui-bar i{position:relative;display:block;height:11px;box-sizing:border-box;background:var(--ui-panel-2);
+  border:2px solid var(--ui-edge);border-radius:6px;overflow:hidden;font-style:normal}
+.ui-bar i::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--load);background:var(--ui-bar-fill)}
+.ui-bar.heavy i::before{background:var(--ui-warn)}
+.ui-bar i::after{content:"";position:absolute;top:0;bottom:0;left:var(--danger);width:2px;background:var(--ui-warn);box-shadow:0 0 4px var(--ui-warn)}
+/* End of the light load tier (<b> inside the track). */
+.ui-bar i b{position:absolute;z-index:1;top:0;bottom:0;left:var(--light);width:2px;background:var(--ui-ink);opacity:.8}
+.ui-menu{position:fixed;z-index:85;display:grid;gap:4px;min-width:130px}
+.ui-menu button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:7px;border:0;
+  background:#24506d;color:var(--ui-ink-strong);font:700 13px/1 var(--ui-label);cursor:pointer}
+.ui-menu button:hover{background:#30709a}
+
+/* .ui-slot: a square action slot (weapon, melee, grenade, quick use) with a
+   key chip (.ui-key) hanging under it and an optional count (.ui-count).
+   .slot-small is the same slot at ~70% (icons keep their size). */
+.ui-slot{position:relative;box-sizing:border-box;display:grid;place-items:center;flex:none;width:var(--ui-slot);height:var(--ui-slot);
+  padding:5px;background:linear-gradient(180deg,var(--ui-panel),var(--ui-panel-2));border:2px solid var(--ui-edge);border-radius:12px;
+  box-shadow:0 4px 0 var(--ui-drop);color:var(--ui-ink);font:11px var(--ui-text);cursor:pointer}
+.ui-slot.slot-small{width:var(--ui-slot-small);height:var(--ui-slot-small);border-radius:10px}
+.ui-slot.active{border:3px solid var(--ui-primary);box-shadow:0 4px 0 var(--ui-primary-edge),0 0 18px #f0a16055}
+/* Trickcal frames (ui/game/ui-art.js), 9-sliced: 24 px corners of the 128 px art. */
+.ui-slot{border-color:transparent;background:none;border-image:var(--ui-slot-art) 24 fill / 12px stretch}
+/* .active sets the border shorthand, which clears border-image: restate it whole. */
+.ui-slot.active{border-color:transparent;border-image:var(--ui-slot-active-art) 24 fill / 12px stretch}
+.ui-slot:disabled{border-image-source:var(--ui-slot-disabled-art)}
+.ui-slot.slot-small,.ui-slot.slot-small.active{border-image-width:9px}
+/* In a small slot the icon fits inside the frame. */
+.ui-slot.slot-small svg{transform:scale(1.02)}
+.ui-slot svg{width:40px;height:32px;transform:scale(1.45)}
+/* Weapons lie across their slot, muzzle up-right (user 2026-11-10). */
+.ui-slot svg.weapon-icon{--box:48px;width:calc(var(--box) * 1.4142 / (1 + var(--a)));height:calc(var(--box) * 1.4142 * var(--a) / (1 + var(--a)));transform:rotate(-45deg)}
+.ui-slot.slot-small svg.weapon-icon{--box:35px}
+/* Centred on the slot whatever its size (a small slot's icon overflows it). */
+.ui-slot .slot-art{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center}
+.ui-slot:disabled{cursor:default}
+.ui-slot:disabled svg{opacity:.4}
+.ui-key{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);display:grid;place-items:center;box-sizing:border-box;
+  min-width:20px;height:20px;padding:0 5px;border-radius:6px;background:var(--ui-ink);color:#123d3e;box-shadow:0 2px 0 #9fb8ad;
+  font:13px/1 var(--ui-title);font-style:normal;font-weight:400}
+.ui-key{background:none;box-shadow:none;border-image:var(--ui-key-art) 24 fill / 6px stretch}
+.ui-count{position:absolute;top:3px;right:5px;font:15px/1 var(--ui-title);font-style:normal;color:var(--ui-primary)}
+.slot-small .ui-count{top:2px;right:3px;font-size:12px}
+
+/* .ui-pill: a small rounded tag (world prompts, station labels); its key
+   chip is an inline kbd. */
+.ui-pill,.prompt-pill{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;height:26px;padding:0 11px;border-radius:13px;
+  background:rgba(38,104,140,.92);color:var(--ui-ink-strong);font:700 14px/1 var(--ui-label);white-space:nowrap}
+.prompt-pill:has(kbd){padding-right:4px}
+.ui-pill kbd,.prompt-pill kbd{display:inline-grid;place-items:center;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border:0;border-radius:5px;
+  background:var(--ui-primary);color:#24343d;font:800 12px/1 var(--ui-label)}
+.interaction-prompt,.bunker-prompt{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:8px;justify-content:center}
+.interaction-prompt{top:57%}
+.bunker-prompt{bottom:95px;margin:0}
+.interaction-prompt:empty,.bunker-prompt:empty{display:none}

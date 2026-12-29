@@ -1,0 +1,165 @@
+import * as THREE from "three";
+import { patchInstanceLook } from "../instance-look.js";
+import { posedSkeleton } from "../crowd/posed-skeleton.js";
+import { multiplyAffine } from "../../lib/math/affine.js";
+
+const PALETTE = `
+attribute vec4 skinIndex;
+attribute vec4 skinWeight;
+uniform highp sampler2D reedBonePalette;
+const mat4 bindMatrix = mat4(1.0);
+const mat4 bindMatrixInverse = mat4(1.0);
+mat4 getBoneMatrix(float bone) {
+  int x = int(bone) * 4;
+  return mat4(texelFetch(reedBonePalette, ivec2(x, gl_InstanceID), 0),
+    texelFetch(reedBonePalette, ivec2(x + 1, gl_InstanceID), 0),
+    texelFetch(reedBonePalette, ivec2(x + 2, gl_InstanceID), 0),
+    texelFetch(reedBonePalette, ivec2(x + 3, gl_InstanceID), 0));
+}
+`;
+const PORTABLE_TEXTURE_SIZE = 2048;
+export const skinCapacity = PORTABLE_TEXTURE_SIZE;
+
+export function instanceSkinSize(object) {
+  const { skeleton, geometry } = object;
+  return skeleton?.bones.length > 0 && skeleton.bones.length * 4 <= PORTABLE_TEXTURE_SIZE &&
+    skeleton.bones.every(Boolean) &&
+    geometry.attributes.skinIndex && geometry.attributes.skinWeight ? skeleton.bones.length : 0;
+}
+
+// One skeleton's skin transforms for a frame, shared by every mesh bound to
+// it the same way (a body and its outline twin): bindMatrixInverse x bone
+// world x (boneInverse x bindMatrix), the last factor kept until the bind
+// changes. A posed skeleton (crowd/posed-skeleton.js) gives its bones in its
+// rig's space: then bindMatrixInverse x bone world is the mesh's place in the
+// rig, inverted, times the bone's rig matrix, which does not change when the
+// actor moves, so the palette is worked out after a pose and only then.
+const palettes = new WeakMap();
+const bone = new THREE.Matrix4();
+const sameMatrix = (a, b) => { for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false; return true; };
+const meshInRig = new THREE.Matrix4(), unrig = new THREE.Matrix4(), product = new Float64Array(16);
+function paletteRecord(mesh) {
+  const { skeleton, bindMatrix } = mesh, bones = skeleton.bones, count = bones.length;
+  let palette = palettes.get(skeleton);
+  if (!palette || palette.count !== count) {
+    palette = { count, frame: -1, data: new Float32Array(count * 16), bind: new Float64Array(16).fill(NaN),
+      unbind: new Float64Array(16).fill(NaN), worlds: new Float64Array(count * 16).fill(NaN),
+      tails: bones.map(() => new THREE.Matrix4()), tailArrays: new Float64Array(count * 16), posedRevision: -1 };
+    palettes.set(skeleton, palette);
+  }
+  const bind = bindMatrix.elements;
+  if (!sameMatrix(palette.bind, bind)) {
+    palette.bind.set(bind);
+    for (let i = 0; i < count; i++) {
+      palette.tails[i].multiplyMatrices(skeleton.boneInverses[i], bindMatrix);
+      palette.tailArrays.set(palette.tails[i].elements, i * 16);
+    }
+    palette.frame = -1;
+    palette.posedRevision = -1;
+    palette.worlds.fill(NaN);
+  }
+  return palette;
+}
+
+// The mesh's matrix in its rig's space (rig: the bones' parent): the local
+// matrices from below the rig down to the mesh. Null when the mesh is not
+// under the rig.
+function placeInRig(mesh, rig, out) {
+  out.identity();
+  for (let o = mesh; o !== rig; o = o.parent) {
+    if (!o) return null;
+    out.premultiply(o.matrix);
+  }
+  return out;
+}
+
+function posedPalette(mesh, posed, palette) {
+  posed.evaluate();
+  const unbind = mesh.bindMode === THREE.AttachedBindMode && placeInRig(mesh, posed.rig, meshInRig)
+    ? unrig.copy(meshInRig).invert()
+    : unrig.multiplyMatrices(mesh.bindMatrixInverse, posed.rig.matrixWorld);
+  const e = unrig.elements;
+  if (palette.posedRevision === posed.revision && sameMatrix(palette.unbind, e)) return palette.data;
+  palette.posedRevision = posed.revision;
+  palette.unbind.set(e);
+  palette.worlds.fill(NaN);
+  const { model } = posed, tails = palette.tailArrays, data = palette.data;
+  for (let i = 0, n = palette.count; i < n; i++) {
+    multiplyAffine(product, 0, palette.unbind, 0, model, i * 16); // its copy of e: typed arrays only (posed-skeleton.js writeWorld)
+    // Bone transforms are affine but the bind tail may not be: full product.
+    const at = i * 16;
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+      data[at + c * 4 + r] = product[r] * tails[at + c * 4] + product[4 + r] * tails[at + c * 4 + 1] +
+        product[8 + r] * tails[at + c * 4 + 2] + product[12 + r] * tails[at + c * 4 + 3];
+  }
+  return data;
+}
+
+function paletteOf(mesh, frame) {
+  const { skeleton, bindMatrixInverse } = mesh, bones = skeleton.bones, count = bones.length;
+  const palette = paletteRecord(mesh), posed = posedSkeleton(skeleton);
+  if (posed) return posedPalette(mesh, posed, palette);
+  const unbind = bindMatrixInverse.elements;
+  const unbound = sameMatrix(palette.unbind, unbind);
+  if (palette.frame === frame && unbound) return palette.data;
+  palette.frame = frame;
+  if (!unbound) { palette.unbind.set(unbind); palette.worlds.fill(NaN); }
+  // A bone whose world matrix is as it was keeps its product: a body posed
+  // at a lower rate (UpdateRate) or standing still recomputes none.
+  const worlds = palette.worlds;
+  for (let i = 0; i < count; i++) {
+    const world = bones[i].matrixWorld, e = world.elements, at = i * 16;
+    let same = true;
+    for (let k = 0; k < 16; k++) if (worlds[at + k] !== e[k]) { same = false; break; }
+    if (same) continue;
+    worlds.set(e, at);
+    bone.multiplyMatrices(bindMatrixInverse, world).multiply(palette.tails[i]).toArray(palette.data, at);
+  }
+  return palette.data;
+}
+
+// Preserve the existing skeleton and skin weights. Each row is one mesh's
+// local skin transforms, so the instance matrix handles its placement.
+export class InstancedSkin {
+  constructor(bones, capacity) {
+    this.stride = bones * 16;
+    this.uniform = { value: null };
+    this.resize(capacity);
+  }
+
+  resize(capacity) {
+    this.uniform.value?.dispose();
+    this.data = new Float32Array(this.stride * capacity);
+    this.uniform.value = new THREE.DataTexture(this.data, this.stride / 4, capacity, THREE.RGBAFormat, THREE.FloatType);
+    this.uniform.value.name = "reedBonePalette";
+    this.uniform.value.needsUpdate = true;
+  }
+
+  // look: the colour passes read the instance look (instance-look.js);
+  // depth and distance passes do not.
+  material(source, transparent = source.transparent, look = true) {
+    const material = source.clone();
+    material.transparent = transparent;
+    material.onBeforeCompile = (shader, renderer) => {
+      source.onBeforeCompile.call(source, shader, renderer);
+      shader.uniforms.reedBonePalette = this.uniform;
+      // USE_SKINNING must precede the first shader chunk that inspects it.
+      shader.vertexShader = "#define USE_SKINNING\n" + shader.vertexShader
+        .replace("#include <skinning_pars_vertex>", PALETTE);
+      if (look) patchInstanceLook(shader);
+    };
+    material.customProgramCacheKey = () => (look ? "reed-instanced-skin-look:" : "reed-instanced-skin:") +
+      source.customProgramCacheKey();
+    return material;
+  }
+
+  // frame: the caller's draw count (a skeleton's palette is worked out once a draw).
+  write(row, mesh, frame) {
+    this.data.set(paletteOf(mesh, frame), row * this.stride);
+  }
+
+  upload(count) {
+    if (count) this.uniform.value.needsUpdate = true;
+  }
+  dispose() { this.uniform.value.dispose(); }
+}

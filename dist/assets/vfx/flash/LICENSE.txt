@@ -1,0 +1,8 @@
+Muzzle flash textures (dist/assets/vfx/flash/*.png)
+
+From "Muzzle Flash VFX - Godot 3D Effects" by Binbun,
+https://binbun3d.itch.io/muzzle-flash-vfx
+Creative Commons Zero v1.0 Universal (CC0): "You're free to use this pack
+for personal, educational and commercial projects with no attribution
+required." Variant 01 (flash_long_03, flash_side_01, flash_front_01), red
+channel scaled to 256 px greyscale for REEDLINE.

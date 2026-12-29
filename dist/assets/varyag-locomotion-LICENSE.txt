@@ -1,0 +1,5 @@
+Animation data: Quaternius Universal Animation Library Standard (Unreal/Godot, root motion disabled).
+License: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+Offline retargeted to the supplied Varyag skeleton; lower-body and spine/head quaternion channels only.
+The animation license does not establish rights for the Varyag character model or textures.

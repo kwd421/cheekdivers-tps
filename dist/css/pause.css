@@ -1,0 +1,110 @@
+/* Pause menu on the kit: a panel card over a blurred scrim. */
+.pause-menu{position:fixed;inset:0;z-index:90;display:grid;place-items:center;overflow:hidden;background:#06191ad0;backdrop-filter:blur(8px)}
+.pause-menu[hidden]{display:none}
+.pause-card{position:relative;box-sizing:border-box;width:min(420px,90vw);max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:none;display:grid;gap:var(--ui-gap)}
+.pause-card:has(.menu-options:not([hidden])){width:min(560px,92vw)}
+.pause-card .eyebrow{color:var(--ui-primary)}
+.pause-card h1{margin:0;font:30px/1.1 var(--ui-title);color:var(--ui-ink)}
+.pause-card p{margin:0;font-size:13px;line-height:1.6;color:var(--ui-sub)}
+.pause-card p:empty{display:none}
+.pause-card small{font-size:12px;color:var(--ui-sub)}
+.pause-card small:empty{display:none}
+.menu-main{display:grid;gap:var(--ui-gap)}
+.menu-main button{width:100%;padding:13px 18px;font-size:13px}
+.menu-main .menu-count{margin-left:8px;font:15px/1 var(--ui-title)}
+.menu-options{display:grid;gap:var(--ui-gap)}
+.option-tabs{display:flex;gap:6px}
+.option-tabs button{flex:1;padding:9px 6px}
+.option-body{display:grid;gap:var(--ui-gap)}
+.option-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:var(--ui-gap);font-size:13px;color:#dfe7cf}
+label.option-row{grid-template-columns:96px 1fr 34px}
+.option-row input[type=range]{width:100%;accent-color:var(--ui-primary)}
+.option-row output{text-align:right;font-variant-numeric:tabular-nums;color:#e8d9a8}
+.option-row small{margin-left:4px;font-size:10px;color:#9fb39a}
+.option-choice{display:flex;gap:6px}
+.option-choice button,.option-key{min-width:64px;padding:7px 10px}
+.option-keys{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;max-height:44vh;overflow-y:auto;padding-right:4px}
+.option-key.custom{border-color:#e59a3c}
+.ui-kit .option-key.waiting{background:#e8d9a8;color:#2b1a0b}
+.option-row select{min-width:180px}
+
+/* In the field the orders stay open beside the switches. Only settings
+   scroll, so the section selector and the way back are always visible. */
+.flight-pause{--ui-ink:var(--deck-paper);--ui-sub:#dfd4de;--ui-edge:#776877;--ui-drop:#17121f;
+  --ui-button:var(--deck-raised);--ui-button-hover:#5b4959;--ui-primary:var(--deck-butter);--ui-primary-edge:#be713b;
+  --ui-primary-ink:var(--deck-brown);--ui-gap:10px;background:#1b122577;backdrop-filter:blur(4px)}
+.flight-pause .pause-card{--available:calc((100vh - 40px) / var(--ui-scale));min-width:0;padding:0;
+  width:min(94vw,858px);grid-template-columns:282px 1fr;grid-template-rows:auto auto auto 1fr auto;
+  border:none;border-image:none;border-radius:5px;background:var(--deck-board);max-height:var(--available);
+  gap:0;box-shadow:0 5px var(--deck-ink),0 16px 48px #06191a63;color:var(--deck-paper);font:700 17px/1.3 var(--ui-text)}
+.flight-pause .eyebrow{display:flex;align-items:center;gap:6px;padding:27px 24px 0;font:850 17px var(--ui-text);letter-spacing:0}
+.flight-pause h1{font:900 32px/1.2 var(--ui-text);letter-spacing:-.05em;margin:7px 27px 18px;grid-row:2}
+.flight-pause .menu-note{grid-row:3;color:#ffd293;padding:0 26px 12px;font:700 15px/1.4 var(--ui-text);word-break:keep-all}
+.flight-pause .pause-card>small{grid-column:1;padding:6px 25px}
+.flight-pause .menu-main{grid-row:4;align-content:center;gap:9px;padding:0 22px 28px}
+.flight-pause button,.flight-pause select{border-radius:4px;box-shadow:0 2px var(--ui-drop);border-width:1px;font:750 15px var(--ui-text)}
+.flight-pause .menu-main button{display:flex;justify-content:space-between;align-items:center;min-height:50px;
+  font-size:18px;padding:10px 16px;text-align:left;letter-spacing:-.04em}
+.flight-pause kbd{border:1px solid currentColor;border-radius:3px;font:800 14px var(--ui-text);padding:2px 8px}
+.flight-pause :is(button,select,input):focus-visible{outline:2px solid var(--deck-mint);outline-offset:2px}
+.flight-pause :is(button.active,button.ui-primary):enabled:hover{background:#ffe29a}
+.flight-pause .menu-main .ui-primary{margin-bottom:4px;font-size:21px;font-weight:900;box-shadow:0 3px var(--ui-primary-edge)}
+.flight-pause .menu-main [data-suspend]{background:none;border-color:transparent;border-top:1px solid var(--ui-edge);border-radius:0;box-shadow:none}
+.flight-pause [data-hitches]:disabled{display:none}
+.flight-pause .menu-main [data-hitches]{font-size:14px;min-height:28px;background:none;box-shadow:none;border:0;color:var(--ui-sub)}
+.flight-pause .rr-plan{grid-column:2;grid-row:1/-1;display:grid;padding:9px 25px;background:var(--stock);color:var(--walnut)}
+.flight-pause .rr-plan section{grid-template-columns:33% 1fr;padding:24px 0;animation:none}
+.flight-pause .rr-plan h3{font-size:21px}
+.flight-pause .rr-plan ol{font-size:16px;line-height:1.4}
+.flight-pause .rr-plan li+li{margin-top:4px}
+.flight-pause .rr-plan .flight-id{font-size:17px;width:27px;height:27px}
+.flight-pause .pause-card:has(.rr-plan[hidden]){width:min(390px,94vw);grid-template-columns:1fr}
+.flight-pause .pause-card:has(.menu-options:not([hidden])){width:min(730px,94vw);
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  height:min(645px,var(--available));padding:18px 24px 22px;gap:16px;overflow:hidden}
+.flight-pause:has(.menu-options:not([hidden])) :is(.rr-plan,h1,.eyebrow){display:none}
+.flight-pause:has(.menu-options:not([hidden])) .menu-note{grid-row:1;padding:0}
+.flight-pause .menu-options{grid-row:2;min-height:0;grid-template-rows:auto minmax(0,1fr) auto;gap:15px}
+.flight-pause .pause-card:has(.menu-note:empty) .menu-options{grid-row:1/3}
+.flight-pause .option-tabs{gap:0;border-bottom:1px solid var(--ui-edge)}
+.flight-pause .option-tabs button{padding:10px 5px 14px;border:0;background:transparent;color:var(--ui-sub);
+  font:800 19px var(--ui-text);letter-spacing:-.045em;box-shadow:none;border-radius:0}
+.flight-pause .option-tabs button.active,.flight-pause .option-tabs button.active:hover:enabled{color:var(--deck-butter);
+  background:transparent;box-shadow:inset 0 -4px var(--deck-butter)}
+.flight-pause .option-body{align-content:start;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:var(--ui-edge) transparent;
+  scrollbar-width:thin;scrollbar-gutter:stable;min-height:0;padding:2px 12px 6px 4px;gap:0}
+.flight-pause .option-keys{max-height:none;overflow:visible;gap:0 20px;grid-template-columns:repeat(2,minmax(0,1fr));padding:0}
+.flight-pause .option-row{padding:8px 0;min-height:52px;color:var(--ui-ink);font:700 16px/1.3 var(--ui-text);
+  letter-spacing:-.03em;border-bottom:1px solid #c2dfd522;word-break:keep-all}
+.flight-pause .option-row output,.flight-pause .option-row small{color:var(--deck-butter)}
+.flight-pause .option-row small{font-size:13px}
+.flight-pause .option-row .effect{display:block;margin:4px 10px 1px 0;font:600 14px/1.4 var(--ui-text);color:var(--ui-sub)}
+.flight-pause .option-row .option-key.waiting{color:var(--deck-brown);background:var(--deck-butter)}
+.flight-pause .menu-options :is(select,input,button):focus-visible{outline:2px solid var(--deck-butter);outline-offset:0}
+.flight-pause .option-row select{background-color:var(--deck-ink);min-width:184px;padding:7px 32px 7px 10px}
+.flight-pause label.option-row{grid-template-columns:minmax(120px,27%) 1fr 52px}
+.flight-pause .menu-options [data-back]{min-width:132px;padding:11px 20px;justify-self:end}
+.flight-pause .option-body>button,.flight-pause .option-body>p{margin-top:12px;font-size:15px}
+.flight-pause .menu-confirm{background:#1b1624c9}
+.flight-pause .menu-confirm>div{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:26px;background:var(--deck-paper);border:0;border-radius:4px}
+.flight-pause .menu-confirm p{grid-column:1/-1;color:var(--deck-brown);font:800 18px/1.5 var(--ui-text);word-break:keep-all}
+.flight-pause .menu-confirm button{font-size:17px;padding:10px}
+.flight-pause .menu-confirm [data-no]{background:var(--deck-butter);color:var(--deck-brown);border-color:var(--deck-brown)}
+@media(min-height:1081px){.flight-pause .pause-card{zoom:var(--ui-scale)}}
+@media(max-width:880px){
+  .flight-pause .pause-card{grid-template-columns:minmax(230px,34%) 1fr}
+  .flight-pause .rr-plan .rr-scene{display:none}
+  .flight-pause .rr-plan section{grid-template-columns:1fr;padding:16px 0}
+}
+@media(max-width:640px),(max-height:440px){
+  .flight-pause .pause-card{grid-template-columns:1fr;max-width:90vw}
+  .flight-pause .eyebrow{display:none}
+  .flight-pause h1{margin-top:20px}
+  .flight-pause .rr-plan{display:none}
+  .flight-pause .option-keys{grid-template-columns:1fr}
+  .flight-pause .pause-card:has(.menu-options:not([hidden])){padding:10px}
+  .flight-pause .option-row,.flight-pause .menu-options button{font-size:14px}
+  .flight-pause .option-choice button{min-width:50px}
+  .flight-pause .option-row select{min-width:128px}
+}

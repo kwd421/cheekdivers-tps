@@ -1,0 +1,27 @@
+Gun sounds (dist/assets/guns/*.mp3)
+
+From "Snake's Authentic Gun Sounds" and "Snake's SECOND Authentic Gun
+Sounds" by Snake / F8 Studios, https://f8studios.itch.io/snakes-authentic-gun-sounds
+Terms on that page: "All sounds can be used commercially, and credit is not
+needed (I would appreciate it a lot though!)." Converted to mono MP3 for REEDLINE; the shots (-in, -out) also dipped
+5 dB round 3 kHz, their attack compressed (4:1) and 2.5 dB quieter.
+
+
+Slingshot sounds (dist/assets/guns/slingshot-*.mp3, dist/assets/hits/slingshot-*.mp3)
+
+"SFX_Bow_&_Arrow_Attacks" by PoundSoundUK (Marcus Dellicompagni),
+https://freesound.org/s/717823/
+Creative Commons Attribution 4.0 (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+Changed for REEDLINE: the three draw / release / hit sets cut apart, mono
+MP3, faded at both ends; each draw time-stretched to 0.75 s (pitch kept) and
+5 dB quieter; releases cut below 200 Hz, 12.8 dB quieter; hits cut below
+300 Hz like body.wav and matched to its level (about 7 dB quieter).
+
+
+Canna's cannon shot (dist/assets/guns/canna-cannon-out.mp3)
+
+"Tank fire Mixed.wav" by GaryQ, https://freesound.org/people/GaryQ/sounds/127845/
+Creative Commons 0 (CC0 1.0), http://creativecommons.org/publicdomain/zero/1.0/
+Changed for REEDLINE: its first 1.5 s, faded out over the last 0.2 s, 7.5 dB
+quieter, mono MP3.

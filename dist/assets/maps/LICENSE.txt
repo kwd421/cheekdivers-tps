@@ -1,0 +1,4 @@
+Little Tokyo kit (tokyo.glb)
+by Polyfork / Lucas Martinic - https://polyfork.dev/kit/japanese-suburban-city-street-baa482
+Licensed under CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+Changes: all parts merged into one vertex-coloured mesh, vertices welded, normals quantised.

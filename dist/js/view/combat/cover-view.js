@@ -1,0 +1,170 @@
+import * as THREE from "three";
+import { refreshWorld } from "../../engine/core/scene-matrices.js";
+import { updateStaticPlacement } from "../../engine/core/static-world.js";
+import { ownOutline } from "../../engine/render/actors/outline.js";
+import { dropHeight } from "./pod-body.js";
+import { aimDeployable } from "./support-deployable-models.js";
+
+const WHITE = new THREE.Color(1, 1, 1);
+// Immediate cover-to-model correspondence and visibility.
+export class CoverView {
+  constructor(mapRoot) {
+    this.mapRoot = mapRoot;
+    this.contact = new THREE.Vector3();
+    this.sound = {at: new THREE.Vector3()};
+  }
+  // A breakable's object is the map prop of its id (userData.breakable).
+  bind(records, breakables = []) {
+    const models = [];
+    this.animated = [];
+    this.falling = new Set();
+    this.opening = new Set();
+    this.mapRoot.updateMatrixWorld(true);
+    this.mapRoot.traverse((o) => {
+      // Marks recolour one cover's lines: every cover, deployable wall and
+      // breakable owns its outline materials (records may not name them all:
+      // a worker build sends no deploy records here).
+      if (o.userData.cover || o.userData.supportCover || o.userData.breakable) o.userData.ownLines = true;
+      if (o.userData.cover && !o.userData.supportCover) models.push(o);
+      if (o.userData.supportCover && o.animate) this.animated.push(o);
+      const r = o.userData.breakable && breakables.find((b) => b.breakable.id === o.userData.breakable);
+      if (r) r.object = o;
+    });
+    for (const r of records) {
+      if (r.deployCall) continue;
+      let best = 1.5;
+      for (const o of models) {
+        const m = o.matrixWorld.elements,
+          d = Math.hypot(m[12] - r.x, m[14] - r.z);
+        if (d < best) { best = d; r.object = o; }
+      }
+    }
+    // Marks recolour one cover's lines: its twins own their materials. Bound
+    // before the map's outlines are attached, the flag asks for that; twins
+    // attached already take their own copy now (both under the loading screen).
+    for (const r of [...records, ...breakables]) {
+      if (!r.object) continue;
+      r.object.userData.ownLines = true;
+      r.object.traverse((o) => { if (o.userData.outline) ownOutline(o); });
+    }
+  }
+  prepareWrecks(graves, records) {
+    this.graves = graves;
+    for (const { object } of records) if (object?.collapse) graves.prepareBody(object);
+  }
+  open(record, seconds, combat) {
+    const object=record?.object;
+    if (!record?.disabled && object?.openDoor?.(seconds)) {
+      this.opening.add(object);
+      this.sound.at.copy(object.doorway).applyMatrix4(object.matrixWorld);
+      combat?.ai?.audioView?.cue?.("plant:open",this.sound);
+    }
+  }
+  hide(record, side = 1, spent = false, ramSpeed, combat) {
+    const object = record?.object;
+    if (!object) return;
+    if (object.fallApart) {
+      if (object.fallApart(side, ramSpeed)) {
+        this.opening.delete(object);
+        this.particles=combat?.grenades?.view?.fx?.particles;
+        this.audio=combat?.ai?.audioView;
+        this.falling.add(object);
+      }
+      return;
+    }
+    if (spent && this.transit && object.visible) return this.transit.recall(object);
+    const wreck = record.hp <= 0 && record.breakable?.wreck;
+    if (wreck?.hold && object.collapse && this.graves) {
+      object.collapse(true);
+      updateStaticPlacement(object);
+      this.graves.fadeAway(object, true, wreck.hold, null, null, wreck);
+    } else object.visible = false;
+  }
+  // Hit the ground at the actual lip of the falling panel. The launch
+  // and impact are different beats, including on a guest's screen.
+  land(object, span, z, wire) {
+    const p=this.contact, height=this.mapRoot.userData.groundSurfaceHeight;
+    for(let i=-1; i<=1; i++) {
+      p.set(span*i,0,z).applyMatrix4(object.matrixWorld);
+      if (height) p.y=height(p.x,p.z);
+      if (!i) {
+        this.sound.at.copy(p);
+        this.audio?.cue?.(wire ? "wire:land" : "plant:land",this.sound);
+      }
+      this.particles?.dust(p,undefined,wire ? 2 : 5);
+      if (!wire) this.particles?.fragments(p,2,p.y);
+    }
+  }
+  // Borrow a hidden model until the host commits a placement. A rejected
+  // beacon, or two beacons landing out of order, must never hide a live gun.
+  incoming(shaft, at, seconds, yaw) {
+    const fresh = shaft.cargo === undefined;
+    if (fresh) {
+      const o = shaft.cargo = this.animated.find(o => !o.visible && o.userData.deployLook === shaft.drop.look) ?? null;
+      if (!o) return false;
+      this.transit?.cancel(o);
+      o.incoming = shaft;
+      o.collapse?.(false);
+      o.rotation.y = 0;
+      aimDeployable(o, yaw, 0);
+      o.visible = true;
+    }
+    const o = shaft.cargo;
+    if (o?.incoming !== shaft) return false;
+    const left = Math.max(0, Math.min(1, seconds / shaft.drop.dropSeconds));
+    o.position.copy(at);
+    o.position.y += dropHeight(left);
+    this.transit?.fall(o.position, 1 - left, 1.1);
+    o.updateMatrix();
+    return fresh;
+  }
+  place(record, x, y, z) {
+    if (!record?.object) return;
+    this.transit?.cancel(record.object);
+    record.object.incoming = null;
+    record.object.position.set(x, y, z);
+    record.object.rotation.y = record.angle;
+    // The slot can be called again while the previous wreck is fading.
+    if (record.object.collapse) {
+      this.graves?.cancelFade(record.object);
+      record.object.collapse(false, this.mapRoot.userData.groundSurfaceHeight);
+    }
+    record.object.visible = true;
+    aimDeployable(record.object, record.aimYaw, record.aimElevation);
+    updateStaticPlacement(record.object);
+  }
+  animate(dt) {
+    for (const object of this.animated) if (object.visible) object.animate(dt);
+    for (const object of this.opening) {
+      if (!object.advanceDoor(dt)) this.opening.delete(object);
+      if (!object.matrixWorldAutoUpdate) updateStaticPlacement(object);
+    }
+    for (const object of this.falling) {
+      if (!object.advanceFall(dt,this)) this.falling.delete(object);
+      if (!object.matrixWorldAutoUpdate) updateStaticPlacement(object);
+    }
+  }
+  aim(record, yaw, elevation, fired) {
+    const object = record?.object;
+    if (!object) return;
+    aimDeployable(object, yaw, elevation);
+    if (fired) object.fire?.();
+    // Turning pivots leave the footprint in place. Keep the bore current
+    // between ticks; the usual live scene walk poses the rest before drawing.
+    if (object.matrixWorldAutoUpdate && object.muzzle) refreshWorld(object.muzzle, true);
+    else updateStaticPlacement(object);
+  }
+  // Each outline twin owns its material (actors/outline.js): only this
+  // cover's lines turn white, and go back to their own
+  // colour.
+  mark(record, on) {
+    const lit = on ? WHITE.getHex() : 0;
+    if (!record.object || record.lit === lit) return;
+    record.lit = lit;
+    record.object.traverse((o) => {
+      if (!o.userData.outline) return;
+      o.userData.lineColor ??= o.material.color.clone();
+      o.material.color.copy(on ? WHITE : o.userData.lineColor);
+    });
+  }
+}

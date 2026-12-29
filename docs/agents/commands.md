@@ -1,0 +1,20 @@
+# TPS 작업 명령
+
+루트에서 Node 24와 `npm ci`로 준비한다. 개발 서버에 개발 API가 포함된 파일을 사용할 때는 루프백에만 연결한다.
+
+| 목적 | 명령 |
+|---|---|
+| 실제 배포 폴더 만들기 | `npm run build` |
+| 로컬에서 공개판 열기 | `python3 -m http.server 8733 --bind 127.0.0.1 --directory deploy` |
+| 개발용 빌드 | `node build.mjs --dev-api` |
+| 개발용 실행 | `python3 -m http.server 8733 --bind 127.0.0.1 --directory dist` 후 `http://localhost:8733/?dev&seed=79` |
+| 린트·규칙·테스트·빌드 | `node tools/check.mjs` |
+| 실제 브라우저까지 포함 | `node tools/check.mjs --headless` |
+| 생활관·강 건너기 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/field-barracks.test.mjs tools/tests/field-water.test.mjs` |
+| 차량·협동 인도 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/job-cargo.test.mjs tools/tests/coop-truck.test.mjs` |
+| 모델과 장비 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/r41-faces.test.mjs tools/tests/r41-equipment.test.mjs` |
+| 다른 엔진에서 대조할 맵 | [같은 번호 내보내기와 재검사](../porting/map-data.md) |
+
+개발 빌드에서는 `node tools/headless/tps-play.mjs`로 갑판에서 출발해 이동과 지도를 확인한다. `node tools/headless/coop.mjs`는 네 명의 쓰러짐과 복귀 동기화를 검사한다. `node tools/headless/draw-batching.mjs --guard`는 기본 장면, 거점, 교전, 폭발 장면의 호출과 객체 생성을 잰다. 프레임 비교 때는 다른 브라우저 검사를 동시에 돌리지 않는다.
+
+브라우저 검사는 빌드 폴더를 공유한다. 전체 검사 중에 빌드를 바꾸지 않는다. 개발 빌드는 배포 폴더를 지운다. 수동 확인이 끝나면 다시 `npm run build`를 실행하고 공개할 파일에는 개발 API와 원본 설계 파일이 없는지 확인한다.

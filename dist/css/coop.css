@@ -1,0 +1,39 @@
+.coop-lobby{width:min(26rem,90vw);max-height:90vh;overflow:auto;color:var(--ui-ink,#f3eddb);font:16px var(--ui-text);box-shadow:0 10px 36px #0009}
+.coop-lobby::backdrop{background:#070f17bd}
+.coop-lobby h2{margin:0 0 1rem;font:700 1.35rem var(--ui-text)}
+.coop-lobby form,.coop-lobby [data-coop=room]{display:grid;gap:.65rem}
+.coop-lobby [hidden]{display:none}
+.coop-lobby label{display:grid;gap:.25rem}
+.coop-lobby input,.coop-lobby select,.coop-lobby button,.title-screen button{padding:.55em .85em;border:1px solid var(--v2-edge);border-radius:5px;background:#0d1b28;color:#f3eddb;font:inherit}
+.coop-lobby button,.title-screen button{cursor:pointer;background:#223747}
+.coop-lobby button:disabled{opacity:.55;cursor:default}
+.coop-lobby input[name=code]{text-transform:uppercase}
+.coop-lobby output{font-weight:700;letter-spacing:.2em;user-select:all}
+.coop-lobby ul{margin:.25rem 0;padding-inline-start:1.25rem}
+.coop-lobby p:empty{display:none}
+.coop-lobby [data-coop=close]{margin-top:.65rem}
+.title-screen__games{position:absolute;left:clamp(16px,4vw,56px);bottom:9%;display:flex;gap:8px;font:700 1rem var(--ui-text)}
+.title-screen__games [aria-checked=true]{background:#f3eddb;color:#0d1b28}
+.title-screen__coop{position:absolute;right:clamp(16px,4vw,56px);bottom:9%;font:700 1rem var(--ui-text)}
+
+/* The main action opens the same deck as the original cheek pull. */
+.title-flight{--unit:clamp(11px,min(1.28vw,1.92vh),30px);font-size:var(--unit);font-family:var(--ui-text)}
+.title-flight:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;
+  background:linear-gradient(transparent 62%,#1f0c2859 78%,#180e22eb)}
+.title-flight :is(.title-screen__coop,.title-screen__games,.title-screen__prompt){z-index:2}
+.title-flight .title-screen__coop{right:auto;bottom:10%;left:50%;height:2.62em;margin-left:-5.45em;width:10.9em;font:900 calc(var(--unit)*1.79)/1 var(--ui-text)}
+.title-flight .title-screen__coop kbd{order:-1;font:800 .5em/1 var(--ui-text);letter-spacing:0;border:1px solid currentColor;
+  border-radius:.25em;box-shadow:0 2px 0 currentColor;padding:.28em .4em}
+.title-flight .title-screen__prompt{bottom:5.2%;font:700 .98em/1.3 var(--ui-text);letter-spacing:-.02em;
+  -webkit-text-stroke:0;color:var(--deck-paper);animation:none;pointer-events:none;text-shadow:0 2px 3px #0d151b}
+.title-flight .title-screen__games{bottom:10%;flex-direction:column-reverse;font-size:var(--unit);align-items:stretch;gap:0;
+  background:#241e31c9;border-radius:.15em;box-shadow:0 .1em #fff2}
+.title-flight .title-screen__games button{background:none;border:0;border-radius:0;text-align:left;padding:.86em 1.2em;color:var(--deck-paper)}
+.title-flight .title-screen__games button:hover,.title-flight .title-screen__games button:focus-visible{background:var(--deck-board)}
+.title-flight .title-screen__games button[aria-checked=true]{color:var(--deck-butter);box-shadow:inset .21em 0 var(--deck-butter)}
+.title-flight .title-screen__games:not(.expanded) [role=radio]{display:none}
+.title-flight button:focus-visible{outline:.16em solid var(--deck-mint);outline-offset:.14em}
+.title-screen__mode:after{content:"";border:solid currentColor;border-width:0 2px 2px 0;display:inline-block;transform:rotate(-135deg);margin:0 0 -.08em 1.3em;width:.4em;height:.4em}
+.title-screen__mode[aria-expanded=true]:after{transform:rotate(45deg);margin-bottom:.2em}
+@media(max-width:670px){.title-flight .title-screen__games{bottom:auto;top:5%;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.title-flight .title-screen__coop{transition:none}}

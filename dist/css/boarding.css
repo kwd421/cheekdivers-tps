@@ -1,0 +1,110 @@
+/* The crew is the focal point on the hatch. Keep the perimeter clear of
+   the portrait and let the window light fall away into the foreground. */
+.deck{--plum:var(--deck-ink);--milk:var(--deck-paper);--sun:var(--deck-butter);--rim:0 2px 2px #171124bf,0 1px 8px #17112478;
+  background:linear-gradient(#14122c9c,transparent 15%);color:var(--milk)}
+.deck .rr-head{position:relative;z-index:4;height:100px;gap:18px;text-shadow:var(--rim)}
+.deck .rr-title{gap:5px;text-shadow:inherit}
+.deck .rr-title h1{font-size:34px}
+.deck .rr-back{display:grid;place-items:center;width:48px;height:48px;filter:drop-shadow(0 2px 2px #161325aa)}
+.deck .rr-back svg{width:30px}
+.deck .rr-code{margin-left:auto;gap:18px;font-weight:800;font-size:19px}
+.deck .rr-code>button,.deck .rr-code form,.deck .rr-code output{display:flex;gap:7px;align-items:center;justify-content:center;height:47px;
+  color:inherit;background:none;box-shadow:none;border:none;padding:0 6px;text-shadow:inherit}
+.deck .rr-code button.rr-match,.deck .rr-code button.rr-copy{border-left:1px solid #fff6;padding-left:24px}
+.deck .rr-invite em{font:900 24px/1 var(--ui-text)}
+.deck .rr-code form{gap:0;padding:0 6px 0 10px;background:#211c309c;box-shadow:0 1px 0 #fff8;border-radius:3px}
+.deck .rr-code input{width:151px;height:100%;letter-spacing:.14em;font-weight:800;font-size:18px}
+.deck .rr-code input::placeholder{color:#fffbf1cb}
+.deck .rr-code form button{height:28px;font-weight:850;color:var(--sun)}
+.deck .rr-code form:focus-within{box-shadow:0 2px var(--sun)}
+.deck .rr-code output{font:850 25px/1 var(--ui-text);letter-spacing:.14em;pointer-events:auto;user-select:all}
+.deck .rr-code output::before{content:"방 코드";margin-right:7px;font-size:16px;font-weight:720;letter-spacing:-.03em}
+.deck .rr-code :is(.searching,button:enabled:hover),.deck .rr-back:hover,.deck .deck-return:hover{color:var(--sun)}
+.deck .rr-status{max-width:355px;color:var(--sun);font-size:17px;word-break:keep-all;text-shadow:var(--rim)}
+.deck .rr-route{display:grid;gap:10px;text-align:left}
+.deck .rr-heading{display:flex;align-items:center;gap:10px}
+.deck .rr-heading em{margin-left:auto;font:780 17px/1 var(--ui-text)}
+.deck .rr-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.deck .rr-stop{display:grid;gap:7px;min-width:0}
+.deck .rr-stop img{display:block;width:100%;height:auto}
+.deck .rr-stop strong{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:18px;font-weight:850;letter-spacing:-.045em}
+.deck .rr-stop .flight-id{width:26px;height:26px;font-size:16px}
+.deck[data-view=launch]{background:linear-gradient(#0a051b99,transparent 23% 52%,#190d2544 64%,#180e22b9 75%,#160e23ec 90%,#170e20 100%)}
+.deck[data-view=launch] .rr-frame{max-height:none;width:min(93%,1850px)}
+.deck[data-view=launch] .rr-cards{inset:0;padding:0;align-items:flex-start;justify-content:center}
+.deck[data-view=launch] .rr-card:not(.none),.deck[data-view=launch] .rr-console{display:contents}
+/* Seen from the launch camera the ring reads left, near, far, right. */
+.deck[data-view=launch] [data-seat="3"] .rr-window{order:-1}
+.deck[data-view=launch] [data-seat="2"] .rr-window{order:1}
+.deck[data-view=launch] [data-seat="1"] .rr-window{order:2}
+.deck[data-view=launch] .rr-window{top:70.8%;
+  text-align:center;white-space:nowrap;animation:boarding-in .31s .16s backwards}
+.deck[data-view=launch] .rr-window[aria-busy=true]::before{top:-170px}
+.deck[data-view=launch] .rr-window header{display:block;padding:0;background:none}
+.deck .rr-person{position:relative;display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:4px 8px;
+  min-width:195px;padding:6px 0;text-shadow:var(--rim)}
+.deck .rr-person i{display:grid;place-items:center;width:25px;height:25px;line-height:1;font-size:16px;font-style:normal;
+  color:var(--plum);background:var(--milk);border-radius:4px;box-shadow:0 2px 2px #1911254a;text-shadow:none}
+.deck .rr-person b{font-size:24px;font-weight:900;letter-spacing:-.045em}
+.deck .rr-person span{grid-column:1/-1;font-size:18px;font-weight:800;color:var(--sun);display:flex;align-items:center;justify-content:center;gap:7px}
+.deck .ready .rr-person span{color:var(--deck-valid)}
+.deck .ready .rr-person span::before{content:"";display:block;width:13px;height:7px;margin-top:-4px;border:solid currentColor;border-width:0 0 4px 4px;transform:rotate(-48deg)}
+.deck .mine .rr-person i{background:var(--sun)}
+.deck .mine .rr-person b{color:#ffe39d}
+.deck.squad[data-view=launch] .mine .rr-window:after{content:"";display:block;position:absolute;pointer-events:none;
+  inset:-83px -55px auto;height:120px;z-index:-1;background:radial-gradient(ellipse,#ffc05650,transparent 70%)}
+.deck .inspecting .rr-person::after{content:"";position:absolute;bottom:-6px;left:calc(50% - 8px);width:16px;height:9px;background:var(--sun);clip-path:polygon(0 0,100% 0,50% 100%)}
+.deck[data-view=launch] .rr-card:not(.mine) .rr-ready,.deck[data-view=launch] .rr-equipment{display:none}
+.deck[data-view=launch]:not(.squad) .rr-window header{display:none}
+.deck[data-view=launch] .rr-person::before{position:absolute;content:"";inset:-34vh -10% 0}
+.deck[data-view=launch] .rr-person:focus-visible{outline-offset:4px}
+.deck[data-view=launch] .inspecting .rr-equipment{position:absolute;left:50%;translate:-50% 0;bottom:5.4%;display:flex;align-items:center;
+  padding:0 20px;gap:12px;box-shadow:none;background:none;animation:boarding-in .18s both}
+.deck[data-view=launch] :is(.rr-equipment h2,.rr-slot kbd,.rr-slot small,.rr-mission){display:none}
+.deck[data-view=launch] .rr-equipment h2:first-child{display:flex;position:absolute;bottom:calc(100% + 7px);left:50%;translate:-50% 0;
+  align-items:center;font-size:18px;font-weight:790;letter-spacing:-.03em;gap:13px;white-space:nowrap;color:#fff9efdb;text-shadow:var(--rim)}
+.deck[data-view=launch] .rr-equipment h2:first-child::before,.deck[data-view=launch] .rr-equipment h2:first-child::after{
+  content:"";width:62px;height:1px;background:linear-gradient(90deg,transparent,#fff7)}
+.deck[data-view=launch] .rr-equipment h2:first-child::after{rotate:180deg}
+.deck[data-view=launch] .rr-gear{grid-template-columns:124px 84px 62px;padding:0;border:0;margin:0}
+.deck[data-view=launch] .rr-calls{grid-template-columns:repeat(4,59px)}
+.deck[data-view=launch] .rr-slot{height:64px;background:none;grid-template-rows:1fr;padding:1px 6px;gap:0;border:0}
+.deck[data-view=launch] .rr-slot .weapon-icon{width:min(96%,calc(52px / var(--a)))}
+.deck[data-view=launch] .rr-slot img{height:48px}
+.deck[data-view=launch] .rr-slot svg:not(.weapon-icon){width:43px;height:43px;color:var(--milk)}
+.deck[data-view=launch] .rr-slot:is(:hover,:focus-visible) small{display:block;position:absolute;bottom:99%;white-space:nowrap;background:var(--milk);
+  color:var(--plum);padding:7px 11px;max-width:none;border-radius:3px;box-shadow:0 3px 12px #19112566;z-index:1}
+.deck[data-view=launch] .rr-equipment:has(.rr-slot:is(:hover,:focus-visible)) h2{visibility:hidden}
+.deck[data-view=launch] .rr-slot:enabled small::after{content:"  변경 ›";padding-left:9px;color:var(--clay)}
+.deck[data-view=launch] .rr-slot:enabled:is(:hover,:focus-visible){background:#fff1;box-shadow:inset 0 -3px var(--sun)}
+.deck[data-view=launch] .rr-calls{border-left:1px solid var(--line);padding-left:12px}
+.deck[data-view=launch] .rr-route{position:absolute;bottom:4.9%;left:0;min-width:302px;gap:12px;text-shadow:var(--rim)}
+.deck[data-view=launch] .rr-heading{color:#f3efefc9;font-weight:760}
+.deck[data-view=launch] .rr-heading em{color:var(--sun)}
+.deck[data-view=launch] .rr-pair{display:flex;flex-direction:column;gap:8px}
+.deck[data-view=launch] .rr-stop{display:flex;gap:12px}
+.deck[data-view=launch] .rr-stop img{width:74px;height:38px;object-fit:cover;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.deck[data-view=launch] .rr-stop strong{font-size:20px}
+.deck[data-view=launch] .rr-route:is(:hover,:focus-visible){color:var(--sun);outline-color:var(--sun);outline-offset:8px}
+.deck[data-view=launch] .rr-boarding{display:flex;gap:17px;position:absolute;bottom:calc(5.5% + 95px);right:5px;align-items:center;text-shadow:var(--rim)}
+.deck[data-view=launch] .rr-boarding strong{font-size:23px;font-weight:900}
+.deck:not(.squad)[data-view=launch] .rr-boarding{display:none}
+/* The same primary action from the title through boarding to the return. */
+.deck[data-view=launch] .rr-card.mine .rr-ready{position:absolute;right:0;bottom:5.5%;width:300px;height:80px}
+.deck[data-view=gear] .rr-card.mine .rr-ready{height:74px;font-size:25px;padding:0 15px;gap:13px}
+.deck .rr-card.mine .rr-ready,.sortie-report button,.title-screen.title-flight .title-screen__coop{
+  display:flex;align-items:center;justify-content:center;border:0;gap:.61em;padding:0 1.28em;letter-spacing:-.05em;white-space:nowrap;
+  background:linear-gradient(100deg,#ffe797,#ffca59);color:var(--deck-ink);border-radius:.19em .63em .19em .63em;
+  box-shadow:inset 0 2px 0 #fffe,0 4px 0 #ac6336,0 10px 14px #100a203d;transform:skew(-7deg);transition:translate .14s,filter .14s}
+.deck .rr-card.mine .rr-ready{font:900 32px/1 var(--ui-text)}
+:is(.deck .rr-card.mine .rr-ready,.sortie-report button,.title-flight .title-screen__coop) kbd{flex:none}
+:is(.deck .rr-card.mine .rr-ready,.sortie-report button,.title-flight .title-screen__coop)>*{transform:skew(7deg)}
+:is(.deck .rr-card.mine .rr-ready,.sortie-report button,.title-flight .title-screen__coop)::after{content:"";flex:none;width:.39em;height:.39em;
+  rotate:-45deg;border:solid currentColor;border-width:0 .13em .13em 0}
+.deck[data-view=launch] .rr-card.mine.ready .rr-ready{background:#443b54;color:var(--milk);box-shadow:inset 0 0 0 2px #fff8,0 4px 0 #161125}
+:is(.deck .rr-card.mine .rr-ready,.sortie-report button,.title-flight .title-screen__coop):enabled:is(:hover,:focus-visible){translate:0 -4px;filter:brightness(1.08)}
+:is(.deck .rr-card.mine .rr-ready,.sortie-report button,.title-flight .title-screen__coop):enabled:active{translate:0 1px}
+@keyframes boarding-in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.deck[data-view=launch] :is(.rr-window,.inspecting .rr-equipment){animation:none}}
+
+.ready-room.deck.departing { opacity:0; pointer-events:none; transition:opacity .21s ease-out }

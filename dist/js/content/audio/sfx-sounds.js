@@ -1,0 +1,236 @@
+import { FIELD_CLIPS } from "./field-clips.js";
+import battlecry from "../../../assets/sfx/enemy-battlecry.mp3";
+import grab from "../../../assets/sfx/item-grab.mp3";
+import muffin from "../../../assets/sfx/muffin-soft.mp3";
+import muffinFull from "../../../assets/sfx/muffin-blast.mp3";
+import locomotion from "../../../assets/sfx/locomotion.mp3";
+import workbench from "../../../assets/sfx/workbench.mp3";
+import homecoming from "../../../assets/sfx/homecoming.mp3";
+import missionSuccess from "../../../assets/sfx/mission-success.mp3";
+import actions from "../../../assets/sfx/field-actions.mp3";
+import rotary from "../../../assets/sfx/rotary.mp3";
+import relay from "../../../assets/sfx/relay.mp3";
+import parcel from "../../../assets/sfx/parcel-gate.mp3";
+import charge from "../../../assets/sfx/flagship-charge.mp3";
+import laser from "../../../assets/sfx/laser-hit.mp3";
+import carStart from "../../../assets/sfx/car-start.mp3";
+import carIdle from "../../../assets/sfx/car-idle.mp3";
+import carGear from "../../../assets/sfx/car-gear.mp3";
+import carLow from "../../../assets/sfx/car-low.mp3";
+import carShift from "../../../assets/sfx/car-shift.mp3";
+import carHigh from "../../../assets/sfx/car-high.mp3";
+import applianceCrash1 from "../../../assets/sfx/appliance-crash-1.mp3";
+import applianceCrash2 from "../../../assets/sfx/appliance-crash-2.mp3";
+import applianceCrash3 from "../../../assets/sfx/appliance-crash-3.mp3";
+import bodySlam from "../../../assets/sfx/body-slam.mp3";
+import bodyThud from "../../../assets/sfx/body-thud.mp3";
+import bossGrunt1 from "../../../assets/sfx/boss-grunt-1.mp3";
+import bossGrunt2 from "../../../assets/sfx/boss-grunt-2.mp3";
+import bossGrunt3 from "../../../assets/sfx/boss-grunt-3.mp3";
+import bossInhale from "../../../assets/sfx/boss-inhale.mp3";
+import bossPant from "../../../assets/sfx/boss-pant.mp3";
+import bossRun from "../../../assets/sfx/boss-run.mp3";
+import chairCrash from "../../../assets/sfx/chair-crash.mp3";
+import dizzy from "../../../assets/sfx/dizzy.mp3";
+import dodge from "../../../assets/sfx/dodge.mp3";
+import giantImpact from "../../../assets/sfx/giant-impact.mp3";
+import giantRise from "../../../assets/sfx/giant-rise.mp3";
+import giantWindup from "../../../assets/sfx/giant-windup.mp3";
+import grabSwipe from "../../../assets/sfx/grab-swipe.mp3";
+import laserLock from "../../../assets/sfx/laser-lock.mp3";
+import shelfCrash from "../../../assets/sfx/shelf-crash.mp3";
+import throwWhoosh from "../../../assets/sfx/throw-whoosh.mp3";
+import woodCreak from "../../../assets/sfx/wood-creak.mp3";
+import speakiJoayo from "../../../assets/sfx/speaki-joayo.mp3";
+import speakiSpeaki from "../../../assets/sfx/speaki-speaki.mp3";
+import speakiEeu from "../../../assets/sfx/speaki-eeu.mp3";
+import speakiEuang from "../../../assets/sfx/speaki-euang.mp3";
+import speakiE from "../../../assets/sfx/speaki-e.mp3";
+import speakiYeolsimhi from "../../../assets/sfx/speaki-yeolsimhi.mp3";
+import speakiJoayoJoayo from "../../../assets/sfx/speaki-joayo-joayo.mp3";
+import speakiJoayoSingle from "../../../assets/sfx/speaki-joayo-joayo-single.mp3";
+import fridgeOpen from "../../../assets/sfx/fridge-open.mp3";
+import droneRotor from "../../../assets/sfx/drone-rotor.mp3";
+import orbitalLand from "../../../assets/sfx/orbital-118-land.mp3";
+
+// CC0 field recordings. Slots are 400 ms, a roll uses two. Keep the quiet
+// ends inside each region, including when decoding at a different rate.
+const steps = (slot, count = 6, width = 1) => Array.from({ length: count }, (_, i) => ({
+  url: locomotion, offset: (slot + width * i) * .4, duration: width * .4,
+}));
+
+// One mono workbench recording. Exact (offset, duration) in seconds.
+// Slice on preload, including the short guard silence around each action.
+const bench = (...takes) => takes.map(([offset,duration]) => ({ url: workbench, offset, duration }));
+
+// Recorded one-shots the user supplied (assets/sfx/LICENSE.txt): an enemy's
+// alarm call, pitched up three octaves and 3x faster (user 2026-11-05), an
+// item picked up or put down, and the 폭발 머핀 going off (Trickcal Revive's
+// own sound, from the user's recording, 2026-11-09), and the flagship's
+// charge: a whine rising for 2 s into its boom, and a salvo laser's hit
+// (user 2026-11-11), both as loud as the blast (its LEVEL).
+// The car's engine, cut from one recording (user 2026-11-12; view/audio/vehicle-sound.js).
+// The hidden boss's moves and the just dodge (content/audio/cue-sounds.js):
+// CC0 recordings from Freesound, cut and levelled (assets/sfx/LICENSE.txt).
+// 스피키's voice (the user's WAVs, source unknown; content/audio/vehicle-sounds.js),
+// picked by file name and length: no one has heard them in the game yet.
+// The supply pod's doors opening (content/fx/hellpod.js; user 2026-12-07).
+// The air drone's rotors, a loop (content/audio/actor-hums.js; user 2026-12-18).
+// A set of several is picked from at random per play.
+// Kept by the menu mixer across field teardown. Cut by gesture, so waiting
+// for another player, skipping the flight or reduced motion can't fire a stamp.
+const take = (offset,duration) => [{url:homecoming,offset,duration}];
+export const SORTIE_CLIPS = {
+  missionSuccess: [missionSuccess],
+  album:take(0,1.197), ascent:take(1.2,4.49), seat:take(34.4,5.19),
+  voyage:[{url:homecoming,offset:18.1,duration:16.2,music:true}],
+  chart:take(6.7,.398), printA:take(5.7,.997), printB:take(6.7,.997),
+  sealA:take(7.7,.997), sealB:take(8.7,.997),
+  count:take(9.7,1.193), arrival:take(10.9,2.79),
+  deckStep:[13.7,14.1,14.5,14.9].map(offset=>take(offset,.384)[0]),
+  lift:[{url:actions,offset:12.86,duration:1.465}], turn:[{url:actions,offset:18.5,duration:.88}],
+  entryWind:[{url:actions,offset:15.2,duration:1.25}],
+  slipstream:[{url:actions,offset:16.46,duration:1.85,loop:true}],
+  fitGear:take(15.3,.59), readyLatch:take(15.9,.69), launch:take(16.6,1.42),
+};
+export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
+  lever: bench([0, 0.75]),
+  workStarter: bench([0.75, 0.6], [1.35, 0.55]),
+  ratchet: [42.4,42.7,43].map(offset => ({url:rotary,offset,duration:.29})),
+  polish: bench([2.95, 0.7], [3.65, 0.5], [4.15, 0.5]),
+  workFoil: bench([4.65, 1.1]),
+  workRope: bench([5.75, 0.85], [6.6, 0.65]),
+  stamp: [{url:rotary,offset:43.3,duration:.67}],
+  contact: bench([8.05, 0.95]),
+  receiver: bench([9, 1.1]),
+  barcode: bench([10.1, 0.85]),
+  workPacket: bench([10.95, 1.3]),
+  workCarve: bench([12.25, 7.15]),
+  workFinishcut: bench([19.4, 8.15]),
+  workGild: bench([27.55, 4.5]),
+  workCurtain: [{url:rotary,offset:57,duration:2.62}],
+  workSluice: bench([34.65, 6.4]),
+  workTurbine: bench([41.05, 6.5]),
+  workGrid: bench([47.55, 3.55]),
+  workSweep: bench([51.1, 4.75]),
+  // Five accelerating pulses and the uplink in a single 30/8 s clip.
+  workModem: [0,3.75,7.5].map(offset=>({url:relay, offset, duration:3.735})),
+  workReceived: [{url:relay, offset:11.25, duration:2.18}],
+  workTypeset: bench([61.95, 4.9]),
+  workProof: bench([66.85, 3.2]),
+  runIn: [{url:rotary,offset:0,duration:7.57}],
+  printer: [{url:rotary,offset:7.6,duration:7.57}],
+  folder: [{url:rotary,offset:15.2,duration:7.57}],
+  binder: [{url:rotary,offset:22.8,duration:7.56}],
+  workGrab: bench([78, 0.5], [78.5, 0.45], [78.95, 0.5], [79.45, 0.55]),
+  workBag: bench([80, 1.2]),
+  gateOpen: [{url:parcel, offset:0, duration:1.44}],
+  gateParcel: Array.from({length:3},(_,i)=>({url:parcel,offset:1.5+i*.68,duration:.66})),
+  gateClose: [{url:parcel,offset:3.54,duration:1.95}],
+  bagToss: [{url:parcel,offset:5.5,duration:.6}],
+  workAlarm: bench([85.15, 1.8]),
+  workPages: bench([86.95, 0.95]),
+  workTray: bench([87.9, 0.95]),
+  aftershock: [{url:actions,offset:0,duration:5.58}],
+  breech: [{url:actions,offset:12.86,duration:1.465}],
+  cockFlare: [{url:actions,offset:14.34,duration:.78}],
+  unwrap: [{url:actions,offset:6.8,duration:.784}],
+  catchFull: [{url:actions,offset:7.6,duration:.389}],
+  packSeat: [{url:actions,offset:8,duration:.887}],
+  slingSeat: [{url:actions,offset:8.9,duration:.888}],
+  tyreScrub: [{url:actions,offset:9.8,duration:2.094}],
+  ricochet: [5.6,6.2].map(offset=>({url:actions,offset,duration:.57})),
+  diveKick: [{url:actions,offset:24,duration:.95}],
+  diveWind: [{url:actions,offset:15.2,duration:3.25}],
+  diveRush: [{url:actions,offset:18.5,duration:.88}],
+  diveImpact: [{url:actions,offset:19.4,duration:2.2}],
+  divePop: [{url:actions,offset:21.65,duration:1.21}],
+  diveReady: [{url:actions,offset:22.9,duration:.98}],
+  workShower: [{url:rotary,offset:30.4,duration:11.93}],
+  workSpindle: [{url:rotary,offset:44,duration:4.54}],
+  workTeeth: [{url:rotary,offset:48.6,duration:3.96}],
+  workGrind: [{url:rotary,offset:52.6,duration:4.36}],
+  workTimber: bench([98.4, 0.9]),
+  workHopper: bench([99.3, 1.6]),
+  workMotor: bench([100.9, 4.95]),
+  // Each tooth has a short stroke. The release splash belongs only to the last one.
+  rack: [11.9,12.22,12.54].map(offset=>({url:actions,offset,duration:.305})),
+  workGate: bench([108.305, 3.19]),
+  workChannel: bench([35.88, 3.29]),
+  workGenerator: bench([112.48, 10.6]),
+  stepGrass: steps(0), stepEarth: steps(6), stepHard: steps(12), stepWater: steps(18), roll: steps(24, 3, 2),
+  blast: [bodySlam], muffin: [muffin], muffinFull: [muffinFull], charge: [charge], laser: [laser, ...FIELD_CLIPS.laser], orbitalLand: [orbitalLand],
+  carStart: [carStart], carIdle: [carIdle], carGear: [carGear], carLow: [carLow], carShift: [carShift], carHigh: [carHigh],
+  inhale: [bossInhale], grunt: [bossGrunt1, bossGrunt2, bossGrunt3], pant: [bossPant], run: [bossRun],
+  bodyThud: [bodyThud], bodySlam: [bodySlam], giantImpact: [giantImpact], giantRise: [giantRise], windup: [giantWindup],
+  creak: [woodCreak], shelfCrash: [shelfCrash], chairCrash: [chairCrash],
+  applianceCrash: [applianceCrash1, applianceCrash2, applianceCrash3], throw: [throwWhoosh], swipe: [grabSwipe],
+  dizzy: [dizzy], lockOn: [laserLock], dodge: [dodge], fridgeOpen: [fridgeOpen], droneRotor: [droneRotor],
+  speakiOn: [speakiJoayo], speakiGo: [speakiSpeaki], speakiOff: [speakiEeu], speakiCry: [speakiEuang],
+  speakiBump: [speakiE], speakiDown: [speakiYeolsimhi], speakiCall: [speakiJoayoJoayo, speakiJoayoSingle] };
+// Small, medium, heavy. Both sets use one voice. A missing layer falls
+// back to a physical impact, never to the muffin call.
+// [sample, gain, speed, delay, skip, fade-in] with times in seconds.
+const hits = [
+  [["skyHit", .52, 1.06], ["bodySlam", .25, 1.24], ["bodyThud", .23, 1.1]],
+  [["bodySlam", .29], ["giantImpact", .19, 1.26, .02], ["aftershock", .585, 1.36, .014]],
+  [["bodySlam", .43, .88, .008], ["giantImpact", .44, .95, .037],
+    ["aftershock", 1.09, 1, .012], ["shelfCrash", .19, .89, .305, .247]],
+];
+export const SFX_VARIANTS = {
+  // Air compression leads the impact. The latch hits several frames after the sub hit.
+  diveRush: [[["diveRush", .79, 1.83, 0, .19, .026], ["throw", .56, 1.35, .077]]],
+  // A housing buckles, then the loose pieces scatter. Reuse the same
+  // short mechanical impact budget as doors and equipment landings.
+  applianceCrash: [[["applianceCrash", .7, 1.58], ["clink", .32, 1.23, .045], ["shelfCrash", .8, 1.8, 0, .4]],
+    [["bodySlam", .56, .94], ["applianceCrash", .59, 1.55, .017], ["clink", .52, 1.41, .116]],
+    [["applianceCrash", .53, 1.23, .014], ["clink", .49, 1.15, .093]]],
+  blast: [...hits,
+    [...hits[0], ["muffin", .86, 1, .01]],
+    [...hits[1], ["muffin", .91, 1, .018]],
+    // Six bombs land 133 ms apart. Leave space for the start of each call.
+    [...hits[2].map(([clip, gain, ...rest]) => [clip, gain * .7, ...rest]), ["muffin", 1, 1, .012]],
+    // The orbital strike must carry across its 30 m damage zone. A low
+    // thump under the initial crack, then the full voice over the rumble.
+    [["bodySlam", .52, 1.08], ["giantImpact", .96, .8, .031], ["aftershock", .97, .94, .012],
+      ["shelfCrash", .16, .82, .36, .247], ["aftershock", .41, .716, .57, .26, .108], ["muffinFull", .8, 1, .065]]],
+};
+// How many of a set are heard at once (engine/audio/sample-bank.js limits).
+// Recent nearby impacts share headroom, including repeated muffin calls.
+const impacts = { window: .42, level: .28 };
+const impactLimit = (gap, fade) => ({
+  voices: 4, gap, fade, mix: impacts,
+  congested: { voices: 2, gap: gap * 2 },
+});
+export const SFX_LIMITS = {
+  ratchet: { voices: 1, gap: .125, fade: .02 },
+  polish: { voices: 2, gap: .12, fade: .06 },
+  whiz: { voices: 3, gap: .045, fade: .014 },
+  clink: { voices: 3, gap: .027, fade: .022 },
+  // Keep squad actions short. The inventory has a separate pickup bank.
+  grab: { voices: 1, gap: .2, fade: .04 },
+  rack: { voices: 3, gap: .072, fade: .03 },
+  ricochet: { voices: 2, gap: .107, fade: .028, rolloff: .42 },
+  catchFull: { voices: 1, gap: .45, fade: .03 },
+  breech: { voices: 2, gap: .1, fade: .04, promote: 1.9 },
+  cockFlare: { voices: 2, gap: .18, fade: .026, promote: 1.4 },
+  packSeat: { voices: 1, gap: .23, fade: .045 },
+  slingSeat: { voices: 1, gap: .23, fade: .045 },
+  swipe: { spatialOnly: true, voices: 2, gap: .12, fade: .035 },
+  applianceCrash: { spatialOnly: true, voices: 2, gap: .1, fade: .04, promote: 1.6 },
+  diveImpact: { spatialOnly: true, voices: 2, gap: .085, fade: .04, promote: 1.5 },
+  bodyThud: { spatialOnly: true, voices: 2, gap: .1, fade: .04, promote: 1.6 },
+  // Separate starters still follow each vehicle, including simultaneous starts.
+  carStart: { spatialOnly: true, voices: 4, gap: 0, fade: .07, mix: { window: .22, level: .24 } },
+  // Keep the 6 m close mix. The whole strafing pass is one clip, with
+  // its own headroom so the line of impacts cannot suppress the cannon.
+  blast: { ...impactLimit(.1, .12), rolloff: .55, promote: 4, accent: { offset: hits.length, reach: 55 },
+    // Crossfade the physical and voiced heavy hits of a single rolling pass.
+    // The longer solo take (7) must keep its own release.
+    blend: { variants: [3, 6], window: .28, fade: .18 } },
+  // Keep a single intelligible line through simultaneous landings.
+  orbitalLand: { voices: 1, gap: 2.1, fade: .05, rolloff: .28 },
+  cannonRun: { spatialOnly: true, rolloff: .32, voices: 2, gap: .06, fade: .09,
+    mix: { window: .9, level: .24 }, congested: { voices: 1, gap: .15 } },
+  laser: impactLimit(.055, .09),
+};

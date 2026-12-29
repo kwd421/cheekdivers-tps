@@ -1,0 +1,254 @@
+/* Keep the quick items below the weapon so the panel clears the firing shoulder. */
+.loadout-hud{left:20px;bottom:20px;transform:none;display:flex;flex-direction:column;gap:8px;padding:6px 12px 10px;
+  background:linear-gradient(110deg,#091720db,#0c151fc2 60%,#12222eac);border-radius:5px;color:#fff}
+.loadout-top{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3px 12px}
+.loadout-vehicle:not([hidden]){display:flex;justify-content:space-between;align-items:center;min-width:218px;font:16px/1.4 var(--ui-title);color:#a8e6f5}
+.loadout-vehicle b{color:#fff;font:20px/1 var(--ui-title)}
+.loadout-vehicle.low b{color:#ff818a}
+.loadout-hud.mounted .loadout-top{display:none}
+/* Keep only the reinforcement or spectator notice while controls are unavailable. */
+.loadout-hud.down>:not(.vitals-hud),.loadout-hud.down .vitals-hud>:not(.call-cooldowns),
+.loadout-hud.down .call-cooldowns>:not(.call-label){display:none}
+.loadout-hud.down:has(.call-cooldowns>.call-label[hidden]){display:none}
+.loadout-deck{position:relative;grid-column:1/-1;width:218px;height:46px;overflow:hidden}
+.loadout-card{position:absolute;inset:0;display:flex;align-items:center;gap:12px;visibility:hidden}
+.loadout-card.on{visibility:visible}
+.loadout-hud.away .loadout-card{filter:opacity(.45)}
+.loadout-card .slot-art{width:82px;height:42px;flex:none;display:grid;place-items:center}
+/* The gun's outline in white: light against dark reads out of the corner of the eye. */
+.loadout-card .slot-art svg{width:min(82px,calc(40px / var(--a)));height:auto;filter:brightness(0) invert(1)}
+.weapon-hud .loadout-card .slot-ammo{flex:1;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.weapon-hud .loadout-card .slot-ammo[hidden],.loadout-card .slot-ammo-row,.loadout-card .ammo-menu{display:none}
+.weapon-hud .loadout-card .slot-ammo>b{min-width:38px;padding:0;background:none;text-align:right;font:30px/1 var(--ui-title);color:inherit;letter-spacing:0}
+.loadout-mags{display:flex;align-items:center;gap:4px}
+.loadout-mags svg{width:10px;height:17px;fill:#fff}
+.loadout-mags em,.loadout-item em{font:20px/1 var(--ui-title);font-style:normal}
+.weapon-hud .loadout-top small{padding:0;background:none;font:15px/1 var(--ui-title);color:#ffffffaf;align-self:center}
+.loadout-top kbd{display:grid;place-items:center;width:18px;height:18px;border-radius:3px;background:#fff;color:#14202a;font:13px/1 var(--ui-title);margin-right:6px}
+.loadout-item{all:unset;display:flex;align-items:center}
+.loadout-care{justify-content:flex-end;padding-right:3px}
+.loadout-item .slot-art{display:grid;place-items:center;width:30px;height:29px;margin-right:8px}
+.loadout-item .slot-art svg{width:35px;height:31px}
+.loadout-item .ui-count{position:static;min-width:14px;text-align:right;color:inherit}
+.loadout-item.none{opacity:.4}
+.loadout-item.active{box-shadow:0 2px 0 #fff}
+.weapon-hud .loadout-top .low,.weapon-hud .loadout-top .low>em,.weapon-hud .loadout-top .low>small,.weapon-hud .loadout-card .slot-ammo>b.low{color:#ff5b67}
+.loadout-mags.low svg{fill:#ff5b67}
+/* The health bar: a plain bar, no heart or number. */
+.loadout-hud .vitals-hud{position:static;width:auto;zoom:1}
+.loadout-hud .health-heart,.loadout-hud .player-health-number,.loadout-hud .treatment-readout{display:none}
+.loadout-hud .player-health-track{height:8px;background:#fff2;border:0;border-radius:4px;box-shadow:none}
+/* Both ends round, as the fill's own end (setBarFill). */
+.loadout-hud .player-health-clip{clip-path:inset(0 round 4px)}
+.loadout-hud .player-stamina-track{height:4px;margin:4px 0 0;background:#fff2;border:0;border-radius:2px}
+.loadout-hud .player-health-fill{background:#fff;box-shadow:none}
+/* Tab's round map (view/campaign/round-map.js), bottom right. */
+.round-map{top:auto;left:auto;right:20px;bottom:20px;transform:none;width:440px;height:440px;max-height:none;overflow:hidden;border-radius:50%;background:#0d1210;
+  pointer-events:none}
+.round-map>*{position:absolute;left:50%;top:50%}
+.round-map>canvas{inset:0;width:100%;height:100%;opacity:.92}
+.round-map::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 2px #9b9b96}
+.round-map-n,.round-map-e,.round-map-s,.round-map-w{font:600 13px/1 var(--ui-text);color:#b9b9b4;transform:translate(-50%,-50%)}
+.round-map>.round-map-n{top:14px}
+.round-map>.round-map-s{top:426px}
+.round-map>.round-map-e{left:426px}
+.round-map>.round-map-w{left:14px}
+.round-map-site{width:34px;height:34px;border-radius:50%;background:radial-gradient(#c22a4acc 30%,#c22a4a00 70%)}
+.round-map .round-map-supply{width:24px;height:27px}
+.round-map .round-map-supply[hidden]{display:none}
+.round-map .round-map-supply svg{stroke:#d7d5cc}
+.round-map .round-map-supply .sign{fill:#d7d5cc;fill-rule:evenodd}
+.round-map-goal,.round-map-exit{width:34px;height:38px}
+.round-map svg{display:block;width:100%;height:100%;fill:#141211cc;stroke:#ff8a2b;stroke-width:2}
+.round-map .sign{fill:#ff8a2b;stroke:none}
+.round-map .round-map-exit svg{stroke:#d7d5cc}
+.round-map .round-map-exit .sign{fill:#d7d5cc}
+.round-map.locked .round-map-exit svg{stroke:#b9b9b4}
+.round-map.locked .round-map-exit .sign{fill:#b9b9b4}
+.round-map .complete svg{stroke:#96cbb0}
+.round-map .complete .sign{fill:#96cbb0}
+.round-map .complete{opacity:.72}
+.round-map .failed{opacity:.72;filter:grayscale(1)}
+.round-map-blip{width:11px;height:11px;border-radius:50%;background:#f7335c;opacity:0}
+.round-map-me{width:12px;height:12px}
+.round-map-me::before{content:"";position:absolute;left:50%;bottom:50%;width:50px;height:52px;transform:translateX(-50%);background:#b5ad12b0;
+  clip-path:polygon(50% 100%,0 0,100% 0)}
+.round-map-me::after{content:"";position:absolute;inset:0;border-radius:50%;background:#fff200}
+
+/* The expedition sheet opens over the weapon, lower right. Its three
+   folds stay put while the chart underneath pans at the original scale. */
+.field-map.round-map-field{inset:auto 24px 24px auto;width:470px;height:auto;max-width:none;background:none;
+  color:var(--deck-brown);font:750 14px var(--ui-text);border:0;border-radius:0;padding:0 15px;overflow:visible;isolation:isolate;
+  filter:drop-shadow(0 3px 0 var(--deck-brown)) drop-shadow(0 6px 7px #2b223566)}
+.round-map-field>*{position:static}
+.round-map-field:before,.round-map-field:after{content:"";position:absolute;inset:0;z-index:-1;border-radius:0;box-shadow:none;
+  clip-path:polygon(0 1.3%,34% 0,65% 1.6%,100% .2%,99.5% 27%,100% 90%,99.6% 98.5%,65% 100%,34% 98.6%,1% 100%,0 98%,.5% 35%)}
+.round-map-field:before{background:var(--deck-orange);transform:translate(-3px,2px) rotate(-1deg)}
+.round-map-field:after{background:linear-gradient(90deg,#fdf3d8 34%,var(--deck-paper) 34% 65%,#fdf3d8 65%)}
+.field-map.round-map-field header,.round-map-field footer{display:flex;align-items:center;gap:9px;height:56px;padding:3px 0 0}
+.round-map-field header strong{font-size:21px;font-weight:900;letter-spacing:-.045em;white-space:nowrap;margin-right:auto;color:var(--deck-ink)}
+.round-map-field .chart-compass{width:49px;height:53px;stroke:var(--deck-brown);fill:var(--deck-butter);stroke-linejoin:round;flex:none}
+.chart-compass .compass-face{fill:var(--deck-paper)}
+.chart-compass path{fill:var(--deck-mint)}
+.chart-compass .north{fill:var(--deck-orange)}
+.chart-heading{width:105px;white-space:nowrap;text-align:right;font:800 14px var(--ui-text);letter-spacing:-.04em}
+.chart-scale{border-bottom:2px solid currentColor;position:relative;text-align:center;height:22px;white-space:nowrap;flex:none;
+  font:16px/1 var(--ui-title)}
+.chart-scale:before,.chart-scale:after{content:"";position:absolute;left:0;bottom:-1px;height:6px;width:2px;background:currentColor}
+.chart-scale:after{left:auto;right:0}
+.chart-paper{position:relative;inset:auto;width:440px;height:440px;overflow:hidden;box-shadow:0 0 0 1.5px var(--deck-brown)}
+.chart-paper>*{position:absolute;left:50%;top:50%}
+.chart-paper>canvas{width:100%;height:100%;inset:0}
+.chart-paper:after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent 27%,#4f2c2619 33%,#fff9ef40 33.2%,#fff9ef0e 40%,transparent 60%,#fff9ef44 66%,#4f2c261c 66.4%,transparent 72%),
+    linear-gradient(0deg,transparent 47%,#fff9ef40 50%,#4f2c261c 50.3%,transparent 55%);box-shadow:inset 0 0 14px #4f2c263d}
+.chart-paper .offsheet:is(.round-map-site,.round-map-supply,.round-map-blip),.chart-paper [data-site=objective]{display:none}
+.chart-paper .round-map-goal,.chart-paper .round-map-branch,.chart-paper .round-map-exit{z-index:2;display:grid;place-items:center;
+  width:auto;height:auto;filter:drop-shadow(0 2px 1px #1b253b59)}
+.chart-paper .round-map-goal .flight-id{width:32px;height:32px;font-size:21px;background:var(--deck-ink);
+  color:var(--seal);border:3px solid var(--seal);box-shadow:0 0 0 2px var(--deck-ink),0 0 0 4px var(--deck-paper)}
+.chart-paper .round-map-goal:not(.offsheet){margin-top:-28px}
+.chart-paper .round-map-goal:not(.offsheet):after{content:"";position:absolute;bottom:-12px;left:8px;width:16px;height:12px;background:var(--deck-ink);clip-path:polygon(0 0,100% 0,50% 100%)}
+.chart-paper .round-map-goal.below:not(.offsheet){margin-top:28px}
+.chart-paper .round-map-goal.below:not(.offsheet):after{bottom:auto;top:-12px;rotate:180deg}
+.chart-paper .round-map-branch,.chart-paper .round-map-exit{width:27px;height:27px;background:var(--honey);border:2px solid var(--night);border-radius:50%}
+.chart-paper .round-map-branch .sign{fill:var(--navy)}
+.chart-paper .round-map-exit,.chart-gate{background:var(--navy);color:var(--aqua)}
+.chart-paper .round-map-exit{width:29px;height:29px;border-color:var(--cream)}
+.chart-paper .round-map-exit .sign{fill:var(--aqua);fill-rule:evenodd}
+.round-map.locked .chart-paper .round-map-exit{background:#3a4661;border-color:#e6efed}
+.round-map.locked .chart-paper .round-map-exit .sign{fill:var(--cream)}
+.chart-paper .complete{z-index:1;opacity:.86}
+.chart-paper .complete:before{content:"✓";position:absolute;right:-5px;top:-5px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--cream);color:var(--night);font:bold 13px var(--ui-text)}
+.chart-paper .round-map-goal.complete .flight-id{background:#d4e0dd;color:var(--deck-ink);border-color:var(--deck-paper);box-shadow:0 0 0 2px var(--deck-ink)}
+.chart-paper .round-map-supply,.chart-supply{width:16px;height:15px;background:#2b5676;border:1.5px solid #fdf8e9;border-radius:4px;box-shadow:0 1px 2px #1b253b88}
+.chart-paper .round-map-supply .sign{fill:var(--cream)}
+.chart-paper .round-map-site,.chart-post{width:16px;height:15px;border:2px solid #7d3d35;background:#eb7653;
+  box-shadow:inset 0 0 0 1px #ffd6ac,0 0 0 1px var(--deck-paper)}
+.chart-paper .round-map-site:before,.chart-post:before{content:"";display:block;width:10px;height:8px;margin:1px auto 0;background:var(--deck-brown);
+  clip-path:polygon(0 0,20% 0,20% 30%,40% 30%,40% 0,60% 0,60% 30%,80% 30%,80% 0,100% 0,100% 100%,0 100%)}
+.chart-paper [data-site="fort"]{width:20px;height:18px;border:3px double #5c3837}
+.chart-paper [data-site="nest"]{border-radius:50%}
+.chart-paper .round-map-blip,.chart-echo{z-index:3;width:11px;height:11px;background:var(--deck-brown);border-radius:0;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.chart-paper .round-map-blip:before,.chart-echo:before{content:"";display:block;width:7px;height:7px;margin:2px;
+  transform:rotate(45deg);background:#f4533c;border:1px solid #fff5dd;box-sizing:border-box}
+.chart-paper .round-map-squad{z-index:4;width:8px;height:8px;border-radius:50%;background:var(--cream);box-shadow:0 0 0 1.5px var(--night)}
+.round-map-squad b{position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--night);color:var(--night);
+  font:16px/18px var(--ui-title);text-align:center;box-shadow:0 0 0 1px var(--cream)}
+.chart-paper .round-map-branch[data-route="1"]{background:var(--aqua)}
+.chart-paper span.offsheet:after{content:"";position:absolute;inset:50% auto auto 50%;width:6px;height:13px;
+  background:var(--navy);clip-path:polygon(0 0,100% 50%,0 100%);transform:translate(-50%,-50%) rotate(var(--edge)) translateX(17px)}
+.chart-paper .round-map-supply.offsheet{display:none}
+.chart-paper .round-map-radar{aspect-ratio:1;pointer-events:none}
+.round-map-radar i{display:block;width:100%;height:100%;opacity:0;border:2px solid var(--deck-paper);border-radius:50%}
+.chart-paper .round-map-radar.offsheet,.round-map-me.offsheet .chart-sight{display:none}
+.chart-paper .round-map-me{z-index:5;width:33px;height:33px}
+.chart-paper .round-map-me:before,.chart-paper .round-map-me:after{display:none}
+.chart-paper .chart-sight{position:absolute;z-index:-1;width:104px;height:52px;bottom:50%;left:calc(50% - 52px);
+  stroke:#2b2235a6;stroke-width:1.4;fill:#fff9ef59;transform-origin:50% 100%}
+.chart-paper .chart-direction{overflow:visible;fill:var(--deck-ink);stroke:var(--deck-paper);stroke-linejoin:round;stroke-width:3.5;
+  filter:drop-shadow(0 1px 1px var(--deck-ink))}
+.chart-direction path+path{stroke:none;fill:var(--seat)}
+.round-map-field footer{height:34px;padding:0;font-size:13px;gap:20px;justify-content:center;white-space:nowrap;letter-spacing:-.035em}
+.round-map-field footer span:not([hidden]){display:inline-flex;align-items:center;gap:4px}
+.chart-gate{width:11px;height:15px;border:2px solid var(--aqua);border-radius:50%}
+.chart-supply:before{content:"";display:block;width:8px;height:6px;margin:3px auto;background:var(--deck-paper)}
+.chart-input{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #58372a4a;
+  height:35px;font:650 14px var(--ui-text);color:var(--deck-brown);letter-spacing:-.035em}
+.chart-input kbd{font:inherit;font-weight:800;border:1.4px solid;padding:0 5px;border-radius:4px;box-shadow:0 1px}
+.round-map .round-map-cursor{width:25px;height:25px;z-index:16;pointer-events:none;
+  background:linear-gradient(white,white) center/3px 100% no-repeat,linear-gradient(white,white) center/100% 3px no-repeat;
+  filter:drop-shadow(1px 1px 0 #21151b) drop-shadow(-1px -1px 0 #21151b) drop-shadow(0 1px 1px #21151b)}
+.round-map-cursor:after{content:"";position:absolute;inset:8px;background:#ffd561;border:2px solid #24151c;border-radius:50%}
+.round-map .round-map-pin{height:0;width:0;z-index:12;overflow:visible}
+.round-map-pin b{position:absolute;bottom:5px;left:-10px;width:20px;height:21px;background:var(--seat);
+  border:2px solid #281721;border-radius:5px;color:#261625;text-align:center;font:800 14px/17px var(--ui-text);
+  box-shadow:0 0 0 1px #fffaee,0 3px 4px #3e1f24a1}
+.round-map-pin b:after{content:"";position:absolute;bottom:-9px;left:2px;border:6px solid transparent;
+  border-bottom:0;border-top:8px solid #281721}
+.round-map-pin.below b{bottom:auto;top:5px}
+.round-map-pin.below b:after{bottom:auto;top:-9px;rotate:180deg}
+.round-map-pin.offsheet{opacity:.72}
+
+/* One glance at the left hand for people and supplies, the right for
+   the weapon. Both silhouettes leave the actor's shoulder uncovered. */
+.weapon-hud.flight-loadout{left:23px;bottom:22px;width:240px;gap:3px;padding:0;background:none;color:var(--deck-paper);
+  text-shadow:0 2px 1px var(--deck-ink),0 1px 5px var(--deck-ink)}
+.weapon-hud.flight-loadout:before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-16px -25px -24px -24px;
+  background:radial-gradient(ellipse farthest-side at bottom left,#2b2235ed,#2b223580 68%,transparent)}
+.flight-loadout .loadout-top{gap:0 12px;grid-template-columns:1fr 1fr}
+.flight-loadout .loadout-item{gap:4px;justify-content:flex-start;color:var(--deck-paper);text-shadow:inherit}
+.flight-loadout .loadout-item .slot-art{width:35px;height:37px;margin:0 4px 0 0}
+.flight-loadout .loadout-item .slot-art svg{width:43px;height:34px;filter:drop-shadow(0 2px 1px var(--deck-ink))}
+.flight-loadout .loadout-item kbd{margin-right:0}
+.flight-loadout .loadout-item.active{box-shadow:none}
+.flight-loadout .loadout-item.active kbd,.flight-loadout.injured .loadout-care:not(.none) kbd{background:var(--deck-butter)}
+.flight-loadout .loadout-item.active .slot-art{transform:rotate(-12deg) scale(1.13)}
+.flight-loadout .loadout-item.none{opacity:.62}
+.flight-loadout .loadout-item em,.flight-loadout .loadout-mags em{font-size:22px}
+.weapon-hud.flight-loadout .loadout-top small{color:var(--deck-paper);opacity:.9}
+.flight-loadout :is(.loadout-item em,.loadout-top small,.loadout-mags em,.player-health-number,.squad-member small,.loadout-vehicle){
+  paint-order:stroke fill;-webkit-text-stroke:3px var(--deck-ink);letter-spacing:0}
+.flight-loadout .health-heart{display:grid;place-items:center;flex:none;width:24px;height:22px;border:none;background:none;box-shadow:none;
+  color:var(--deck-paper);font:800 22px/1 var(--ui-text);paint-order:stroke fill;-webkit-text-stroke:3px var(--deck-ink)}
+.flight-loadout.injured .health-heart{color:var(--deck-butter)}
+.flight-loadout .player-health-meter{gap:7px;margin:0 83px 0 0;height:26px}
+.flight-loadout .player-health-number{display:block;inset:0 0 auto auto;font:17px/13px var(--ui-title);transform:translateX(100%);
+  padding-left:8px;color:var(--deck-paper);text-shadow:0 1px 2px var(--deck-ink)}
+.flight-loadout .player-health-track,.flight-loadout .player-stamina-track{background:var(--deck-ink);box-shadow:0 0 0 2px var(--deck-ink),0 2px 2px var(--deck-ink)}
+.flight-loadout .player-health-track{height:12px;border-radius:5px}
+.flight-loadout .player-health-fill{background:var(--deck-paper)}
+.flight-loadout.injured .player-health-fill{background:#ff8f6b}
+.flight-loadout.injured .player-health-number{color:var(--deck-butter)}
+.flight-loadout .player-stamina-track{margin:0 0 1px 31px;height:5px;border-radius:3px}
+.flight-loadout .loadout-vehicle{font:800 16px var(--ui-text);color:var(--deck-butter)}
+.flight-loadout .loadout-vehicle b{font:800 17px var(--ui-text)}
+.flight-loadout .loadout-vehicle.low b{color:#ff8f6b}
+
+/* The colours and numbers stay with the seat, including our own. */
+.flight-loadout .squad-member{display:flex;align-items:center;gap:7px;height:21px;width:max-content}
+.flight-loadout:has(.flight-calls:not([hidden])) .squad-member{display:none}
+.squad-member b,.flight-loadout .health-heart b{display:block;width:24px;height:21px;padding-right:2px;border-radius:2px;
+  text-align:center;font:18px/21px var(--ui-title);background:var(--seat);color:var(--deck-ink);text-shadow:none;-webkit-text-stroke:0;
+  clip-path:polygon(0 0,100% 0,84% 100%,0 92%)}
+.squad-member span{display:none}
+.flight-loadout.charted .squad-member span{display:block;width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;
+  font:780 14px/1.35 var(--ui-text);paint-order:stroke fill;-webkit-text-stroke:3px var(--deck-ink)}
+.squad-member>i{display:block;width:72px;height:6px;background:var(--deck-ink);box-shadow:0 0 0 2px var(--deck-ink);transform:skewX(-10deg)}
+.squad-member>i i{display:block;height:100%;background:var(--seat)}
+.squad-member.injured>i i{background:#ff8f6b}
+.squad-member em{display:block;width:15px;height:15px;filter:drop-shadow(0 1px 1px var(--deck-ink))}
+.squad-member em:before{content:"";display:block;height:100%;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%);background:var(--seat)}
+.squad-member em[hidden]{visibility:hidden}
+.squad-member small{font:16px/18px var(--ui-title)}
+.squad-member.absent>i{opacity:.5}
+.squad-member.absent small{font:800 14px/18px var(--ui-text)}
+
+/* Spare magazines and individual shells carry different silhouettes. */
+.flight-loadout .loadout-deck{position:fixed;inset:auto 23px 17px auto;width:301px;height:110px;pointer-events:none}
+.flight-loadout.charted .loadout-deck{display:none}
+.flight-loadout:not(.charted,.mounted,.down):after{content:"";position:fixed;z-index:-1;pointer-events:none;right:0;bottom:0;width:365px;height:137px;
+  background:radial-gradient(ellipse farthest-side at bottom right,#2b2235ed,#2b223580 68%,transparent)}
+.flight-loadout .loadout-card{padding:20px 8px 23px 5px;gap:7px}
+.flight-loadout .loadout-card .slot-art{width:135px;height:61px}
+.flight-loadout .loadout-card .slot-art svg{width:min(132px,calc(58px / var(--a)));filter:brightness(1.28) drop-shadow(0 0 1px var(--deck-paper)) drop-shadow(0 3px 1px var(--deck-ink));transform:rotate(-5deg)}
+.weapon-hud.flight-loadout .loadout-card .slot-ammo{gap:7px;justify-content:flex-end}
+.weapon-hud.flight-loadout .loadout-card .slot-ammo>b{font:54px/1 var(--ui-title);letter-spacing:-.05em;
+  color:var(--deck-paper);paint-order:stroke fill;-webkit-text-stroke:4px var(--deck-ink)}
+.flight-loadout .loadout-mags{gap:3px}
+.flight-loadout .loadout-mags svg{width:18px;height:24px;fill:var(--deck-paper);filter:drop-shadow(0 2px 1px var(--deck-ink))}
+.flight-loadout .loadout-mags:not(.shells) path+path,.flight-loadout .loadout-mags.shells path:first-child{display:none}
+.weapon-hud.flight-loadout .loadout-card .slot-ammo>b.low,.weapon-hud.flight-loadout .loadout-top .low>em,
+.weapon-hud.flight-loadout .loadout-top .low>small{color:#ff8f6b}
+.flight-loadout .loadout-mags.low svg{fill:#ff8f6b}
+.flight-loadout .loadout-card[data-grade]:after{content:attr(data-grade);position:absolute;left:42px;bottom:9px;line-height:16px;
+  color:var(--grade-ink);font:800 14px/16px var(--ui-text);letter-spacing:-.025em;paint-order:stroke fill;-webkit-text-stroke:3px var(--deck-ink)}
+.flight-loadout .field-round{position:absolute;left:7px;bottom:2px;width:34px;height:28px;filter:drop-shadow(0 1px 1px var(--deck-ink))}
+.flight-loadout .field-round svg{width:100%;height:100%}
+.flight-loadout .rounds-left{position:absolute;bottom:13px;right:10px;width:130px;height:8px;background:var(--deck-ink);transform:skewX(-11deg);
+  mask:repeating-linear-gradient(90deg,#000 0 calc(100% / var(--teeth) - 2px),transparent 0 calc(100% / var(--teeth)))}
+.flight-loadout .rounds-left i{display:block;height:100%;background:var(--grade-ink,var(--deck-paper))}
+.flight-loadout b.low~.rounds-left i{background:#ff8f6b}
+.flight-loadout .reload-hint{position:absolute;top:3px;right:10px;color:var(--deck-butter);font:850 16px/1.35 var(--ui-text);
+  paint-order:stroke fill;-webkit-text-stroke:3px var(--deck-ink)}

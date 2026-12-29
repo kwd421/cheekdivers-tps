@@ -1,0 +1,22 @@
+Hit sounds (dist/assets/hits/body.wav, weak-point.wav)
+
+"BodyHit_5" by BenParamoreAudio, https://freesound.org/s/868718/
+Creative Commons 0 (CC0 1.0, public domain dedication),
+https://creativecommons.org/publicdomain/zero/1.0/
+Changed for REEDLINE: mono, cut below 300 Hz, compressed, shortened to
+0.075 s (body.wav). weak-point.wav is the same with its thud (550 Hz) lowered
+9 dB under a synthesized metal ring at B6 (partials 1 : 1.87 : 3.51 : 4.63,
+measured from "metal bowl - hit - with wooden spoon 01.wav" by Anthousai,
+https://freesound.org/s/405665/, CC0).
+
+
+Slingshot sounds (dist/assets/guns/slingshot-*.mp3, dist/assets/hits/slingshot-*.mp3)
+
+"SFX_Bow_&_Arrow_Attacks" by PoundSoundUK (Marcus Dellicompagni),
+https://freesound.org/s/717823/
+Creative Commons Attribution 4.0 (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+Changed for REEDLINE: the three draw / release / hit sets cut apart, mono
+MP3, faded at both ends; each draw time-stretched to 0.75 s (pitch kept) and
+5 dB quieter; releases cut below 200 Hz, 12.8 dB quieter; hits cut below
+300 Hz like body.wav and matched to its level (about 7 dB quieter).

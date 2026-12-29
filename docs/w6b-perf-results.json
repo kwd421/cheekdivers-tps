@@ -1,0 +1,232 @@
+{
+  "resolution": [
+    1920,
+    1080
+  ],
+  "scale": 1,
+  "seconds": 8,
+  "order": [
+    "main",
+    "main",
+    "worker",
+    "worker"
+  ],
+  "main": [
+    {
+      "scene": {
+        "P": [
+          -30,
+          60
+        ],
+        "enemies": 30,
+        "buffer": [
+          1920,
+          1080
+        ],
+        "fps": 87.20719851435587,
+        "alive": 38,
+        "near": 28
+      },
+      "shares": {
+        "items": {
+          "frame": 0.8785194538872513,
+          "idle": 0.001446251692472119,
+          "draw": 0.3676599322831613,
+          "three": 0.3630647549086475,
+          "renderObjects": 0.19037352568678353,
+          "sceneMatrices": 0.07541115327157275,
+          "project": 0.08775447813037765,
+          "simulation": 0.5068140947160109,
+          "workerPresentation": 0,
+          "workerMirror": 0,
+          "ai": 0.1193322086663135,
+          "enemy": 0.03748366618652991,
+          "pose": 0,
+          "pathing": 0.05047580977139509,
+          "combat": 0.034580112106510796,
+          "overlay": 0.08367149438840314,
+          "feedback": 0.0791303651786391,
+          "aim": 0.04156749255022645,
+          "health": 0.004541129209764023,
+          "program": 0.11643528836407144,
+          "gc": 0.003463295652594319
+        },
+        "samples": 14368,
+        "spanMs": 8319.437109479444,
+        "missing": [
+          "Worker bridge + presentation",
+          "Worker mirror apply",
+          "enemy pose (view)"
+        ]
+      }
+    },
+    {
+      "scene": {
+        "P": [
+          -30,
+          60
+        ],
+        "enemies": 30,
+        "buffer": [
+          1920,
+          1080
+        ],
+        "fps": 85.46180849776056,
+        "alive": 38,
+        "near": 28
+      },
+      "shares": {
+        "items": {
+          "frame": 0.8831325336527582,
+          "idle": 0.0018197917362799412,
+          "draw": 0.3694985436265751,
+          "three": 0.36284956345908864,
+          "renderObjects": 0.18540971968235137,
+          "sceneMatrices": 0.08053146875610764,
+          "project": 0.0875117914414435,
+          "simulation": 0.5090115200463285,
+          "workerPresentation": 0,
+          "workerMirror": 0,
+          "ai": 0.11864154192132081,
+          "enemy": 0.03766312354989512,
+          "pose": 0,
+          "pathing": 0.04885439848214783,
+          "combat": 0.034494328171163144,
+          "overlay": 0.08371417084635499,
+          "feedback": 0.0792155310629553,
+          "aim": 0.04211968041496952,
+          "health": 0.00449863978339979,
+          "program": 0.11157433008855971,
+          "gc": 0.0033376107637384527
+        },
+        "samples": 14293,
+        "spanMs": 8284.464479885317,
+        "missing": [
+          "Worker bridge + presentation",
+          "Worker mirror apply",
+          "enemy pose (view)"
+        ]
+      }
+    }
+  ],
+  "worker": [
+    {
+      "scene": {
+        "P": [
+          -30,
+          60
+        ],
+        "enemies": 30,
+        "buffer": [
+          1920,
+          1080
+        ],
+        "fps": 60.344730531830436,
+        "rafFps": 62.83641192258639,
+        "worker": {
+          "frames": 536,
+          "stepMs": 4.399253731676891,
+          "transferMs": 0.052052238761489074,
+          "dispatchMs": 11.815255236269822,
+          "inputLatencyFrames": 1,
+          "maxInputLatencyFrames": 1
+        },
+        "alive": 38,
+        "near": 28
+      },
+      "shares": {
+        "items": {
+          "frame": 0.8002230680504036,
+          "idle": 0.020963113159183245,
+          "draw": 0.23797663087111004,
+          "three": 0.23515510068511405,
+          "renderObjects": 0.12059294084788684,
+          "sceneMatrices": 0.051659733832545865,
+          "project": 0.05596555609637739,
+          "simulation": 0.55874187206606,
+          "workerPresentation": 0.5498433576943546,
+          "workerMirror": 0.0194609462198064,
+          "ai": 0,
+          "enemy": 0,
+          "pose": 0,
+          "pathing": 0,
+          "combat": 0,
+          "overlay": 0.17600767789132235,
+          "feedback": 0.16583344922157553,
+          "aim": 0.078585569013378,
+          "health": 0.010174228669746982,
+          "program": 0.07184130531647184,
+          "gc": 0.015480717609914993
+        },
+        "samples": 14615,
+        "spanMs": 8466.967604105399,
+        "missing": [
+          "AI update",
+          "enemy update",
+          "enemy pose (view)",
+          "pathing",
+          "combat update"
+        ]
+      }
+    },
+    {
+      "scene": {
+        "P": [
+          -30,
+          60
+        ],
+        "enemies": 30,
+        "buffer": [
+          1920,
+          1080
+        ],
+        "fps": 61.607488555522906,
+        "rafFps": 64.72298323911272,
+        "worker": {
+          "frames": 541,
+          "stepMs": 4.360813309436805,
+          "transferMs": 0.05286506462890427,
+          "dispatchMs": 11.633877963984519,
+          "inputLatencyFrames": 1,
+          "maxInputLatencyFrames": 1
+        },
+        "alive": 38,
+        "near": 28
+      },
+      "shares": {
+        "items": {
+          "frame": 0.7899542667695812,
+          "idle": 0.016233833347158874,
+          "draw": 0.24314283561348088,
+          "three": 0.24047644389920336,
+          "renderObjects": 0.12163032786891165,
+          "sceneMatrices": 0.05520678070836695,
+          "project": 0.05685711007593675,
+          "simulation": 0.5445726066145375,
+          "workerPresentation": 0.5364255811409541,
+          "workerMirror": 0.0182520688408933,
+          "ai": 0,
+          "enemy": 0,
+          "pose": 0,
+          "pathing": 0,
+          "combat": 0,
+          "overlay": 0.172619559830308,
+          "feedback": 0.15995032432214687,
+          "aim": 0.07619668409330253,
+          "health": 0.012669235508161132,
+          "program": 0.08211245252265244,
+          "gc": 0.017018892945425485
+        },
+        "samples": 14554,
+        "spanMs": 8394.628495052912,
+        "missing": [
+          "AI update",
+          "enemy update",
+          "enemy pose (view)",
+          "pathing",
+          "combat update"
+        ]
+      }
+    }
+  ]
+}

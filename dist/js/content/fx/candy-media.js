@@ -1,0 +1,33 @@
+import { packed } from "../pack.js";
+import macaron_1 from "../../../assets/vfx/candy/macaron-1.png";
+import macaron_2 from "../../../assets/vfx/candy/macaron-2.png";
+import candy2_1 from "../../../assets/vfx/candy/candy2-1.png";
+import candy2_2 from "../../../assets/vfx/candy/candy2-2.png";
+import candy3_1 from "../../../assets/vfx/candy/candy3-1.png";
+import candy3_2 from "../../../assets/vfx/candy/candy3-2.png";
+import candy3_3 from "../../../assets/vfx/candy/candy3-3.png";
+import candy4_1 from "../../../assets/vfx/candy/candy4-1.png";
+import candy4_2 from "../../../assets/vfx/candy/candy4-2.png";
+import candy4_3 from "../../../assets/vfx/candy/candy4-3.png";
+import candy4_4 from "../../../assets/vfx/candy/candy4-4.png";
+import star2_1 from "../../../assets/vfx/candy/star2-1.png";
+import star2_2 from "../../../assets/vfx/candy/star2-2.png";
+import star3_1 from "../../../assets/vfx/candy/star3-1.png";
+import star3_2 from "../../../assets/vfx/candy/star3-2.png";
+import star3_3 from "../../../assets/vfx/candy/star3-3.png";
+import star4_1 from "../../../assets/vfx/candy/star4-1.png";
+import star4_2 from "../../../assets/vfx/candy/star4-2.png";
+import star4_3 from "../../../assets/vfx/candy/star4-3.png";
+import star4_4 from "../../../assets/vfx/candy/star4-4.png";
+import stone2_1 from "../../../assets/vfx/candy/stone2-1.png";
+import stone2_2 from "../../../assets/vfx/candy/stone2-2.png";
+import stone3_1 from "../../../assets/vfx/candy/stone3-1.png";
+import stone3_2 from "../../../assets/vfx/candy/stone3-2.png";
+import stone3_3 from "../../../assets/vfx/candy/stone3-3.png";
+import stone4_1 from "../../../assets/vfx/candy/stone4-1.png";
+import stone4_2 from "../../../assets/vfx/candy/stone4-2.png";
+import stone4_3 from "../../../assets/vfx/candy/stone4-3.png";
+import stone4_4 from "../../../assets/vfx/candy/stone4-4.png";
+export const MEDIA = packed("media", "candy", {
+  macaron_1, macaron_2, candy2_1, candy2_2, candy3_1, candy3_2, candy3_3, candy4_1, candy4_2, candy4_3, candy4_4, star2_1, star2_2, star3_1, star3_2, star3_3, star4_1, star4_2, star4_3, star4_4, stone2_1, stone2_2, stone3_1, stone3_2, stone3_3, stone4_1, stone4_2, stone4_3, stone4_4,
+});

@@ -1,0 +1,540 @@
+Three.js
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+Animation data: Quaternius Universal Animation Library Standard (Unreal/Godot, root motion disabled).
+License: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+Offline retargeted to the supplied Varyag skeleton; lower-body and spine/head quaternion channels only.
+The animation license does not establish rights for the Varyag character model or textures.
+
+
+ONE Mobile POP (game UI embedding) © ONE store Co., Ltd.
+https://onestorecorp.com/sv/fordev_font/
+
+
+Jua (BM JUA) font
+
+Copyright 2018 The BM JUA Project Authors
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Pretendard font
+
+Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
+with Reserved Font Name Pretendard.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Jolt Physics (jolt-physics)
+
+MIT License
+
+Copyright (c) 2022-2024 Jorrit Rouwe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+d3-delaunay (dist/js/engine/lib/vendor/d3-delaunay.js, bundled into game.js),
+https://github.com/d3/d3-delaunay
+The minified file holds d3-delaunay, delaunator and robust-predicates.
+
+Copyright 2018-2026 Observable, Inc.
+Copyright 2021 Mapbox
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+
+delaunator, https://github.com/mapbox/delaunator
+
+ISC License
+
+Copyright (c) 2026, Mapbox
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+
+robust-predicates, https://github.com/mourner/robust-predicates
+
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org>
+
+
+Fire flipbook textures (flame.png, smoke.png, smoke-outline.png)
+
+From "Unity URP VFX - Fire Toon Particle" by Wallcoeur,
+https://wallcoeur.itch.io/unity-urp-vfx-fire-toon-particle
+Terms on that page: "You can use it in all your projects! BUT you may not
+resell the assets!" Scaled to 768 px greyscale for REEDLINE.
+
+Hit sweet pieces (dist/assets/vfx/candy/*-N.png)
+
+Cut from the 마카롱/왕사탕/별사탕/돌사탕 icons the user supplied (2026-11-02),
+trimmed and scaled to 128 px for REEDLINE.
+
+
+Gun sounds (dist/assets/guns/*.mp3)
+
+From "Snake's Authentic Gun Sounds" and "Snake's SECOND Authentic Gun
+Sounds" by Snake / F8 Studios, https://f8studios.itch.io/snakes-authentic-gun-sounds
+Terms on that page: "All sounds can be used commercially, and credit is not
+needed (I would appreciate it a lot though!)." Converted to mono MP3 for REEDLINE; the shots (-in, -out) also dipped
+5 dB round 3 kHz, their attack compressed (4:1) and 2.5 dB quieter.
+
+
+Slingshot sounds (dist/assets/guns/slingshot-*.mp3, dist/assets/hits/slingshot-*.mp3)
+
+"SFX_Bow_&_Arrow_Attacks" by PoundSoundUK (Marcus Dellicompagni),
+https://freesound.org/s/717823/
+Creative Commons Attribution 4.0 (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+Changed for REEDLINE: the three draw / release / hit sets cut apart, mono
+MP3, faded at both ends; each draw time-stretched to 0.75 s (pitch kept) and
+5 dB quieter; releases cut below 200 Hz, 12.8 dB quieter; hits cut below
+300 Hz like body.wav and matched to its level (about 7 dB quieter).
+
+
+Canna's cannon shot (dist/assets/guns/canna-cannon-out.mp3)
+
+"Tank fire Mixed.wav" by GaryQ, https://freesound.org/people/GaryQ/sounds/127845/
+Creative Commons 0 (CC0 1.0), http://creativecommons.org/publicdomain/zero/1.0/
+Changed for REEDLINE: its first 1.5 s, faded out over the last 0.2 s, 7.5 dB
+quieter, mono MP3.
+
+
+Hit sounds (dist/assets/hits/body.wav, weak-point.wav)
+
+"BodyHit_5" by BenParamoreAudio, https://freesound.org/s/868718/
+Creative Commons 0 (CC0 1.0, public domain dedication),
+https://creativecommons.org/publicdomain/zero/1.0/
+Changed for REEDLINE: mono, cut below 300 Hz, compressed, shortened to
+0.075 s (body.wav). weak-point.wav is the same with its thud (550 Hz) lowered
+9 dB under a synthesized metal ring at B6 (partials 1 : 1.87 : 3.51 : 4.63,
+measured from "metal bowl - hit - with wooden spoon 01.wav" by Anthousai,
+https://freesound.org/s/405665/, CC0).
+
+
+Slingshot sounds (dist/assets/guns/slingshot-*.mp3, dist/assets/hits/slingshot-*.mp3)
+
+"SFX_Bow_&_Arrow_Attacks" by PoundSoundUK (Marcus Dellicompagni),
+https://freesound.org/s/717823/
+Creative Commons Attribution 4.0 (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+Changed for REEDLINE: the three draw / release / hit sets cut apart, mono
+MP3, faded at both ends; each draw time-stretched to 0.75 s (pitch kept) and
+5 dB quieter; releases cut below 200 Hz, 12.8 dB quieter; hits cut below
+300 Hz like body.wav and matched to its level (about 7 dB quieter).
+
+
+enemy-battlecry.mp3 and item-grab.mp3 are CC0 1.0 (public domain), from Freesound, supplied by the user on 2026-11-05.
+
+enemy-battlecry.mp3  "battlecry" by spookymodem, https://freesound.org/s/249807/
+                     silence trimmed, mono, pitched up three octaves (8x) and played 3x faster (0.43 s)
+item-grab.mp3        "grab item" by 1bob, https://freesound.org/s/651515/
+                     silence trimmed, mono
+
+muffin-blast.mp3     not CC0: Trickcal Revive's in-game blast sound, cut from the user's
+                     screen recording (2026-11-09; the clip played twice, the first kept),
+                     0.80-2.40 s of the recording (the whole blast and its tail), mono, 150 ms fade out (1.6 s)
+muffin-soft.mp3      Derived from muffin-blast.mp3. Same pitch and duration, softened upper mids and tail.
+
+flagship-charge.mp3  CC0 1.0: "charged laser" by LegoLunatic, https://freesound.org/s/151243/ (supplied by the
+                     user, 2026-11-11; the page's licence, checked by the user: copy, modify and use freely)
+                     1.47-3.47 s (the charge's last 2 s, 120 ms fade in) joined to 4.475-7.6 s (the boom and
+                     its tail, 420 ms fade out), the second of silence between cut out; the boom 2.0 s in (5.1 s);
+                     limited to -1.9 dBFS peaks (-11.6 LUFS: at the blast.s loudness it was not heard, user 2026-11-11)
+                     the charge part +4 dB so its end meets the boom (user 2026-11-13: the charge was hard to
+                     hear), -10.1 LUFS
+laser-hit.mp3        "Arcade Laser 014" by debsound, https://freesound.org/s/339169/ (supplied by the user,
+                     2026-11-11; its licence as on that page), mono, -9.4 dB to the blast's loudness (-18.6 LUFS),
+                     200 ms fade out (1.35 s)
+
+car-*.mp3            CC BY 4.0: "Car start and drive.mp3" by han1, https://freesound.org/s/19025/
+                     (supplied by the user, 2026-11-12; licence read from that page), mono, 96 kbps:
+                     car-start 0-3.7 s (starter, catch and settle, 300 ms fade out), car-idle 3.6-5.75 s (loop, after the start has died away), car-gear 7.55-8.85 s
+                     (first gear going in), car-low 11.0-15.5 s (first-gear drive, loop), car-shift
+                     16.0-17.6 s (the change to second), car-high 18.0-21.0 s (second-gear drive, loop)
+
+The hidden boss's moves and the just dodge (2026-11-15). All CC0 1.0 (public domain), from Freesound,
+licence read on each sound's page; the page's HQ preview cut (seconds of the source), mono 44.1 kHz,
+96 kbps, levelled to about -19 LUFS (peaks limited to -1 dBFS; files under 0.4 s to -3 dBFS peak).
+Picked by title, tags and waveform only: not yet listened to in the game.
+
+boss-inhale.mp3        "Gasp Inhale" by u3190, https://freesound.org/s/169931/ 0.05-0.85
+boss-grunt-1..3.mp3    "MaleDeepGrunt1.wav", "MaleDeepGrunt3.wav", "MaleDeepGrunt2.wav" by BranndyBottle,
+                       https://freesound.org/s/464679/ /464677/ /464678/ (silence trimmed)
+boss-pant.mp3          "Heavy Breathing" by Under7dude, https://freesound.org/s/163383/ 0.35-2.75
+boss-run.mp3           "Giant footsteps running" by aroth4, https://freesound.org/s/133891/ 0.10-1.10
+body-thud.mp3          "Body Thud.wav" by Kane53126, https://freesound.org/s/257928/ 0.68-1.30
+body-slam.mp3          "BODY FALL - V HVY - DIRT" by leonelmail, https://freesound.org/s/504626/ 0.38-1.08,
+                       with "Low Thud" by Qvantor, https://freesound.org/s/879272/ 50 ms in
+giant-impact.mp3       "Boom with Rumble" by Qvantor, https://freesound.org/s/879263/ 0-2.0, with
+                       "Body Thud.wav" by Kane53126 (above) 0.74-1.34 at its start
+giant-rise.mp3         "FX - Earthquake" by bolkmar, https://freesound.org/s/529244/ 0.5-3.0
+giant-windup.mp3       "Rumble 1" by _--Q--_, https://freesound.org/s/719865/ 0.1-1.6 (400 ms fade in)
+wood-creak.mp3         "Creaking Wood" by Breviceps, https://freesound.org/s/456814/ 0-1.1 (450 ms fade in)
+shelf-crash.mp3        "Chairs Break, Crash, pieces move.wav" by issalcake, https://freesound.org/s/115919/ 3.36-4.80
+chair-crash.mp3        "Wooden chair falls on the ground" by Janijs, https://freesound.org/s/686712/ 0.88-1.75
+appliance-crash-1..3   "Microwave Slams Denoised" by loganzsound, https://freesound.org/s/843340/
+                       0.03-0.60, 2.33-2.90, 4.25-4.85
+throw-whoosh.mp3       "FX - Swoosh - Low Pitch" by bolkmar, https://freesound.org/s/475135/ 0-0.6
+grab-swipe.mp3         "SWOSH-01 44.1kHz" by qubodup, https://freesound.org/s/59988/
+dizzy.mp3              "Cartoon, Dizzy 06.wav" by LilMati, https://freesound.org/s/455266/ 0-1.5
+laser-lock.mp3         "lock on" by SamsterBirdies, https://freesound.org/s/467881/ 0-1.25 then 1.8-2.2
+dodge.mp3              "SWOSH-01 44.1kHz" by qubodup (above), with "sqeeeek_bell_ting1.wav" by sqeeeek,
+                       https://freesound.org/s/237106/ 60 ms in
+
+fridge-open.mp3      CC0 1.0: "Beer Fridge" by producerdan, https://freesound.org/s/222763/ (supplied by the
+                     user, 2026-12-07; licence read on that page), the first sound 0.05-1.62 s, mono, 200 ms fade out
+
+drone-rotor.mp3      CC0 1.0: "drone DJI.wav" by bruno.auzet, https://freesound.org/s/578270/ (supplied by the
+                     user, 2026-12-18; licence read on that page), 50.6-54.8 s of the source, mono 44.1 kHz,
+                     80 kbps, 60 Hz high-pass, levelled to -16 LUFS; looped in the game with a 120 ms crossfade
+                     (engine/audio/sample-bank.js)
+
+locomotion.mp3       CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), Freesound.
+                     Trimmed, filtered, layered, retimed and levelled for movement (2026-12-21).
+                     Mono 48 kHz. Grass, dirt, concrete and water each have six 400 ms takes.
+                     The last three 800 ms regions combine cloth, shoulder and ground contact.
+                     "FOLEY_Footsteps_Grass_001.wav" by conleec, https://freesound.org/s/149233/
+                     "Footsteps_6_Dirt_shoe.wav" by monte32, https://freesound.org/s/353799/
+                     "concrete_11a_sneakers_walk.wav" by sturmankin, https://freesound.org/s/272259/
+                     "Footsteps Water 01" by aglinder, https://freesound.org/s/265582/
+                     "Fabric Rustle and Shuffle - Foley - Various sounds" by khenshom, https://freesound.org/s/527698/
+                     "Hiking Boot Footsteps on Grass" by Fission9, https://freesound.org/s/521587/
+
+workbench.mp3        Original nonmusical foley generated with OpenAI Sound (2026-12-24).
+                     Ten 800 ms regions edited from five mechanical and cloth recordings.
+
+Field missions and return to the deck (2026-12-28)
+mission-success.mp3  Original brass fanfare created for this game with OpenAI Sound.
+                     Trimmed, balanced and faded to fit the mission title.
+
+field-actions.mp3    Blast decay, ricochets, healing, pickups, skidding, ratchets,
+                     breech loading and the signal pistol. From 15.2s the air rush,
+                     soil impact, emergence and rocket seat reuse the flight,
+                     impact, press and new OpenAI Sound foley recordings (2026-12-29).
+                     Original OpenAI Sound effects with throw-whoosh and workbench.
+homecoming.mp3 (H)   Flight, album, tally, landing, deck steps, equipment and launch.
+                     Original OpenAI Sound wind, foley, mechanical impacts and existing
+                     in-game movement effects. From 18.1s a new 16.2s instrumental
+                     composed with OpenAI Sound. From 34.4s the feet, latch, spring
+                     and accelerating jets are a new edit of the original OpenAI Sound
+                     flight, foley, press, reel, impact and throw-whoosh effects.
+rotary.mp3 (R)       Print room, pressure release, paper shower, hand crank and type.
+                     Original OpenAI Sound press and impacts, plus workbench lift.
+                     The revised continuous run (30.4-42.4s) and spindle, cutter,
+                     wood compression and cloth (44-59.63s) also use the original
+                     OpenAI Sound foley and in-game workbench and whoosh sounds.
+                     The following original WAVs were excerpted, layered, retimed,
+                     equalized and levelled. Times refer to source seconds.
+
+CC BY 4.0            https://creativecommons.org/licenses/by/4.0/
+H R                  "thick-stamp.wav" by newagesoup (0-0.37), https://freesound.org/s/347324/
+CC0 1.0              https://creativecommons.org/publicdomain/zero/1.0/
+H R                  "Stamp" by kermite607 (0-0.58), https://freesound.org/s/362624/
+H R                  "Duct Tape 1" by _natiKatz (0.03-0.49), https://freesound.org/s/223375/
+
+
+Muzzle flash textures (dist/assets/vfx/flash/*.png)
+
+From "Muzzle Flash VFX - Godot 3D Effects" by Binbun,
+https://binbun3d.itch.io/muzzle-flash-vfx
+Creative Commons Zero v1.0 Universal (CC0): "You're free to use this pack
+for personal, educational and commercial projects with no attribution
+required." Variant 01 (flash_long_03, flash_side_01, flash_front_01), red
+channel scaled to 256 px greyscale for REEDLINE.
+
+
+
+Explosion effect design (dist/js/fx/grenade-burst.js, dist/js/combat/puff-blast-fx.js)
+
+Adapted from pixelfx, https://github.com/patch-gg/pixelfx
+(src/fx/explosions/grenade.js and cartoon-pow.js): layer structure, counts,
+lives and timings re-written for REEDLINE's 3D particle engine. pixelfx's
+Grenade itself adapts Sprite Fusion's open-source explosion,
+https://www.spritefusion.com/pixel-art-vfx/explosion.
+
+MIT License
+
+Copyright (c) 2026 Patch
+Copyright (c) 2026 Hugo Duprez
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

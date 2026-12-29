@@ -1,0 +1,469 @@
+/* Combat HUD: one row of slots, bottom centre; ammo tags over the guns in hand. */
+.weapon-hud{position:absolute;left:50%;bottom:30px;z-index:3;transform:translateX(-50%);text-align:center;color:var(--ui-ink)}
+.weapon-name{font:700 12px/1 var(--ui-text);color:var(--ui-primary);text-shadow:0 2px 4px #000}
+.worn-weapon .weapon-name{color:#f3c576}
+/* Ammo over a gun in hand (Duckov): a grey ammo-type tag over a black
+   rounds / reserve pill. */
+.weapon-actions .slot-ammo{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);display:grid;justify-items:center;gap:4px;
+  pointer-events:none;white-space:nowrap}
+.weapon-actions .slot-ammo[hidden]{display:none}
+.slot-ammo-row{display:flex;align-items:center;gap:5px}
+.slot-ammo-row[hidden]{display:none}
+.ammo-key{display:grid;place-items:center;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:6px;background:#f4eed6;
+  color:#22292d;font:14px/1 var(--ui-title);box-shadow:0 2px 0 #0007}
+/* T: the gun's ammo types over its tag, the pick lit; fades in and out. */
+.ammo-menu{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin-bottom:2px;opacity:0;visibility:hidden;transform:translateY(4px);
+  transition:opacity .15s,transform .15s,visibility 0s .15s}
+.ammo-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .15s,transform .15s}
+.ammo-wheel{display:grid;color:#f4eed6;filter:drop-shadow(0 1px 1px #000a)}
+/* As tall as the T key; not the weapon slot's icon size (.ui-slot svg).
+   Its chevrons nudge out and back. */
+.ammo-wheel svg{display:block;width:15px;height:20px;transform:none;overflow:visible}
+.ammo-wheel .wheel-up{animation:wheel-up .8s ease-in-out infinite alternate}
+.ammo-wheel .wheel-down{animation:wheel-down .8s ease-in-out infinite alternate}
+@keyframes wheel-up{to{transform:translateY(-2px)}}
+@keyframes wheel-down{to{transform:translateY(2px)}}
+.ammo-choice{position:relative;align-items:center;display:flex;justify-content:space-between;gap:12px;padding:3px 9px;border-radius:7px;background:#0b0f12c2;color:#cfd6d9;
+  font:600 12px/1.3 var(--ui-text)}
+.ammo-choice em{font:13px/1.3 var(--ui-title);font-style:normal}
+.ammo-choice.loaded{background:#05080bf2;color:#9ea8ac;box-shadow:inset 0 3px 6px #000,inset 0 0 0 1px #ffffff2e;transform:translateY(1px)}
+.ammo-choice.picked{outline:2px solid #fffdf2;outline-offset:0}
+.ammo-pick{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px}
+.ammo-error{padding:2px 7px;border-radius:7px;background:#5c1a1ad9;color:#ffd6d6;font:600 11px/1.3 var(--ui-text)}
+/* Akimbo: the slot last pressed. */
+.weapon-actions .akimbo-pair.focused{box-shadow:0 4px 0 var(--ui-primary-edge),inset 0 0 0 2px #ffd25a}
+.slot-ammo small{padding:2px 7px;border-radius:7px;background:#c9ccccd9;color:#22292d;font:700 11px/1.3 var(--ui-text)}
+.slot-ammo b{padding:3px 9px;border-radius:8px;background:#0b0f12e6;color:#fff;font:16px/1 var(--ui-title);font-weight:400;letter-spacing:.03em}
+.weapon-name:empty,.shot-feedback{display:none}
+/* G's random grenade: a "?" over its icon. */
+.slot-random{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);pointer-events:none}
+.slot-art:not([hidden])+.slot-random{opacity:.55}
+.weapon-actions{display:flex;align-items:flex-end;justify-content:center;gap:8px;isolation:isolate}
+/* Akimbo: weapon slots 1 and 2 joined into one glowing pair. The glow sits
+   on a layer under both slots (::after, z-index -1), so neither slot's glow
+   lights the other's face. */
+.weapon-actions .akimbo-pair{border-color:var(--ui-accent);box-shadow:0 4px 0 var(--ui-drop)}
+.weapon-actions .akimbo-pair::after{content:"";position:absolute;inset:-3px;z-index:-1;border-radius:inherit;pointer-events:none;box-shadow:0 0 10px #ecdc9c88}
+.weapon-actions .akimbo-pair.active::after{box-shadow:0 0 18px #f0a16055}
+.weapon-actions .akimbo-pair:first-child{margin-right:-8px;border-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.weapon-actions .akimbo-pair:nth-child(2){border-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+.weapon-actions .akimbo-pair.active{border-color:var(--ui-primary);box-shadow:0 4px 0 var(--ui-primary-edge)}
+
+/* Raid HUD on the kit. */
+.field-clock{position:fixed;top:16px;left:20px;z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none;
+  font:40px/1 var(--ui-title);letter-spacing:.02em;color:var(--ui-ink);text-shadow:0 3px 0 var(--ui-drop),0 4px 14px #000a}
+.field-clock small{max-width:4.5em;font:700 12px/1.25 var(--ui-text);color:var(--ui-primary);text-shadow:0 1px 4px #000c}
+.field-clock[hidden]{display:none}
+.mission-hud{position:fixed;top:66px;left:20px;z-index:25;display:flex;align-items:baseline;gap:10px;max-width:440px;padding:8px 14px;
+  background:#101921b8;border-radius:8px;box-shadow:0 3px 15px #0002;font-size:11px;color:var(--ui-ink);pointer-events:none}
+.mission-hud[hidden],.mission-route[hidden]{display:none}
+.mission-field{--route-ink:#25303f;flex-direction:column;align-items:stretch;gap:0;padding:0;width:max-content;
+  background:none;box-shadow:none;border-radius:0;filter:drop-shadow(0 1px 1px #10192162)}
+.mission-field.no-clock{top:19px}
+.mission-route{--route-accent:#ffc45e;display:grid;grid-template-columns:45px auto minmax(52px,max-content);
+  align-items:center;gap:6px;color:var(--ui-ink-strong);font:750 14px/1.2 var(--ui-text)}
+.mission-bearing{display:grid;place-items:center;color:var(--route-accent)}
+.mission-bearing svg{width:31px;height:31px;display:block;overflow:visible;fill:var(--route-ink);
+  stroke:var(--route-ink);stroke-width:4;stroke-linejoin:round;paint-order:stroke fill}
+.mission-sign,.mission-needle{fill:currentColor}
+.mission-sign{stroke:none}
+.mission-needle{stroke-width:3.5}
+.mission-needle.near{display:none}
+.mission-copy,.mission-route small{paint-order:stroke fill;-webkit-text-stroke:2.5px var(--route-ink);text-shadow:0 1px 0 var(--route-ink)}
+.mission-copy{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.mission-copy b{font:750 12px/1.1 var(--ui-text);color:var(--route-accent)}
+.mission-copy b:empty{display:none}
+.mission-route small{text-align:right;font:13px/1 var(--ui-title);white-space:nowrap;letter-spacing:-.02em}
+.mission-route strong{font:16px/1 var(--ui-title)}
+.mission-pad{--route-accent:#9dddcc}
+.mission-side{order:-1;margin-bottom:5px;font-size:17px}
+.mission-pad.locked{--route-accent:#d4d9e1;color:#d4d9e1}
+.mission-pad.locked b{order:1}
+.mission-station,.mission-pad.current{order:-1;margin-bottom:4px;font-size:20px;font-weight:800}
+.mission-station svg,.mission-pad.current svg{width:45px;height:45px}
+.mission-station .mission-copy,.mission-pad.current .mission-copy{flex-direction:column;gap:2px;-webkit-text-stroke-width:3px}
+.mission-station small,.mission-pad.current small{align-self:end;margin-bottom:5px;color:var(--route-accent);font-size:15px}
+.mission-station strong,.mission-pad.current strong{font-size:21px}
+.mission-hud button{pointer-events:auto}
+.mission-status{font:700 14px/1.2 var(--ui-text);color:#e5d5a0}
+.mission-distance{font:16px/1 var(--ui-title);color:var(--ui-primary)}
+.traversal-hud{position:absolute;inset:0;z-index:2;pointer-events:none}
+.movement-panel{position:absolute;top:20px;right:20px}
+.movement-panel.key-only:not([open]){display:none}
+/* Keep the paused iframe's dimensions stable between encounters. */
+.battle-music{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(36px,env(safe-area-inset-top));z-index:251;width:200px;contain:layout style;isolation:isolate;transform-origin:top right}
+.battle-music[hidden]{display:block;visibility:hidden}
+.battle-music iframe{display:block;border:0;width:100%;height:200px}
+.battle-music small{color:white;background:#101921df;font:13px/1.6 var(--ui-text);word-break:keep-all}
+.movement-panel summary{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;list-style:none;cursor:pointer;pointer-events:auto;white-space:nowrap;
+  background:linear-gradient(180deg,var(--ui-panel),var(--ui-panel-2));border:2px solid var(--ui-edge);border-radius:10px;box-shadow:0 4px 0 var(--ui-drop);
+  font:700 14px var(--ui-text);color:var(--ui-ink)}
+.movement-panel summary::-webkit-details-marker{display:none}
+.movement-panel summary kbd,.movement-panel p kbd,.movement-panel small kbd{display:inline-grid;place-items:center;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;
+  border-radius:6px;background:var(--ui-ink);color:#123d3e;box-shadow:0 2px 0 #9fb8ad;font:13px/1 var(--ui-title)}
+.movement-panel[open]{width:300px;box-sizing:border-box;padding:calc(var(--ui-pad) - var(--ui-border));background:linear-gradient(180deg,var(--ui-panel),var(--ui-panel-2));
+  border:2px solid var(--ui-edge);border-radius:var(--ui-radius);box-shadow:0 4px 0 var(--ui-drop);color:var(--ui-ink);pointer-events:auto}
+.movement-panel[open] summary{padding:0 0 8px;background:none;border:0;box-shadow:none}
+.movement-panel .eyebrow,.movement-panel .stamina-track,.movement-panel .walk-status{display:none}
+.movement-panel strong{display:block;margin:0 0 4px;font:700 13px var(--ui-text)}
+.movement-panel p{margin:4px 0;font-size:13px;line-height:1.6;color:var(--ui-sub)}
+.movement-panel small{display:block;font-size:12px;line-height:1.6;color:var(--ui-sub)}
+.movement-actions{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.movement-actions button{padding:5px 7px;font-size:12px}
+.walk-toast{position:absolute;left:50%;top:112px;transform:translateX(-50%);padding:10px 16px;background:var(--ui-panel-2);border:2px solid var(--ui-edge);
+  border-radius:10px;font:700 13px/1.2 var(--ui-text);color:var(--ui-ink)}
+.walk-toast:empty{display:none}
+/* Same GPT frames as .ui-panel / .ui-key (ui/game/ui-art.js). */
+.movement-panel summary,.movement-panel[open],.walk-toast{border-color:transparent;background:none;box-shadow:none;border-image:var(--ui-panel-art) 24 fill / 12px stretch}
+.movement-panel[open]{border-image-width:14px}
+.movement-panel summary kbd,.movement-panel p kbd,.movement-panel small kbd{background:none;box-shadow:none;border-image:var(--ui-key-art) 24 fill / 6px stretch}
+.movement-panel.key-only[open]{width:min(350px,46vw);max-height:calc(100vh - 157px);overflow-y:auto;
+  background:var(--deck-paper);border:0;border-image:none;border-radius:4px;padding:0 18px 10px;
+  box-shadow:0 4px var(--deck-ink),0 8px 24px #0a202a42;color:var(--deck-ink);font:740 15px/1.25 var(--ui-text);
+  letter-spacing:-.035em;scrollbar-width:thin}
+.movement-panel.key-only[open] summary{background:var(--deck-board);color:var(--deck-paper);border-radius:0;
+  margin:0 -18px;padding:12px 18px;font:850 20px var(--ui-text);justify-content:space-between;letter-spacing:-.04em}
+.movement-panel.key-only section{display:grid;grid-template-columns:1.14fr 1fr;gap:6px;padding:9px 0 11px}
+.movement-panel.key-only section+section{border-top:1px dashed #4f2c2638}
+.movement-panel.key-only section b{grid-column:1/-1;color:#9f4628;font:850 15px var(--ui-text)}
+.movement-panel.key-only section span{display:flex;align-items:center;word-break:keep-all}
+.movement-panel.key-only .call-code{grid-column:1/-1}
+.movement-panel.key-only kbd{display:inline-grid;place-items:center;min-width:23px;box-sizing:border-box;
+  height:21px;width:auto;margin-right:7px;padding:0 5px;border-image:none;border-radius:3px;
+  font:780 13px var(--ui-text);background:var(--deck-ink);color:var(--deck-paper);letter-spacing:0}
+.movement-panel.key-only kbd:not(:last-child){margin-right:2px}
+.movement-panel.key-only summary kbd{background:var(--deck-butter);color:var(--deck-brown);margin:0}
+.movement-panel.key-only .movement-actions{margin:0;gap:6px}
+.movement-panel.key-only .movement-actions button{flex:1;padding:6px 0;border-radius:3px;background:var(--deck-board);
+  color:var(--deck-paper);font:700 13px var(--ui-text);border:none;box-shadow:none}
+.movement-panel.key-only .movement-actions button:is(:hover,.active){background:var(--deck-butter);color:var(--deck-brown)}
+@media(max-height:770px),(max-width:900px){
+  .movement-panel.key-only[open]{font-size:14px;right:12px;top:12px}
+  .movement-panel.key-only section{gap:5px;padding:6px 0}
+}
+.radio-bearing{position:fixed;left:50%;bottom:12px;z-index:22;transform:translateX(-50%);padding:6px 12px;background:var(--ui-panel-2);border-radius:8px;font-size:12px;color:var(--ui-sub)}
+.radio-bearing[hidden]{display:none}
+
+/* Player health: heart, red bar with the damage trail, number on top. */
+/* Left of the centred slot row (620 px: 3 weapon, V, G, 6 quick), 16 px apart. */
+.vitals-hud{position:absolute;left:max(16px,calc(50% - 310px - 16px - 205px));bottom:30px;z-index:3;width:205px;font-size:12px;color:#dce3d2;text-shadow:0 2px 3px #000}
+.vitals-hud button{display:none}
+.shield-meter{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.shield-meter[hidden]{display:none}
+.shield-meter.down{opacity:.45}
+.shield-meter.open .shield-fill{background:linear-gradient(180deg,#d6dadb,#8a9294)}
+.shield-mark{display:grid;place-items:center;width:30px;height:16px;flex:none;color:#9eebf2;font:11px/1 var(--ui-title)}
+.shield-track{position:relative;flex:1;height:14px;box-sizing:border-box;background:var(--ui-panel-2);border:2px solid var(--ui-edge);border-radius:8px}
+/* As on health: layers cut at once by the track's shape; the pop over them. */
+.shield-clip{position:absolute;inset:0;clip-path:inset(0 round 6px)}
+.shield-clip>i{position:absolute;top:0;bottom:0;left:0}
+.shield-pop{position:absolute;z-index:1;top:0;bottom:0;background:#fff}
+.shield-lost{background:#fff}
+.shield-fill{width:0;background:linear-gradient(180deg,#e7fdff,#3ec8d8)}
+.shield-number{position:absolute;z-index:2;inset:0;text-align:center;font:11px/10px var(--ui-title);color:var(--ui-ink);text-shadow:0 1px 2px #000a}
+.player-health-meter{display:flex;align-items:center;gap:8px}
+.health-heart{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--ui-bad);color:var(--ui-ink);
+  box-shadow:0 3px 0 #8c2f27;font-size:17px}
+.player-health-track{position:relative;flex:1;height:22px;box-sizing:border-box;background:var(--ui-panel-2);border:2px solid var(--ui-edge);border-radius:11px;
+  box-shadow:0 3px 0 var(--ui-drop)}
+/* Every layer runs from the track's left end, its own end round, and the
+   track's shape cuts them all at once (no fringe where edges meet). Only
+   the lost span's pop is drawn outside, over the bar and its edge. */
+.player-health-clip{position:absolute;inset:0;clip-path:inset(0 round 9px)}
+.player-health-clip>i{position:absolute;top:0;bottom:0;left:0}
+.player-health-pop{position:absolute;z-index:1;top:0;bottom:0;background:#fff}
+.player-health-lost{background:#fff}
+.player-health-gain{background:#71ed9499;box-shadow:0 0 4px #71ed94}
+.player-health-fill{background:linear-gradient(180deg,#f07a6c,var(--ui-bad));box-shadow:0 0 7px #ff665b88}
+/* Third person: stamina under the health track (combat-feedback.js drawStaminaHud). */
+.player-stamina-track{height:8px;margin:5px 0 0 38px;box-sizing:border-box;background:var(--ui-panel-2);border:2px solid var(--ui-edge);border-radius:4px;overflow:hidden}
+.player-stamina-track[hidden]{display:none}
+.player-stamina-track>i{position:relative;display:block;height:100%}
+/* Health still to come (a treatment), as on the overhead bar. */
+.player-health-heal{background:#71ed9440}
+.player-health-number{position:absolute;z-index:2;inset:0;text-align:center;white-space:nowrap;font:15px/18px var(--ui-title);letter-spacing:1px;color:var(--ui-ink);text-shadow:0 1px 2px #000a}
+.bleed-icon,.status-icon{position:relative;width:30px;height:30px;margin:5px 0;box-sizing:border-box;background:var(--ui-panel-2);border:2px solid var(--ui-edge);
+  border-radius:var(--ui-radius-sm);box-shadow:0 3px 0 var(--ui-drop);overflow:hidden}
+.bleed-icon>img,.status-icon>img{position:absolute;inset:1px;width:24px;height:24px}
+/* Cooldown sweep: the spent share of the bleed cleared clockwise from 12. */
+.bleed-icon>i,.status-icon>i{position:absolute;inset:0}
+.bleed-icon>i>canvas,.status-icon>i>canvas{display:block;width:100%;height:100%}
+.bleed-icon[hidden]{display:none}
+.treatment-readout{display:block;margin-top:6px;font-size:12px;color:#dcb778}
+.treatment-readout:empty{display:none}
+/* Screen UI scale (ui/game/ui-scale.js): HUD and menus are drawn for a
+   1080 px tall window and zoomed past it, so they keep their share of a large
+   screen as the 3D view does. Full-screen layers zoom their content inside
+   the viewport; elements placed on a world point (enemy cues, hearing ring,
+   damage arrow) scale about that point instead of moving. */
+:root{--ui-scale:1}
+.inventory-screen,.pause-menu,.traversal-hud,.bunker-dialog,.weapon-hud,.vitals-hud,.cast-bar,.extract-bar,.area-warning,.field-clock,
+.frame-rate-overlay,.ui-menu,.inventory-drag-ghost,.mission-hud,.field-map,.radio-bearing,.raid-preparation{zoom:var(--ui-scale)}
+.enemy-cues>*,.player-hearing,.damage-direction{scale:var(--ui-scale);transform-origin:0 0}
+/* Support calls (view/combat/support-calls-view.js): status icons in a row under
+   the health bar, the image the call's weapon laid corner to corner. */
+.call-cooldowns{display:flex;gap:6px}
+.call-cooldowns .status-icon>img{inset:auto;left:50%;top:50%;width:34px;height:auto;transform:translate(-50%,-50%) rotate(-45deg)}
+.call-cooldowns .status-icon>span{display:block;text-align:center;font:700 15px/26px var(--ui-text)}
+/* Ctrl: the known calls over the player's head, icon then the arrows, left
+   aligned; entered arrows white, the rest grey, unready rows dim. */
+.call-menu{position:fixed;left:0;top:0;z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:5px;
+  padding:7px 9px;border-radius:var(--ui-radius-sm);background:#0d1018b0;pointer-events:none}
+.call-menu[hidden]{display:none}
+.call-menu.fail{animation:call-fail .3s}
+@keyframes call-fail{20%{translate:-6px 0}40%{translate:5px 0}60%{translate:-3px 0}80%{translate:2px 0}}
+.call-row{display:flex;align-items:center;gap:7px}
+.call-row.off{opacity:.4}
+.call-label{font:14px var(--ui-text);color:#dce3d2;line-height:30px}
+.call-icon{position:relative;width:30px;height:30px;flex:none;overflow:hidden;border-radius:var(--ui-radius-sm);background:var(--ui-panel-2);border:2px solid var(--ui-edge);box-sizing:border-box}
+.call-icon>img{position:absolute;left:50%;top:50%;width:34px;transform:translate(-50%,-50%) rotate(-45deg)}
+.call-arrows{display:flex;gap:3px}
+.call-arrow{display:block;width:20px;height:20px}
+.call-arrow svg{display:block;width:100%;height:100%;fill:#7d828c}
+.call-arrow.on svg{fill:#fff;filter:drop-shadow(0 0 3px #fff8)}
+.call-arrow[data-dir=right] svg{rotate:90deg}.call-arrow[data-dir=down] svg{rotate:180deg}.call-arrow[data-dir=left] svg{rotate:270deg}
+.call-wait{margin-left:4px;font:14px var(--ui-title);color:#dce3d2}
+/* Third person: the menu docked on the status panel (the loadout card or the
+   vitals), over whatever that shows now, growing up. It slides up out of the
+   dock's lower edge, which cuts it off, so it never covers the panel; closed
+   (hidden) it stays laid out, unseen, below that edge. The panel's zoom is its. */
+.call-dock{position:absolute;left:0;bottom:calc(100% + 8px);width:max-content;clip-path:inset(-40px -40px 0)}
+.vitals-hud>.call-dock{left:auto;right:0} /* clear of the weapon slots to its right */
+.call-dock>.call-menu{position:static;background:#0c1116b8;will-change:transform,opacity;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s}
+.call-dock>.call-menu[hidden]{display:flex;visibility:hidden;opacity:0;transform:translateY(100%);
+  transition:transform .14s ease-in,opacity .14s,visibility 0s .14s}
+/* Half way, cut and see-through: what the loading warm-up paints (ui/game/panel-warmup.js). */
+.call-dock>.call-menu.sliding{opacity:.5;transform:translateY(50%)}
+/* Over bright ground and dark walls alike: lighter arrows, the weapon as the
+   card's white outline, and an unready row's seconds left at full strength. */
+.call-dock .call-arrow:not(.on) svg{fill:#a9afb9}
+.call-dock .call-icon{background:none;border:0}
+.call-dock .call-icon>img{filter:brightness(0) invert(1)}
+.call-dock .call-row.off{opacity:1}
+.call-dock .call-row.off>:not(.call-wait){opacity:.45}
+/* Sion's snipe (ui/combat/call-scope.js): a scope over the game and its HUD (mission-hud 25), not a mask. */
+.call-flash{position:fixed;inset:0;z-index:26;pointer-events:none;background:#fff6f8;opacity:0}
+.call-scope{position:fixed;inset:0;width:100%;height:100%;z-index:26;pointer-events:none}
+.call-scope>canvas{position:absolute;inset:0;width:100%;height:100%}
+/* Boss bar (ui/combat/boss-bar.js): top right, under the controls button. */
+.boss-bar{position:absolute;right:24px;top:76px;z-index:3;width:min(420px,40vw);zoom:var(--ui-scale);color:#fff3e6;font-size:15px;font-weight:700;text-align:right;text-shadow:0 2px 3px #000}
+.boss-bar__track{height:16px;margin-top:4px;box-sizing:border-box;background:var(--ui-panel-2);border:2px solid var(--ui-edge);border-radius:8px;overflow:hidden}
+.boss-bar__fill{display:block;height:100%;background:linear-gradient(180deg,#f07a6c,var(--ui-bad));transition:width .2s}
+/* Map switches (ui/game/map-switches.js): a test map's toggles, left middle. */
+.map-switches{position:absolute;left:20px;top:50%;transform:translateY(-50%);display:grid;gap:6px}
+.map-switches button{min-width:96px;pointer-events:auto;text-align:left}
+
+.call-menu [hidden],.call-cooldowns [hidden]{display:none}
+
+.weapon-hud .ammo-menu [hidden],.weapon-hud [data-grenade-slot] .slot-art[hidden]{display:none}
+
+.interaction-prompt [hidden]{display:none}
+.interaction-prompt.seated{top:auto;bottom:9%;width:max-content;max-width:94%}
+.interaction-prompt.seated .prompt-pill{height:auto;min-height:28px;padding:5px 12px;white-space:normal;text-align:center;line-height:1.3}
+
+/* The reinforcement pod's cinematic shots (view/combat/reinforce-camera.js) show the world alone. */
+body.reinforce-cam > :not(#game), body.reinforce-cam > :not(#game) * { visibility: hidden !important; }
+
+/* The active instrument clears the sight line to the mechanism and the hands. */
+.work-control{position:fixed;z-index:24;pointer-events:none;zoom:var(--ui-scale);color:#fffcf0;
+  left:clamp(165px,75%,100% - 165px);top:49%;transform:translate(-50%,-50%);
+  font:800 16px/1.25 var(--ui-text);text-align:center;white-space:nowrap;filter:drop-shadow(0 4px 3px #1b17254a)}
+.work-control>header{display:flex;align-items:center;justify-content:space-between;gap:15px;
+  background:var(--deck-board);color:var(--deck-paper);border-radius:3px;
+  box-shadow:0 3px var(--deck-ink);padding:8px 12px;min-width:195px}
+.work-control>header em{color:var(--deck-butter);font:21px/1 var(--ui-title)}
+.work-control svg{display:block;margin:10px auto 4px;overflow:visible}
+.work-track{fill:#241e31e8;stroke:var(--deck-paper);stroke-width:3}
+.work-fill{stroke:var(--deck-valid)}
+.work-guide,.work-path,.work-zone{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.work-guide{stroke:#92bdd251;stroke-width:3}
+.work-path{stroke:#f4f9fe;stroke-width:4.4}
+.work-zone{stroke:var(--deck-valid);stroke-width:14}
+.work-mark{fill:none;stroke:var(--deck-butter);stroke-width:5;stroke-linecap:round}
+.work-control[data-kind=polish] .work-mark{stroke-width:15;opacity:.88}
+.work-control[data-kind=balance] .work-fill,.work-control[data-kind=balance] .work-track{display:none}
+.work-control[data-kind=balance] svg{background:#241e31e8;border:3px solid var(--deck-paper);border-radius:84px 84px 4px 4px}
+.work-control[data-kind=balance] .work-zone{stroke-linecap:butt;stroke-width:14}
+.work-tick{fill:#ffd853;stroke:#251e31;stroke-width:2.4}
+.work-control>span{display:block;background:var(--deck-board);color:var(--deck-paper);padding:7px 12px;border-radius:3px}
+.work-control.in-range>span{background:var(--deck-valid);color:var(--deck-ink)}
+.work-control.direct{left:50%;top:84%;font:700 16px/1.25 var(--ui-text)}
+.work-control.direct>header,.work-control.direct>svg{display:none}
+.work-control small{display:block;margin-top:8px;font-size:15px;paint-order:stroke fill;-webkit-text-stroke:3px var(--deck-ink)}
+.work-control small kbd{font:inherit}
+/* The operator composes with the same printed sheets the tower sends out. */
+.work-control[data-kind=type]{left:auto;right:4vw;transform:translateY(-50%);zoom:1;
+  width:min(46vw,78vh,770px);container-type:inline-size;text-align:left;white-space:normal;
+  filter:drop-shadow(0 6px 10px #26130f58);color:#fff9eb;font-family:var(--ui-text)}
+.work-control[data-kind=type]>header,.work-control[data-kind=type]>svg{display:none}
+.type-proof{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;background:var(--plate) 50% 33.333%/300% 400%;
+  box-shadow:1px 2px 1px #341d1880,3px 4px #dbc39d,2px 6px #fff2da,0 10px 10px #21120d80;transform:rotate(-.75deg)}
+/* Photo window at (22,129), 276 × 251 on one 768 × 432 front page.
+   The uncut 768 × 256 strip begins at (768,1384) in the same atlas. */
+.type-photo,.type-options i,.type-desk.film .type-options em,.type-options[hidden]{display:none}
+.type-desk:has(.type-options[hidden]){padding-bottom:2.5cqw}
+.type-desk.film .type-photo{display:block;position:absolute;left:2.86458%;top:29.86111%;width:35.9375%;height:58.10185%;overflow:hidden}
+.type-photo i{display:block;height:100%;background:var(--plate) 50% 94.02174%/300% 675%}
+.type-press{position:absolute;inset:0;background:#fff2da4d;box-shadow:inset 0 2.8cqw 1cqw -2cqw #3828218a}
+.type-press i{position:absolute;inset:-.2cqw 0 auto;height:2.25cqw;background:#73373d;
+  border-block:.28cqw solid #382821;box-shadow:inset 0 .38cqw #d04e46,inset 0 -.45cqw #38282180,0 .35cqw .5cqw #38282166}
+.type-press i:before,.type-press i:after{content:"";position:absolute;inset:-.3cqw auto -.3cqw 1cqw;width:2cqw;background:#e5bd6d;
+  box-shadow:.35cqw 0 #382821,-.35cqw 0 #382821,inset 0 -.6cqw #bc9e73}
+.type-press i:after{left:auto;right:1cqw}
+.type-options{display:flex;gap:1cqw;margin:4cqw auto 1.75cqw;position:relative}
+.type-options em{display:grid;place-items:center;width:33.333%;white-space:pre;text-align:center;
+  font:700 3.05cqw/1.22 var(--ui-text);letter-spacing:-.045em;padding:1.55cqw .25cqw;
+  background:#efe2c9;color:#382821;box-shadow:0 .55cqw #bc9e73,0 1cqw 2cqw #25191070;transition:transform .12s}
+.type-options em.selected{background:#fff5e4;color:#aa3425;box-shadow:0 .65cqw #aa3425;transform:translateY(-1.6cqw)}
+.type-desk.film .type-options{display:block;width:70%;aspect-ratio:768/346;overflow:hidden;
+  margin-top:2.5cqw;background:var(--plate) 50% 96.889%/300% 499.42%;box-shadow:0 5px 10px #25191070}
+.type-desk.film .type-options i{display:block;height:100%;box-shadow:0 0 0 70cqw #211818a6}
+.type-options i:before,.type-options i:after{position:absolute;content:"";inset:0 auto 0 0;width:.55cqw;
+  background:#e5bd6d;box-shadow:.34cqw 0 #382821}
+.type-options i:after{right:0;left:auto;box-shadow:-.34cqw 0 #382821}
+@media(prefers-reduced-motion:no-preference){.type-photo i,.type-options i{transition:transform .18s ease-in-out}}
+.work-control[data-kind=type]>span,.work-control[data-kind=type]>small{
+  font:700 clamp(13px,2.8cqw,20px)/1.4 var(--ui-text);letter-spacing:-.03em;
+  padding:2px 6px;background:none;color:#fff7e0;paint-order:stroke fill;-webkit-text-stroke:3px #291c18}
+.work-control[data-kind=type]>span{float:left}
+.work-control[data-kind=type]>small{margin:0;text-align:right}
+@media(max-aspect-ratio:7/5){.work-control[data-kind=type]{width:min(62vw,78vh)}}
+
+.work-control[data-kind=ink]>header{display:none}
+.work-control[data-kind=ink] .work-track{fill:#25303fc9;stroke:#d04e46;stroke-width:12}
+.work-control[data-kind=ink] .work-fill{stroke:#382821;stroke-width:7}
+.work-control[data-kind=ink] .work-guide{stroke:#e5bd6d;stroke-width:7}
+.work-control[data-kind=ink] .work-path{stroke:#fff7dc}
+.work-control[data-kind=ink] .work-mark{stroke:#617489;stroke-width:9}
+.work-control[data-kind=ink] .work-tick{fill:#d4d9e1;stroke:#382821}
+.work-control[data-kind=ink]>span{background:#25303fe8;color:#fff7dc}
+
+/* The short leads bridge the same two banks as the sockets under the TVs. */
+
+
+/* The story title stays above the sight. The field never pauses. */
+.story-title.field-chapter{top:6%;width:min(39vw,53vh,550px);z-index:22;pointer-events:none;
+  container-type:inline-size;animation:chapter-reveal 3.05s ease-in-out both;
+  background:radial-gradient(ellipse at 50% 58%,#141c0bec 12%,#161c0db3 44%,transparent 74%)}
+.field-chapter b{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);
+  font:400 10.7cqw/1 var(--ui-title);color:#96bc53;-webkit-text-stroke:.5cqw #ffffd8;
+  text-shadow:0 0 1.4cqw #d1f969}
+.field-chapter .story-title__text{font:700 7.4cqw/1 var(--ui-text);letter-spacing:-.04em;
+  color:#ffffdf;-webkit-text-stroke:.18cqw;white-space:nowrap}
+@keyframes chapter-reveal{
+  0%,100%{opacity:0} 4%,85%{opacity:1} 84%{translate:0 0} 100%{translate:0 -6px}
+}
+@media (prefers-reduced-motion:no-preference){
+  :is(.field-chapter,.report-chapter) .line path{stroke-dasharray:360;animation:trace-title .245s cubic-bezier(.26,.49,.32,1) both}
+  :is(.field-chapter,.report-chapter) .line path:nth-child(n+4){animation-delay:.071s}
+  :is(.field-chapter,.report-chapter) .line path:nth-child(3){animation-delay:.112s}
+  :is(.field-chapter,.report-chapter) :is(.fill,.dots){transform-origin:50% 39%;animation:open-leaf .34s .182s both}
+  :is(.field-chapter,.report-chapter) b{animation:ink-title .396s .109s both}
+  .field-chapter .story-title__text,.report-chapter h1{animation:ink-title .439s .183s both}
+}
+@keyframes trace-title{from{stroke-dashoffset:360;opacity:0}9%{opacity:1}to{stroke-dashoffset:0}}
+@keyframes open-leaf{0%{opacity:0;scale:.55 .2}48%{opacity:1;scale:1.03 1.17}69%{scale:.99 .96}100%{scale:1}}
+@keyframes ink-title{
+  0%{opacity:0;scale:1.34 1.5;translate:0 -14%}23%{opacity:1;scale:1.2 1.29}
+  38%{scale:1.07 .78;translate:0 6%}57%{scale:.97 1.08;translate:0 -3%}
+  76%{scale:1.01 .98;translate:0 1%}100%{scale:1;translate:0 0}
+}
+
+/* The route seal is also the pin on Tab. Read direction and distance
+   down two fixed columns, even when two different sites offer work. */
+.mission-flight{--route-ink:var(--deck-ink);max-width:min(408px,44vw);filter:none;gap:1px;left:20px;align-items:stretch}
+.mission-flight:before{content:"";position:absolute;z-index:-1;inset:-22px -56px -12px -24px;pointer-events:none;
+  background:radial-gradient(ellipse farthest-side at top left,#1e323da8,transparent)}
+.mission-flight .mission-route{--route-accent:var(--deck-butter);margin:0;gap:5px;grid-template-columns:48px 59px minmax(0,1fr);
+  min-height:46px;color:var(--deck-paper);font-size:17px;letter-spacing:-.035em}
+.mission-flight [data-route="1"]{--route-accent:var(--aqua)}
+.mission-flight .mission-bearing>*{grid-area:1/1}
+.mission-flight .mission-bearing svg{width:48px;height:48px}
+.mission-flight .mission-bearing .flight-id{width:25px;height:25px;font-size:16px;position:relative}
+.mission-flight .mission-needle{stroke-width:3.4;filter:drop-shadow(0 1px 1px var(--deck-ink))}
+.mission-flight .mission-station :is(circle,.mission-sign),.mission-flight .mission-station.branch .flight-id{display:none}
+.mission-flight .mission-station.branch :is(circle,.mission-sign){display:block}
+.mission-flight .mission-copy,.mission-flight .mission-route small{-webkit-text-stroke:3px var(--deck-ink);
+  text-shadow:0 2px 1px var(--deck-ink),0 1px 5px var(--deck-ink);letter-spacing:-.035em}
+.mission-flight .mission-copy{grid-area:1/3;min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
+.mission-flight .mission-copy b{font-size:13px;font-weight:760}
+.mission-flight .mission-route small{grid-area:1/2;align-self:center;text-align:left;margin:0;font-size:14px;color:var(--route-accent)}
+.mission-flight .mission-route strong{font-size:24px}
+.mission-flight .mission-side,.mission-flight .mission-pad.locked{font-size:14px;min-height:31px}
+.mission-flight :is(.mission-side,.mission-pad.locked) strong{font-size:18px}
+.mission-flight :is(.mission-side,.mission-pad.locked) svg{width:33px;height:33px}
+.mission-flight .mission-pad{--route-accent:var(--aqua)}
+.mission-flight .mission-pad.locked{--route-accent:var(--deck-paper);color:var(--deck-paper);opacity:.85}
+.mission-flight .mission-pad.locked .mission-copy{flex-wrap:wrap}
+.mission-flight .mission-pad.current,.mission-flight .mission-station.onsite{font-size:18px}
+.mission-flight .mission-station.onsite .mission-copy b{color:var(--deck-paper)}
+.mission-flight.engaged :is(.mission-keys,.mission-pad.locked,.mission-station:not(.onsite) .mission-copy b),
+body:has(.flight-calls:not([hidden])) .mission-flight :is(.mission-keys,.mission-pad.locked,.mission-copy b){display:none}
+body:has(.flight-loadout.down) .mission-flight .mission-keys{display:none}
+.mission-keys{display:flex;align-items:center;gap:7px;margin:7px 0 0 12px;font:750 14px var(--ui-text);color:var(--deck-paper);
+  -webkit-text-stroke:2.6px var(--deck-ink);paint-order:stroke fill;text-shadow:0 1px 2px var(--deck-ink)}
+.mission-keys kbd,.flight-loadout .loadout-top kbd{font:800 13px/18px var(--ui-text);background:var(--deck-paper);color:var(--deck-ink);
+  -webkit-text-stroke:0;text-shadow:none;border:1.5px solid var(--deck-ink);box-shadow:0 2px var(--deck-ink);padding:0 4px;border-radius:4px;
+  width:auto;min-width:20px;height:21px;white-space:nowrap}
+.mission-keys span:not([hidden]){display:flex;align-items:center;gap:7px;margin-left:9px}
+.mission-flight.charted .mission-keys>kbd{background:var(--deck-butter);transform:translateY(1px);box-shadow:none}
+.call-dock>.flight-calls{gap:0;padding:0 0 4px;min-width:336px;background:var(--deck-board);color:var(--deck-paper);
+  border-radius:3px;box-shadow:0 3px 0 #19121f,0 4px 14px #170e2042;font:750 16px/1.2 var(--ui-text);letter-spacing:-.04em;text-shadow:none}
+.flight-calls header{display:flex;align-items:center;justify-content:space-between;width:100%;padding:7px 11px;
+  color:var(--deck-brown);background:var(--deck-butter);border-radius:3px 3px 0 0}
+.flight-calls header strong{font-weight:900;font-size:18px}
+.flight-calls header span{font-size:14px}
+.flight-calls header kbd{font:900 14px var(--ui-text);letter-spacing:0}
+.flight-calls.fail header{background:#ff9a76}
+.flight-calls .call-row{gap:8px;min-height:39px;width:100%;padding:4px 10px;border-left:4px solid transparent}
+.flight-calls .call-row+.call-row{border-top:1px solid #b4dfdd2a}
+.flight-calls .call-label{color:inherit;font:inherit;white-space:nowrap}
+.flight-calls .call-icon{order:-1;width:26px;height:26px}
+.flight-calls .rr-mark{width:25px;height:25px}
+.flight-calls .rr-mark--supply{color:#9ad9ff}.flight-calls .rr-mark--cover{color:#96eab8}.flight-calls .rr-mark--strike{color:#ff9c82}
+.flight-calls .call-arrows{margin-left:auto;padding-left:4px;gap:1px}
+.flight-calls .call-arrow{padding:2px;width:22px;height:23px}
+.call-dock .flight-calls .call-arrow:not(.on) svg{fill:currentColor}
+.flight-calls.selecting .call-row:not(.candidate,.off){opacity:.51}
+.flight-calls .call-row.candidate{border-left-color:var(--deck-butter);background:var(--deck-raised)}
+.flight-calls .call-arrow.on svg{fill:var(--deck-valid);filter:none}
+.flight-calls .on+.call-arrow:not(.on){background:var(--deck-butter);border-radius:3px;color:var(--deck-brown);
+  transform:scale(1.18);box-shadow:0 2px #0e242a}
+.flight-calls .call-wait{font:800 15px var(--ui-text);color:var(--deck-butter);margin-left:auto}
+.flight-calls .call-row:has(.call-wait:not([hidden])) .call-arrows{display:none}
+.flight-loadout .call-cooldowns .rr-mark{width:24px;height:24px}
+.flight-loadout .call-cooldowns{flex-wrap:wrap;align-items:center;gap:4px}
+.flight-loadout .call-cooldowns .call-label{order:-1;flex-basis:100%;text-align:left;color:var(--deck-butter);font-weight:800;
+  line-height:1.45;word-break:keep-all;text-shadow:0 2px 2px var(--deck-ink);paint-order:stroke fill;-webkit-text-stroke:3px var(--deck-ink)}
+.flight-loadout .call-cooldowns .status-icon{background:var(--deck-ink);border-color:var(--deck-ink);margin:3px 0 0}
+
+/* Leave room for six support sequences on short windows. */
+@media(max-height:790px){
+  .mission-flight{zoom:.89}
+  .weapon-hud.flight-loadout{zoom:.9}
+}
+@media(max-height:675px),(max-width:970px){
+  .mission-flight,.weapon-hud.flight-loadout{zoom:min(.82,calc(100vh / 805px),calc(100vw / 840px))}
+}
+
+.emote-wheel {
+  --ew-size: min(390px, 51vmin);
+  position: fixed; z-index: 80; pointer-events: none;
+  top: 50%; left: 50%; translate: -50% -50%;
+  width: var(--ew-size); aspect-ratio: 1;
+  filter: drop-shadow(0 5px 9px #10132965);
+}
+.emote-wheel[hidden] { display: none; }
+.emote-wheel svg { display: block; width: 100%; overflow: visible; }
+.ew-face { transition: transform .1s ease-out; }
+.ew-pad { fill: #1a3045b0; stroke: #a6dcd841; stroke-width: 1.25; }
+.ew-rim { stroke: #92d6d534; stroke-width: 2; }
+.ew-slot.selected .ew-face { transform: scale(1.2); }
+.ew-slot.selected .ew-pad { fill: #7b4b36f2; stroke: #ffe49d; stroke-width: 3; }
+.ew-slot.selected .ew-rim { stroke: #ffd66d; stroke-width: 5; stroke-linecap: round; }
+.emote-wheel b {
+  position: absolute; top: 101%; left: 50%; translate: -50%;
+  padding: .42em 1.06em; border-radius: 2em; white-space: nowrap;
+  color: #fff2cf; border: 1.5px solid #ffdf94;
+  background: #192d42f5; font-size: clamp(14px, 2vmin, 19px);
+}

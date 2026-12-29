@@ -1,0 +1,147 @@
+/* The final world stays alive for the lift. Only the HUD stops painting. */
+body.returning .weapon-hud{display:none!important}
+body.returning>:not(#game,#error,.sortie-report),body.returning #interface *{visibility:hidden!important}
+.sortie-report{margin:0;border:0;padding:0;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  overflow:clip;background:transparent;outline:none}
+.sortie-report[open]{display:grid;place-items:center}
+.sortie-report::backdrop{background:transparent}
+.sortie-report *{box-sizing:border-box}
+.sortie-report[data-pass=pending]{background:#162942a3}
+.sortie-report[data-pass=pending] section{animation:arrive-report .24s both}
+.sortie-report .flight-cloud{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:4;
+  background:radial-gradient(ellipse farthest-corner at 48% 38%,#fffefa 4%,#fffcf0 36%,#daeffc 72%,#9ec5ea)}
+.sortie-report[data-pass=lift] section{display:none}
+.sortie-report[data-pass=album]::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#14183300 0% 20%,#12122966 76%,#11142fbd);animation:arrive-report .43s ease-out both}
+.sortie-report section{position:relative;width:min(89vw,157vh,1680px);margin:auto;padding:.7em 0 .68em;
+  font-size:min(1.53vw,2.36vh,28px);isolation:isolate}
+.report-chapter{position:relative;aspect-ratio:720/230;width:22.5em;margin:0 auto .46em;text-align:center;
+  filter:drop-shadow(0 3px 5px #190e24) drop-shadow(0 0 1em #1a1643)}
+.report-chapter>b{position:absolute;top:20%;left:50%;transform:translateX(-50%);font:1.23em/1 var(--ui-title);color:var(--toast)}
+.report-chapter .story-title__ornament{filter:none}
+.report-chapter .story-title__ornament .line path{stroke:var(--toast)}
+.report-chapter .story-title__ornament :is(.fill,.dots){fill:var(--toast)}
+.report-chapter h1{position:absolute;top:68%;left:0;right:0;transform:translateY(-50%);margin:0;font:2.37em/1 var(--ui-title);
+  letter-spacing:-.04em;color:var(--paper);text-shadow:0 .05em 0 var(--walnut)}
+.report-body{display:grid;grid-template-columns:1.28fr 1fr;gap:.61em;align-items:center}
+.report-jobs{display:flex;align-items:center;justify-content:center;perspective:50em}
+.report-jobs figure{position:relative;flex:0 0 51%;margin:0;padding:.57em .57em .28em;--turn:-6deg;--rise:-.8em;
+  --spin:-24deg;--from:-125%;--slant:7deg;--strip:#f4c465cb;--seal-x:100%;--angle:-15deg;
+  color:var(--walnut);background:#fffbeb;transform:translateY(var(--rise)) rotate(var(--turn));border-radius:.09em;
+  box-shadow:0 .1em #bfab8e,0 .32em .75em #14172d66,0 .88em 2em #18113348}
+.report-jobs figure+figure{--turn:4deg;--rise:.76em;--spin:18deg;--from:86%;--slant:-8deg;--strip:#89c3adcd;--angle:9deg}
+.report-jobs figure.done{--seal-x:0%}
+.report-jobs :is(img,canvas){display:block;width:100%;aspect-ratio:1.43;object-fit:cover;box-shadow:0 0 0 1px #67391854}
+.report-jobs figure:not(.done) :is(img,canvas){filter:grayscale(1)}
+.report-jobs figcaption{display:flex;align-items:center;gap:.52em;min-height:2.68em;font:1.15em/1.12 var(--ui-title);letter-spacing:-.03em}
+.report-jobs .flight-id{width:1.6em;height:1.6em;font-size:.88em}
+.report-jobs .tape{position:absolute;left:calc(50% - 4.26em);top:-.56em;width:8.52em;height:1.5em;transform:rotate(var(--slant));
+  clip-path:polygon(0 0,100% 0,98% 15%,100% 26%,98% 45%,99% 58%,98% 74%,100% 100%,0 100%,2% 83%,0 70%,2% 50%,1% 32%,2% 15%);
+  background:repeating-linear-gradient(126deg,#fff6 0 .35em,transparent .35em .73em),var(--strip);
+  border-block:1px solid #ffeecd73;box-shadow:inset 0 -.1em #39233116}
+.report-jobs figure{background-image:var(--fibres);background-blend-mode:soft-light}
+/* Press the dye into the photograph, never cover it with a sticker.
+   Both impressions are in one sheet, the letters underneath are accessible. */
+.imprint{position:absolute;bottom:2.67em;right:.14em;width:6.28em;aspect-ratio:1;transform:rotate(var(--angle))}
+.imprint span{position:absolute;inset:0;text-indent:-200%;overflow:hidden;white-space:nowrap;
+  background:var(--seal) var(--seal-x) center /200% 100% no-repeat,radial-gradient(closest-side,#fff6daef 18%,#fff6e3ca 85%,#fff6db00);
+  filter:drop-shadow(.07em .07em .03em #fff1c9) drop-shadow(-.07em -.07em .03em #fff1c9)}
+.working .imprint{display:none}
+.imprint i{display:none;position:absolute;width:134%;height:134%;bottom:33%;left:-17%;background:var(--stamp) center /contain no-repeat;
+  filter:drop-shadow(.16em .48em .16em #3c121476);transform-origin:50% 94%;opacity:0}
+.sortie-report article{position:relative;color:#542a23;height:26.3em;padding:6.15em 4.21em 0 4em;font-size:1em;rotate:1deg;
+  isolation:isolate;transform-origin:50% 8%}
+.sortie-report:is([data-party="1"],[data-party="2"]) article{height:23.4em;padding-top:5.47em}
+.sortie-report[data-party="1"] .report-totals{margin-block:.68em}
+.sortie-report[data-party="1"] li{padding-block:.45em}
+.sortie-report[data-party="4"] article{padding:5.86em 6.2em 0 3.85em}
+.sortie-report article::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--log) center/100% 100% no-repeat;filter:drop-shadow(.08em .45em .65em #14102d78)}
+.sortie-report :is(header,li,.report-totals){display:flex;align-items:center;justify-content:space-between}
+.sortie-report header{padding-bottom:.34em;border-bottom:.12em solid #a8683d}
+.sortie-report h2{margin:0;font:1.62em/1 var(--ui-title);letter-spacing:-.05em}
+.sortie-report header span{font-size:.83em;display:flex;align-items:center;gap:.57em}
+.sortie-report time{font:1.5em/1 var(--ui-title)}
+.report-totals{display:flex;gap:.6em;margin:.38em 0 .42em}
+.report-totals span{display:grid;gap:.23em;flex:1;text-align:center;font-size:.96em;line-height:1.1;font-weight:780}
+.report-totals span+span{border-left:1px solid var(--rule)}
+.report-totals strong{font:2.21em/1 var(--ui-title);color:#21575a;transform-origin:50% 90%}
+.sortie-report ul{list-style:none;margin:0;padding:0}
+.report-columns{display:grid;grid-template-columns:1fr auto 7.5em;text-align:right;font-size:.85em;color:#82462c;padding-bottom:.28em;line-height:1}
+.report-columns span:first-child{text-align:left}
+.sortie-report li{gap:.4em;line-height:1;padding:.073em 0;border-top:1px dashed #a85c3d69}
+.sortie-report li i{display:grid;place-items:center;width:1.47em;height:1.47em;font:.96em var(--ui-title);background:var(--c);color:var(--night);
+  border:.105em solid;border-radius:.23em}
+.sortie-report li small{font-size:.82em;color:var(--clay)}
+.sortie-report li b{font:1.2em/1 var(--ui-title);margin-left:auto}
+.sortie-report li em{font-style:normal;width:5.98em;text-align:right;white-space:nowrap;font-weight:820;color:var(--clay)}
+.sortie-report .out em{color:var(--teal)}
+.sortie-report .out em::before{content:"✓";display:inline-block;rotate:-12deg;margin-right:.3em}
+.sortie-report footer{display:flex;align-items:center;gap:1.35em;margin-top:-.84em}
+.sortie-report footer p:empty{display:none}
+.sortie-report footer p{margin:0;text-shadow:0 2px 3px var(--iron),0 0 6px var(--iron);font-weight:830}
+.sortie-report button{flex:none;cursor:pointer;border:none;height:2.7em;gap:.82em;margin-left:auto;padding:0 1.22em;font-size:1.2em}
+.sortie-report button:disabled{filter:brightness(.82)}
+.sortie-report kbd{font-size:.7em;padding:.19em .42em;height:auto}
+.sortie-report[data-pass=album]:not(.still){
+  & figure:not(.posted),& figure:not(.stamped) .imprint,& button:disabled{visibility:hidden}
+  & .report-chapter{animation:reveal-title .55s both}
+  & .report-chapter h1{animation:count-hit .34s .14s backwards}
+  & .posted{animation:throw-print .54s both}
+  & .posted .tape{animation:stick-strip .32s .307s both}
+  & .stamped .imprint i{display:block;animation:stamp-drop .6s both}
+  & .stamped .imprint span{animation:stamp-print .28s .201s both}
+  & .stamped{animation:stamp-hit .34s .2s;transform-origin:83% 64%}
+  & article{animation:manifest .49s 1.06s backwards}
+  & .ticking strong{animation:count-hit .32s .84s}
+  & button:enabled{animation:manifest .31s both}
+}
+.sortie-report[data-pass=board] section{animation:pack-away .38s both}
+@keyframes arrive-report{from{opacity:0}}
+@keyframes reveal-title{
+  0%{clip-path:inset(0 50%);opacity:0}
+  27%{opacity:1}
+  73%,100%{clip-path:inset(-25%)}
+}
+@keyframes throw-print{
+  0%{opacity:0;translate:var(--from) -98%;rotate:var(--spin);scale:1.5;transform:rotateY(53deg) rotateX(-29deg)}
+  30%{opacity:1}
+  52%{translate:1% 2%;rotate:2deg;scale:.964;transform:translateY(var(--rise)) rotate(var(--turn)) rotateX(7deg)}
+  74%{translate:-1% -2%;rotate:-.8deg;scale:1.021}
+  100%{translate:0;rotate:0deg;scale:1;transform:translateY(var(--rise)) rotate(var(--turn))}
+}
+@keyframes stick-strip{
+  0%{opacity:0;translate:90% -280%;rotate:26deg;scale:1.7}
+  43%{opacity:1;translate:0 -10%;rotate:6deg;scale:1.04}
+  59%{translate:-2% 5%;rotate:0deg;scale:1.08 .8;transform-origin:20% 50%}
+  81%{translate:0;scale:.98 1.16}
+}
+@keyframes stamp-drop{
+  0%{opacity:0;transform:translate(24%,-305%) rotate(19deg) scale(2.1)}
+  15%{opacity:1;transform:translate(8%,-211%) rotate(10deg) scale(1.7);animation-timing-function:ease-in}
+  34%{opacity:1;transform:scale(1.15,.74)}
+  45%{transform:scale(.98,1.09)}
+  57%{opacity:1;transform:rotate(1deg)}
+  71%{opacity:1;transform:translate(-2%,-31%) rotate(-6deg)}
+  100%{opacity:0;transform:translate(-48%,-312%) rotate(-18deg) scale(1.67)}
+}
+@keyframes stamp-print{
+  0%{opacity:0;clip-path:inset(78% 0 0)}
+  6%{opacity:1}
+  23%{clip-path:inset(0)}
+  64%{opacity:.88}
+}
+@keyframes stamp-hit{0%{scale:.925 .88;translate:0 .4em}32%{scale:1.04;translate:0 -.17em}70%{scale:.992 .98}}
+@keyframes manifest{0%{opacity:0;translate:23% 13%;rotate:7deg}61%{translate:-1% -2%;rotate:-1deg}100%{translate:0}}
+@keyframes count-hit{0%{scale:1.14 .72}43%{scale:.94 1.24}80%{scale:1.05 .95}}
+@keyframes pack-away{0%{translate:0}23%{scale:1.04}100%{translate:0 40%;scale:.72;opacity:0}}
+@media(max-aspect-ratio:1/1){
+  .report-body{grid-template-columns:1fr;gap:2.3em}
+  .sortie-report article{width:min(89%,29em);margin:auto}
+  .sortie-report footer{margin-top:1em}
+  .sortie-report section{width:min(84%,61vh);font-size:min(2.55vw,1.72vh)}
+  .report-chapter{max-width:100%}
+}
+.sortie-report.still *{animation:none!important}
+.sortie-report.still[data-pass=board] section{visibility:hidden}
+@media(prefers-reduced-motion:reduce){.deck *,.sortie-report[open],.sortie-report *{transition:none!important;animation:none!important}}

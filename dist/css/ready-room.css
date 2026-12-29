@@ -1,0 +1,382 @@
+/* The field game's ready room (ui/game/ready-room.js). The game's canvas shows through each card's window. */
+.ready-room{--a:#ffd84d;--line:#ffffff24;--cut:14px;position:fixed;inset:0;z-index:60;color:#f4f6f7;font:500 15px/1.35 var(--ui-text);
+  background:linear-gradient(180deg,#0b0f13e6 0,#0b0f1300 20% 80%,#0b0f13f2 100%)}
+.ready-room *{box-sizing:border-box}
+.ready-room button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.ready-room button:disabled{cursor:default}
+.ready-room [hidden]{display:none!important}
+.ready-room kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:3px;background:#f4f6f7;color:#11161a;font:13px/1 var(--ui-title)}
+.rr-frame{position:absolute;inset:0 0 56px;width:min(1400px,94%);margin:auto;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:16px;padding:34px 0 26px;max-height:calc(100% - 56px)}
+.rr-head{display:flex;align-items:flex-start;justify-content:space-between}
+.rr-title{padding-left:18px;border-left:4px solid var(--a)}
+.rr-title h1{margin:0;font:800 32px/1.1 var(--ui-text);letter-spacing:-.02em}
+.rr-title p{margin:5px 0 0;color:var(--a);font-weight:700;letter-spacing:.06em}
+.rr-code{display:flex;align-items:center;gap:12px}
+.ready-room .rr-match{padding:9px 20px;border:1px solid var(--a);background:var(--a);color:#14191b;font-weight:800}
+.ready-room .rr-match.searching{background:#0c1116d9;color:var(--a)}
+.ready-room .rr-match:is(:hover,:focus-visible){background:#fff;border-color:#fff;color:#14191b}
+.ready-room .rr-match:disabled{opacity:.6}
+.rr-code output{padding:8px 18px;border:1px solid var(--line);background:#0c1116d9;font:26px/1 var(--ui-title);letter-spacing:.22em;user-select:all}
+.rr-code form{display:flex;border:1px solid var(--line);background:#0c1116d9}
+.rr-code input{width:118px;padding:9px 14px;border:0;outline:0;background:none;color:inherit;font:600 15px var(--ui-text);letter-spacing:.1em;text-transform:uppercase}
+.rr-code input::placeholder{letter-spacing:0;color:#ffffff6b}
+.ready-room .rr-code form button{padding:0 16px;border-left:1px solid var(--line);font-weight:700}
+.rr-code form:focus-within{border-color:var(--a)}
+.rr-tabs{display:flex;gap:26px;border-bottom:1px solid var(--line)}
+.ready-room .rr-tabs button{position:relative;padding:8px 2px 11px;font-weight:700;color:#ffffff80;transition:color .15s}
+.ready-room .rr-tabs button:hover{color:#fff}
+.rr-tabs button::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--a);transform:scaleX(0);transition:transform .2s}
+.ready-room .rr-tabs button[aria-selected=true]{color:#fff}
+.rr-tabs button[aria-selected=true]::after{transform:none}
+.rr-cards{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;min-height:0}
+.rr-card{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto auto auto auto;min-height:0;
+  clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,0 100%)}
+.rr-window{position:absolute;inset:0 0 236px}
+.rr-window::after{content:"";position:absolute;inset:auto 0 -1px;height:22%;background:linear-gradient(#10161b00,#10161b)}
+.rr-players{position:absolute;z-index:1;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:3px;padding:3px;background:#0b0f13d9;border:1px solid var(--line)}
+.rr-players button{min-width:74px;height:32px;font-weight:700;white-space:nowrap}
+.rr-players button:enabled:not([aria-pressed=true]):hover{background:#26313a}
+.rr-players button[aria-pressed=true]{background:var(--a);color:#12161a}
+.rr-players button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.rr-players button:disabled{opacity:.65}
+.rr-card>:not(.rr-window){position:relative}
+.rr-card::after{content:"";position:absolute;inset:auto 0 0;height:236px;background:#10161b;z-index:-1}
+.rr-card header{align-self:start;display:flex;align-items:center;gap:12px;padding:13px 16px;background:linear-gradient(90deg,#0b0f13d9,#0b0f1300)}
+.rr-card header i{width:4px;height:22px;background:var(--c)}
+.rr-card header b{font:800 17px/1 var(--ui-text)}
+.rr-gear{display:grid;grid-template-columns:1.75fr 1.1fr .9fr;gap:6px;padding:0 12px}
+.rr-calls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 12px 12px}
+.ready-room .rr-slot{position:relative;display:grid;place-items:center;height:72px;background:#1a2229;box-shadow:inset 0 0 0 1px #ffffff14;transition:background .15s,box-shadow .15s}
+.ready-room .rr-slot--call{height:64px}
+.rr-slot kbd{position:absolute;left:5px;top:5px;min-width:16px!important;height:16px!important;padding:0 3px!important;background:#ffffff26!important;color:#fff!important;font-size:11px!important}
+.rr-card:not(.mine) .rr-slot kbd{display:none}
+.rr-card.mine .rr-slot:enabled:hover,.rr-slot:focus-visible{background:#26313a;box-shadow:inset 0 0 0 1px #ffffff5c;outline:0}
+.ready-room .rr-slot.open{background:#2c2a1a;box-shadow:inset 0 0 0 2px var(--a)}
+.ready-room .rr-slot.empty{background:none;box-shadow:inset 0 0 0 1px #ffffff1f}
+.rr-slot.empty .rr-art::before{content:"+";font:300 26px/1 var(--ui-text);color:#ffffff59}
+.rr-art{display:grid;place-items:center}
+.rr-art svg{filter:drop-shadow(0 0 1px #ffffffb0) brightness(1.35)}
+.rr-slot .weapon-icon{width:min(112px,calc(58px / var(--a)));height:auto}
+.rr-slot--gear .weapon-icon{width:min(66px,calc(52px / var(--a)))}
+.rr-slot svg:not(.weapon-icon):not(.rr-mark){width:62px;height:46px}
+.rr-mark{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;filter:none!important}
+.rr-mark--supply{color:#6cc8f5}.rr-mark--cover{color:#8fd28a}.rr-mark--strike{color:#ff6b5e}
+.rr-mission{display:flex;gap:6px;padding:8px 12px 0}
+.rr-mission span{display:grid;place-items:center;width:30px;height:30px;box-shadow:inset 0 0 0 1px #ffd84d59}
+.rr-mission .rr-mark{width:19px;height:19px;color:var(--a)}
+.rr-card:not(.mine) .rr-mission{visibility:hidden}
+.ready-room .rr-ready{display:flex;align-items:center;justify-content:center;gap:10px;height:50px;background:#0b0f13;box-shadow:inset 0 2px 0 #ffffff1f;font-weight:800;color:#ffffff8c;
+  transition:background .2s,color .2s}
+.rr-card:not(.mine) .rr-ready kbd{display:none}
+.ready-room .rr-card.mine .rr-ready{box-shadow:inset 0 0 0 2px var(--a);color:var(--a)}
+.ready-room:not(.deck) .rr-card.mine .rr-ready:hover{background:#ffd84d26}
+.ready-room:not(.deck) .rr-card.ready .rr-ready{background:var(--a);color:#12161a;box-shadow:none}
+.rr-card .rr-invite{display:none}
+.rr-card.none{display:grid;place-items:stretch}
+.rr-card.none>:not(.rr-window){display:none}
+.rr-card.none .rr-window{inset:0}
+.rr-card.none .rr-window::after{display:none}
+.rr-card.none::after{display:none}
+.ready-room .rr-card.none .rr-invite:not([hidden]){position:relative;display:grid;place-content:center;justify-items:center;gap:8px;grid-row:1/-1;border:1px dashed #ffffff2e;color:#ffffff80;transition:.15s}
+.ready-room .rr-card.none .rr-invite:hover{border-color:var(--a);color:#fff;background:#ffd84d0d}
+.rr-invite em{font:300 40px/1 var(--ui-text)}
+.rr-card.none:has(.rr-invite[hidden]){border:1px dashed #ffffff1f}
+/* Picking: one's card stays, the choices take the others' place. */
+.picking .rr-card:not(.mine){visibility:hidden}
+.rr-picker{position:absolute;left:calc(25% + 7px);right:0;top:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;animation:rr-in .18s ease-out}
+@keyframes rr-in{from{opacity:0;transform:translateX(14px)}}
+.rr-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+.rr-list--call{grid-template-columns:repeat(3,1fr)}
+.ready-room .rr-choice{position:relative;display:grid;place-content:center;justify-items:center;gap:10px;height:136px;background:#131a20e6;box-shadow:inset 0 0 0 1px #ffffff14;font-weight:600;transition:.15s}
+.ready-room .rr-choice:hover,.ready-room .rr-choice:focus-visible{background:#222c35;box-shadow:inset 0 0 0 1px #ffffff66;outline:0}
+.ready-room .rr-choice[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--a)}
+.rr-choice[aria-pressed=true]::after{content:"";position:absolute;right:0;top:0;border:9px solid;border-color:var(--a) var(--a) #0000 #0000}
+.rr-choice .weapon-icon{width:min(200px,calc(96px / var(--a)));height:auto}
+.rr-choice svg:not(.weapon-icon):not(.rr-mark){width:118px;height:88px}
+.rr-choice .rr-mark{width:48px;height:48px}
+.rr-picker aside{align-self:start;padding:24px;background:#131a20e6;box-shadow:inset 3px 0 0 var(--a)}
+.rr-picker h2{margin:14px 0 16px;font:800 22px/1.2 var(--ui-text)}
+.rr-picker aside>.rr-mark{width:60px;height:60px}
+.rr-big{display:grid;place-items:center;height:104px}
+.rr-big .weapon-icon{width:min(270px,calc(100px / var(--a)));height:auto;filter:drop-shadow(0 0 1px #ffffffb0) brightness(1.35)}
+.rr-big svg:not(.weapon-icon){width:134px;height:100px}
+.rr-stat{display:grid;grid-template-columns:62px 1fr 84px;align-items:center;gap:12px;padding:6px 0;color:#ffffffb3;font-size:14px}
+.rr-stat i{height:5px;background:#ffffff1a}
+.rr-stat i b{display:block;height:100%;background:#f4f6f7;transition:width .25s}
+.rr-stat em{font:18px/1 var(--ui-title);font-style:normal;text-align:right;color:#fff}
+.rr-arrows{display:flex;gap:5px;margin:0 0 16px}
+.ready-room .rr-arrows kbd{min-width:28px;height:28px;background:#ffffff1f;color:#fff;font:700 16px/1 var(--ui-text)}
+.rr-picker dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;color:#ffffffb3}
+.rr-picker dd{margin:0;text-align:right;font:18px/1.2 var(--ui-title);color:#fff}
+.rr-briefing{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-content:start}
+.ready-room .rr-faction{height:150px;background:#131a20f2;box-shadow:inset 0 0 0 1px #ffffff1f;font:800 24px/1 var(--ui-text);color:#ffffff8c;transition:.15s}
+.ready-room .rr-faction:enabled:hover{color:#fff;box-shadow:inset 0 0 0 1px #ffffff80}
+.ready-room .rr-faction[aria-pressed=true]{color:var(--a);box-shadow:inset 0 0 0 2px var(--a),inset 0 -5px 0 var(--a)}
+.rr-status{margin:0;font-size:18px;font-weight:700;color:var(--a);text-shadow:0 1px 4px #000}
+.rr-keys{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:flex-end;gap:28px;padding:0 max(3%,calc((100% - 1400px)/2));background:#06090cf2;color:#ffffffb3}
+.rr-keys span{display:flex;align-items:center;gap:6px}
+
+/* The TPS briefing, chart and field indicators use these same waypoint seals. */
+:root{--navy:#1a2a44;--night:#1b253b;--aqua:#75dfdc;--cream:#fdf8e9;--honey:#fed676;--melon:#ffa243;--hull:#253550}
+.flight-id{--seal:var(--honey);display:inline-grid;place-items:center;flex:none;
+  width:32px;height:32px;border-radius:50%;font:900 19px/1 var(--ui-text);letter-spacing:0;
+  color:var(--night);background:var(--seal);border:2px solid var(--night);text-shadow:none}
+.flight-id[data-route="1"]{--seal:var(--aqua);border-radius:9px}
+/* The hull carries the switches. Use paper only for the orders and flight record. */
+.deck,.sortie-report,.flight-pause{
+  --iron:var(--deck-ink);--enamel:var(--deck-board);--paper:var(--deck-paper);
+  --toast:var(--deck-butter);--orange:var(--deck-orange);--mint:var(--deck-mint);
+  --walnut:var(--deck-brown);--stock:#fdf3d8;--brass:#bd7735;--clay:#a44220;--teal:#146260;
+  --rule:color-mix(in srgb,var(--walnut) 23%,transparent);--line:color-mix(in srgb,var(--paper) 26%,transparent);
+  --edge:0 4px 0 var(--walnut),0 8px 14px #1e323d42;--rail:0 4px 0 var(--iron),0 7px 14px #1e323d44;
+  color:var(--paper);font:700 17px/1.3 var(--ui-text);letter-spacing:-.025em}
+.deck{--a:var(--toast);background:none;--bay:480px}
+.deck .rr-frame{inset:0;width:min(95%,1700px);max-height:1030px;padding:0;display:block}
+.deck button{letter-spacing:inherit}
+.deck .rr-head{height:90px;align-items:center;gap:15px}
+.deck .rr-title,.deck .rr-code,.deck .rr-back{align-items:center;border:none}
+.deck .rr-title{display:flex;white-space:nowrap;gap:9px;padding:0;text-shadow:0 2px 3px var(--iron),1px 0 4px var(--iron),-1px 0 4px var(--iron)}
+.deck .rr-title h1{font:900 30px/1.1 var(--ui-text);letter-spacing:-.045em}
+.deck .rr-title p{font:22px/1 var(--ui-title);color:var(--paper);margin:3px 4px 0 8px;letter-spacing:0}
+.deck:not(.squad) .rr-title p,.deck[data-view=launch] .rr-title p{display:none}
+.deck .rr-title p::before{content:"대원";margin-right:7px;font:750 17px/1 var(--ui-text)}
+.deck .rr-back svg,.deck .rr-spin svg{width:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.deck .rr-status:empty{display:none}
+.deck kbd,.sortie-report kbd{display:inline-grid;place-items:center;font:800 15px/1 var(--ui-text);color:inherit;min-width:26px;height:25px;background:none;
+  padding:0 6px;border-radius:4px;border:1px solid currentColor;box-shadow:0 2px currentColor;letter-spacing:0}
+.deck .rr-cards,.deck .rr-briefing{position:absolute;inset:100px 0 70px}
+.deck .rr-cards{display:flex;gap:8px;padding-right:calc(var(--bay) + 24px)}
+.deck .rr-card{position:static;flex:1;min-width:0;clip-path:none;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 54px}
+.deck .rr-card.none,.deck .rr-card::after,.deck .rr-window::after,.deck:not(.squad) .rr-card header,
+.deck:not([data-view=launch]) .rr-card:not(.mine),.deck:not([data-view=launch]) .rr-window header,
+.deck[data-view=launch] :is(.rr-spin,.rr-players),.deck .rr-boarding{display:none}
+.deck .rr-window{position:relative;inset:auto}
+.deck .rr-window[aria-busy=true]::before,.deck-wait{content:"탑승 준비 중";position:absolute;left:50%;top:58%;translate:-50% -50%;padding:9px 16px;
+  background:var(--iron);color:var(--stock);white-space:nowrap;font-size:16px;animation:rr-in .15s .15s backwards}
+.deck .rr-window[aria-busy=true] .rr-spin{display:none}
+.deck[data-view=gear] .mine .rr-window{cursor:grab;touch-action:none;pointer-events:auto}
+.deck[data-view=gear] .mine .rr-window:active{cursor:grabbing}
+/* Keep the rack and the plotted route in the light. Darken only the reading edge. */
+.deck:is([data-view=gear],[data-view=briefing]){
+  --wash:linear-gradient(97deg,transparent 2%,#ffda7033 2.4%,transparent 85%);
+  background:linear-gradient(180deg,#151327a8,transparent 17% 77%,#181326df),
+    linear-gradient(90deg,transparent var(--clear),#21172fea var(--shade),#21182ff2)}
+.deck[data-view=gear]{--bay:min(41%,570px);--clear:42%;--shade:60%}
+.deck[data-view=gear].picking{--clear:26%;--shade:40%}
+.deck[data-view=briefing]{--clear:37%;--shade:45%}
+.deck[data-view=gear] .rr-spin,.deck[data-view=gear] .rr-players{position:absolute;display:flex;align-items:center;bottom:-104px;left:calc(50% + 147px);
+  height:52px;padding:0 12px;gap:12px;font-size:20px;font-weight:800;text-shadow:var(--rim)}
+.deck[data-view=gear] .rr-spin{font-size:22px;gap:10px}
+.deck[data-view=gear] .rr-spin::before{content:"";height:27px;border-left:1px solid #fff5;margin-right:17px}
+.deck[data-view=gear] .rr-spin svg{width:36px;filter:drop-shadow(0 2px 3px #191125a6);transition:rotate .18s}
+.deck[data-view=gear] .rr-spin:is(:hover,:focus-visible) svg{rotate:-25deg}
+.deck[data-view=gear] .rr-players{position:relative;place-self:center;left:auto;bottom:auto;transform:none;translate:0 49px;padding:0;
+  gap:22px;background:none;border:none}
+.deck[data-view=gear] .rr-players button{position:relative;min-width:104px;height:52px;font-size:24px;font-weight:850;text-shadow:inherit}
+.deck[data-view=gear] .rr-players button[aria-pressed=true],.deck[data-view=gear] .rr-players button:enabled:not([aria-pressed=true]):hover,
+.deck[data-view=gear] .rr-window:active .rr-spin,.deck[data-view=gear] .rr-spin:is(:hover,:focus-visible){color:var(--sun);background:none}
+.deck[data-view=gear] .rr-players button[aria-pressed=true]::after,.deck[data-view=briefing] .rr-faction[aria-pressed=true]::after{content:"";position:absolute;
+  bottom:2px;left:9%;width:82%;height:4px;transform:skew(-32deg);background:var(--sun);box-shadow:0 2px 3px #19112566}
+
+
+/* The travel order goes back to the chart. The rack follows the actor. */
+.deck .rr-console{position:absolute;inset:0 0 17px auto;width:var(--bay);display:grid;align-content:center;gap:15px;animation:rr-in .2s ease-out}
+.deck h2{margin:0;font:900 21px/1.25 var(--ui-text);letter-spacing:-.04em}
+.deck .rr-equipment{display:grid;padding:15px 21px 14px;gap:9px;grid-template-columns:auto 1fr;align-items:center}
+.deck .rr-gear,.deck .rr-calls{grid-column:1/-1;gap:0;padding:0}
+.deck .rr-gear{grid-template-columns:1.45fr 1.12fr 1fr;border-block:1px solid var(--line);padding-block:4px;margin-bottom:5px}
+.deck .rr-calls{grid-template-columns:repeat(4,minmax(0,1fr))}
+.deck .rr-slot{display:grid;align-items:center;box-shadow:none;position:relative;background:none}
+.deck .rr-slot{height:100px;min-width:0;grid-template-rows:minmax(0,1fr) auto;padding:6px 3px;gap:4px}
+.deck .rr-slot+.rr-slot{border-left:1px solid var(--line)}
+.deck .rr-slot small{font-size:15px;line-height:1.15;font-weight:720;letter-spacing:-.04em;white-space:nowrap;max-width:100%}
+.deck .rr-slot em{display:none;color:var(--mint);font:700 14px/1.3 var(--ui-text)}
+.deck .rr-slot--call{height:74px}
+.deck .rr-slot .rr-art{min-width:0;width:100%}
+.deck .rr-art img{width:100%;height:64px;object-fit:contain;min-height:0;min-width:0;filter:contrast(1.09) brightness(1.14) drop-shadow(0 2px 1px var(--iron))}
+.deck .rr-slot em img,.deck .rr-grade img{width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-right:6px}
+.deck .rr-slot .weapon-icon{width:min(95%,calc(61px / var(--a)))}
+.deck .rr-slot--gear .weapon-icon{width:min(85%,calc(61px / var(--a)))}
+.deck .rr-slot kbd{border:0;box-shadow:none;min-width:20px!important;height:20px!important;font-size:14px!important}
+.deck .rr-slot.empty{box-shadow:none;background:none;color:var(--stock)}
+.deck .rr-slot.empty .rr-art::before{color:var(--stock)}
+.deck .rr-mission{padding:0;gap:16px;justify-content:flex-end}
+.deck .rr-mission span{display:flex;gap:5px;box-shadow:none;width:auto;height:auto;font-size:16px}
+.deck .rr-mission .rr-mark{color:var(--stock)}
+.deck .rr-mark--supply{color:#9ad9ff}.deck .rr-mark--cover{color:#96eab8}.deck .rr-mark--strike{color:#ff9c82}
+.deck .mine .rr-slot:enabled:is(:hover,:focus-visible){box-shadow:inset 0 -3px var(--toast);background:var(--teal)}
+.deck[data-view=gear] .rr-console{grid-template-columns:1fr 49%;gap:22px 17px;align-items:center;text-shadow:var(--rim);padding-right:8px}
+.deck[data-view=gear] .rr-equipment{grid-column:1/-1;padding:0;gap:10px}
+.deck[data-view=gear] h2{font-size:27px}
+.deck[data-view=gear] .rr-gear{grid-template-columns:1fr;border:none;gap:2px;margin-bottom:10px;padding:0}
+.deck[data-view=gear] .rr-slot{border:none;text-shadow:inherit}
+.deck[data-view=gear] .rr-gear .rr-slot{height:91px;grid-template:1fr/45% 1fr;gap:19px;padding:3px 0 3px 34px}
+.deck[data-view=gear] .rr-gear small{justify-self:start;text-align:left;font-size:24px;font-weight:850}
+.deck[data-view=gear] .rr-slot em{display:flex;align-items:center;margin-top:4px;font-size:18px}
+.deck[data-view=gear] .rr-gear .rr-art img{height:82px}
+.deck[data-view=gear] .rr-gear .weapon-icon{width:min(100%,calc(80px / var(--a)))}
+.deck[data-view=gear] .rr-slot svg:not(.weapon-icon,.rr-mark){width:93px;height:70px}
+.deck[data-view=gear] .rr-slot kbd{left:0;top:50%;translate:0 -50%;min-width:27px!important;height:27px!important;font-size:16px!important;
+  background:none!important;border:1px solid #fff9ef82;border-bottom-width:3px;color:var(--milk)!important}
+.deck[data-view=gear] .rr-mission span{font-size:18px;gap:8px}
+.deck[data-view=gear] .rr-mission .rr-mark{width:24px;height:24px}
+.deck[data-view=gear] .rr-slot--call{height:93px}
+.deck[data-view=gear] .rr-slot--call small{font-size:18px;font-weight:790;word-break:keep-all;white-space:normal}
+.deck[data-view=gear] .rr-slot--call .rr-mark{width:52px;height:52px}
+.deck[data-view=gear] .rr-art{transition:scale .16s}
+.deck[data-view=gear] .rr-slot:enabled:is(:hover,:focus-visible) .rr-art,.deck[data-view=gear] .rr-choice.inspecting .rr-art{scale:1.06}
+.deck[data-view=gear] [data-slot=grenade] .rr-art img{filter:drop-shadow(0 3px 3px #1510269c)}
+.deck[data-view=gear] .mine .rr-slot:enabled:is(:hover,:focus-visible){background:var(--wash);color:var(--sun);box-shadow:none}
+.deck[data-view=gear] .rr-route{order:1;text-shadow:inherit}
+.deck[data-view=gear] .rr-heading{font-size:18px;color:#fff9efcd}
+.deck[data-view=gear] .rr-heading em{font-size:18px}
+.deck[data-view=gear] .rr-heading em,.deck[data-view=gear] .rr-route:is(:hover,:focus-visible){color:var(--sun)}
+.deck[data-view=gear] .rr-pair{display:flex;flex-direction:column;gap:6px}
+.deck[data-view=gear] .rr-stop{display:flex;gap:9px}
+.deck[data-view=gear] .rr-stop strong{font-size:19px}
+.deck[data-view=gear] .rr-stop img{width:57px;height:34px;object-fit:cover;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.deck[data-view=gear] .rr-card.mine .rr-ready{order:2;width:100%;margin-top:16px;text-shadow:none}
+
+.deck .rr-return{display:flex;align-items:center;justify-content:center}
+.deck .rr-card.mine .rr-ready kbd{order:-1}
+/* The rack has a single list and a full-size sample, with the fitted gun's
+   readings left on the scale until the player actually makes the change. */
+.deck[data-view=gear].picking .rr-cards{padding-right:calc(61% + 16px)}
+.deck[data-view=gear].picking .rr-card.mine .rr-console,.deck[data-view=gear].picking .rr-players{display:none}
+.deck[data-view=gear].picking .rr-spin{left:60%;translate:-50% 0}
+.deck[data-view=gear].picking .rr-spin::before{display:none}
+.deck[data-view=gear] .rr-picker{left:auto;width:61%;padding:8px 8px 0 0;text-shadow:var(--rim);
+  grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);grid-template-rows:auto minmax(0,1fr);gap:20px 30px}
+.deck[data-view=gear] .rr-pick-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+.deck[data-view=gear] .rr-pick-head strong{font-size:33px;font-weight:900;margin-right:auto}
+.deck[data-view=gear] .rr-pick-head button{display:flex;align-items:center;gap:12px;font-size:20px;text-shadow:inherit;margin-left:28px}
+.deck[data-view=gear] .rr-apply{color:var(--sun)}
+.deck[data-view=gear] .rr-pick-head button:hover kbd{background:var(--sun);color:var(--plum);text-shadow:none;border-color:var(--sun)}
+.deck[data-view=gear] .rr-list{gap:0;overflow:auto;scrollbar-width:thin;grid-auto-rows:minmax(80px,min(16.66%,108px));grid-template-columns:1fr;align-content:center}
+.deck[data-view=gear] .rr-list--call{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:9px}
+.deck[data-view=gear] .rr-choice{height:auto;font-size:20px;line-height:1.22;font-weight:830;grid-template-columns:45% minmax(0,1fr);align-items:center;
+  justify-content:stretch;justify-items:start;text-align:left;gap:15px;padding:5px 16px;letter-spacing:-.04em;word-break:keep-all;
+  text-shadow:inherit;box-shadow:none;background:none}
+.deck[data-view=gear] .rr-choice .rr-art{width:100%}
+.deck[data-view=gear] .rr-choice .rr-art img{height:77px}
+.deck[data-view=gear] .rr-choice .weapon-icon{width:min(96%,calc(72px / var(--a)))}
+.deck[data-view=gear] .rr-choice svg:not(.weapon-icon,.rr-mark){width:91px;height:68px}
+.deck[data-view=gear] .rr-list--call .rr-choice{grid-template-columns:40px 1fr;font-size:19px;gap:10px;padding-inline:14px 5px}
+.deck[data-view=gear] .rr-list--call [data-kind=""] span{grid-column:1/-1;justify-self:center}
+.deck[data-view=gear] .rr-list--call .rr-mark{width:40px;height:40px}
+.deck[data-view=gear] .rr-choice[aria-pressed=true]{box-shadow:none}
+.deck[data-view=gear] .rr-choice[aria-pressed=true]::after{width:12px;height:6px;rotate:-48deg;right:9px;top:calc(50% - 6px);border:solid var(--deck-valid);border-width:0 0 3px 3px}
+.deck[data-view=gear] .rr-list--call .rr-choice[aria-pressed=true]:not([data-kind=""])::after{right:auto;left:41px;top:calc(50% + 11px);filter:drop-shadow(0 1px 2px var(--plum))}
+.deck[data-view=gear] .rr-choice:is(.inspecting,:hover,:focus-visible),.deck[data-view=briefing] .rr-job[aria-pressed=true]{background:var(--wash);color:var(--sun)}
+.deck[data-view=gear] .rr-choice.inspecting::before,.deck[data-view=briefing] .rr-job[aria-pressed=true]::before{content:"";position:absolute;inset:12% auto 12% 0;
+  width:5px;transform:skew(-5deg);background:var(--sun)}
+.deck[data-view=gear] .rr-picker aside{align-self:stretch;background:none;box-shadow:none;padding:0;display:flex;flex-direction:column;justify-content:center}
+.deck[data-view=gear] .rr-big{height:155px}
+.deck[data-view=gear] .rr-big img{height:155px;width:100%;object-fit:contain;filter:contrast(1.09) brightness(1.14) drop-shadow(0 6px 4px #140f2390)}
+.deck[data-view=gear] .rr-big .weapon-icon{width:min(100%,calc(148px / var(--a)))}
+.deck[data-view=gear] .rr-big svg:not(.weapon-icon){height:138px;width:188px}
+.deck[data-view=gear] .rr-picker h2{font-size:32px;margin:15px 0 5px}
+.deck[data-view=gear] .rr-grade{display:flex;align-items:center;gap:10px;min-height:38px;margin:0 0 12px}
+.deck[data-view=gear] .rr-grade em{display:flex;align-items:center;font:800 20px/1.3 var(--ui-text)}
+.deck[data-view=gear] .rr-grade img{width:38px;height:38px}
+.deck[data-view=gear] .rr-against{color:var(--sun);font-size:18px;margin-left:auto;word-break:keep-all}
+.deck[data-view=gear] .rr-stat{grid-template-columns:59px minmax(0,1fr) 192px;gap:9px;font-size:18px;padding:9px 0;color:var(--milk)}
+.deck[data-view=gear] .rr-stat i{height:7px;background:#fff9ef36;position:relative;transform:skew(-12deg)}
+.deck[data-view=gear] .rr-stat i b{background:var(--change,var(--milk))}
+.deck[data-view=gear] .rr-stat i u{height:17px;width:3px;top:-5px;position:absolute;background:var(--sun);box-shadow:0 0 0 1px #28193255}
+.deck[data-view=gear] .rr-stat em{display:flex;gap:7px;align-items:center;justify-content:flex-end;font-size:24px;letter-spacing:0;white-space:nowrap;color:var(--change,var(--milk))}
+.deck[data-view=gear] .rr-stat s{color:var(--milk);font-size:17px;opacity:.83;text-decoration:none}
+.deck[data-view=gear] .rr-stat s::after{content:" ›"}
+.deck[data-view=gear] .rr-stat.better{--change:var(--deck-valid)}
+.deck[data-view=gear] .rr-stat.worse{--change:#ff9f8a}
+.deck[data-view=gear] .rr-picker aside>.rr-mark{width:92px;height:92px;align-self:center;flex:none}
+.deck[data-view=gear] .rr-picker .rr-support{justify-content:flex-start;overflow:auto;scrollbar-width:thin}
+.deck[data-view=gear] .rr-shot{flex:none;background-size:300% 400%;aspect-ratio:2;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%)}
+.deck[data-view=gear] .rr-tactic{margin:0;font-size:19px;word-break:keep-all;letter-spacing:-.035em}
+.deck[data-view=gear] .rr-support h2{margin:11px 0 4px}
+.deck[data-view=gear] .rr-arrows{margin:12px 0 16px;gap:8px}
+.deck[data-view=gear] .rr-arrows kbd{background:var(--milk);color:var(--plum);text-shadow:none;border:none;
+  box-shadow:0 3px #c8b6b1;min-width:33px;height:33px;font-size:23px}
+.deck[data-view=gear] .rr-picker dl{font-size:18px;align-items:center;color:var(--milk);gap:6px 14px}
+.deck[data-view=gear] .rr-picker dd{font:850 20px/1.3 var(--ui-text);color:var(--sun)}
+.deck[data-view=gear] .rr-support dl{margin:0 0 9px;grid-template-columns:max-content 1fr max-content 1fr;gap:3px 8px;font-size:17px}
+.deck[data-view=gear] .rr-support dl dd{font-size:18px}
+.deck[data-view=gear] .rr-support dt:nth-child(4n+3){margin-left:10px;padding-left:14px;border-left:1px solid var(--line)}
+.deck[data-view=gear] .rr-tray{margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.deck[data-view=gear] .rr-tray strong{color:var(--sun);font-size:18px}
+.deck[data-view=gear] .rr-tray>div{margin-top:5px;display:grid;grid-template-columns:repeat(4,1fr);align-items:stretch}
+.deck[data-view=gear] .rr-tray span{display:grid;justify-items:center;align-content:start;padding:6px 1px;gap:6px;grid-template-rows:36px 1fr}
+.deck[data-view=gear] .rr-tray small{word-break:keep-all;font-size:clamp(16px,1.17vw,17px);text-align:center;letter-spacing:-.045em}
+.deck[data-view=gear] .rr-tray .target{box-shadow:inset 0 -3px var(--sun);color:var(--sun)}
+.deck[data-view=gear] .rr-tray .moved{box-shadow:inset 0 -3px var(--deck-valid)}
+
+/* The map on the left identifies both sites. Keep the matching photos and steps together. */
+.deck[data-view=briefing] .rr-briefing{width:min(58%,960px);margin:auto 0 auto auto;grid-template-columns:max(194px,24%) 1fr 174px;
+  grid-template-rows:64px minmax(0,1fr) 78px;gap:0 46px;max-height:745px;align-content:stretch;
+  text-shadow:var(--rim);animation:rr-in .2s ease-out;padding-right:8px}
+.deck[data-view=briefing] .rr-jobs h2{grid-column:2/-1;grid-row:1;display:flex;gap:18px;align-items:center;
+  font-size:33px;font-weight:900;letter-spacing:-.045em}
+.deck[data-view=briefing] .rr-jobs h2 span{margin-left:auto;font-size:19px;font-weight:760;letter-spacing:-.025em;color:var(--sun)}
+.deck[data-view=briefing] .rr-options{grid-column:1;grid-row:1/-1;display:grid;grid-auto-rows:1fr;align-content:stretch;padding-block:21px}
+.deck[data-view=briefing] .rr-job{position:relative;display:grid;align-content:center;padding:9px 0 9px 18px;gap:7px;text-align:left;
+  text-shadow:inherit;word-break:keep-all}
+.deck[data-view=briefing] .rr-job strong{font:850 21px/1.25 var(--ui-text);letter-spacing:-.055em}
+.deck[data-view=briefing] .rr-task{font-size:18px;font-weight:680;color:var(--milk);opacity:.87;letter-spacing:-.045em}
+.deck[data-view=briefing] .rr-task::before{content:"+ ";opacity:.75}
+.deck[data-view=briefing] .rr-job:enabled:not([aria-pressed=true]):hover{color:var(--sun)}
+.deck[data-view=briefing] .rr-plan{grid-column:2/-1;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}
+.deck[data-view=briefing] .rr-plan section{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,171px);gap:24px;border:none}
+.deck[data-view=briefing] .rr-plan h3{font-size:25px}
+.deck[data-view=briefing] .rr-plan .rr-scene{grid-row:2;padding:4px 4px 11px;box-shadow:0 4px 13px #10082869;rotate:1deg}
+.deck[data-view=briefing] .rr-plan .rr-scene::after{background:#f3dbac;opacity:.8;height:10%;width:29%}
+.deck[data-view=briefing] .rr-plan ol{font-size:19px;line-height:1.36}
+.deck[data-view=briefing] .rr-plan li{text-wrap:balance}
+.deck[data-view=briefing] .rr-plan li::marker{color:var(--sun);font-size:20px}
+
+.rr-plan section{display:grid;align-content:center;align-items:center;grid-template-columns:40% 1fr;gap:11px 18px;animation:rr-fold .26s ease-out}
+.rr-plan section+section{border-top:2px dashed var(--rule)}
+.rr-plan .rr-scene{grid-row:1/3;position:relative;background:var(--paper);padding:6px 6px 11px;transform:rotate(-3deg);box-shadow:0 2px 4px var(--rule)}
+.rr-plan .rr-scene img,.report-jobs img{display:block;width:100%;height:auto}
+.rr-plan section+section .rr-scene{transform:rotate(2deg)}
+.rr-plan .rr-scene::after{content:"";position:absolute;left:50%;top:0;width:35%;height:13%;background:var(--toast);opacity:.77;
+  transform:translate(-50%,-45%) rotate(-4deg);clip-path:polygon(2% 0,100% 0,98% 100%,0 100%)}
+.rr-plan h3{display:flex;gap:9px;align-items:center;margin:0;font-size:24px;font-weight:900;letter-spacing:-.055em;align-self:end}
+.rr-plan ol{margin:0;padding-left:21px;font:720 18px/1.34 var(--ui-text);letter-spacing:-.038em;align-self:start}
+.rr-plan li{padding-left:2px;word-break:keep-all}
+.rr-plan li+li{margin-top:8px}
+.rr-plan li::marker{color:var(--teal);font:18px/1 var(--ui-title)}
+.deck[data-view=briefing] .rr-factions{grid-column:2/-1;grid-row:3;display:flex;align-items:center;gap:10px}
+.deck[data-view=briefing] .rr-factions b{margin-right:8px;font-size:19px;color:#fff9efbf}
+.deck[data-view=briefing] .rr-faction{position:relative;height:52px;color:var(--milk);padding:0 12px;font:820 23px/1 var(--ui-text);
+  text-shadow:inherit;background:none;box-shadow:none}
+.deck[data-view=briefing] .rr-faction:is([aria-pressed=true],:enabled:hover){color:var(--sun);box-shadow:none}
+.deck[data-view=briefing] .rr-return{grid-column:3;grid-row:3;align-self:center;justify-self:end;gap:12px;width:146px;
+  font-size:21px;font-weight:840;height:54px;text-shadow:inherit}
+.deck[data-view=briefing] .rr-return:is(:hover,:focus-visible){color:var(--sun)}
+@media(min-aspect-ratio:2/1){
+  .deck[data-view=briefing]{--clear:39%;--shade:46%}
+  .deck[data-view=gear].picking{--clear:29%;--shade:42%}
+}
+@keyframes rr-fold{from{opacity:.3;transform:translateX(9px)}}
+
+
+.deck button:focus-visible,.deck .rr-choice:focus-visible,.sortie-report button:focus-visible{outline:3px solid var(--toast);outline-offset:2px}
+.deck .rr-choice:focus-visible,.deck .rr-players button:focus-visible{outline:3px solid var(--paper);outline-offset:-3px}
+.deck .rr-card.mine .rr-ready:focus-visible,.sortie-report button:focus-visible{outline-color:var(--walnut);outline-offset:-7px}
+.deck[data-view=briefing] button:focus-visible,.deck[data-view=gear] .rr-route:focus-visible{outline-color:var(--sun);outline-offset:3px}
+.deck[data-view=briefing] .rr-job:focus-visible,.deck[data-view=gear] .rr-choice:focus-visible{outline:0}
+.deck[data-view=briefing] .rr-job:focus-visible strong,.deck[data-view=gear] .rr-choice:focus-visible span:last-child{
+  text-decoration:underline;text-underline-offset:6px;text-decoration-color:var(--sun)}
+
+/* Project only nearby instruments and actual crew positions while walking. */
+.deck-floor,.deck .deck-return{display:none}
+.deck[data-view=walk] .rr-frame{pointer-events:none}
+.deck[data-view=walk] .rr-head{pointer-events:auto;position:relative;z-index:4}
+.deck[data-view=walk] .deck-floor{display:block;position:absolute;inset:0;touch-action:none}
+.deck .deck-station,.deck-mate{position:absolute;left:0;top:0}
+.deck .deck-station{border:0;padding:0;transform:translate(-18.75px,-50%);background:none;filter:drop-shadow(0 1px 2px var(--iron))}
+.deck .deck-station canvas{display:block}
+.deck-mate{transform:translate(-50%,-50%);white-space:nowrap;background:var(--iron);color:var(--paper);pointer-events:none;
+  border-left:5px solid var(--c);font:820 16px/1 var(--ui-text);padding:7px 10px}
+.deck[data-view=gear]:not(.picking) .deck-return{display:flex;position:absolute;bottom:15px;right:max(2.5%,calc(50% - 850px));
+  align-items:center;justify-content:center;width:165px;height:52px;gap:13px;font-size:20px;font-weight:830;text-shadow:var(--rim)}

@@ -1,0 +1,246 @@
+/* Page base and screens not yet on the UI kit (loading, map editor, AI lab,
+   enemy cues, cast bar). */
+@import url("fonts.css");
+:root{color-scheme:dark;--ink:#e4e6d7;--muted:#a0ad9e;--gold:#e3b570;
+  --deck-ink:#2b2235;--deck-board:#241e31;--deck-paper:#fff9ef;--deck-butter:#ffda70;
+  --deck-raised:#423748;--deck-valid:#abf4d4;--deck-orange:#dd7246;--deck-mint:#5ebcbc;--deck-brown:#4f2c26}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111a1c;font-family:Arial,'Noto Sans',sans-serif;color:var(--ink)}
+#game{display:block;width:100%;height:100%;outline:0}
+button{font:inherit;cursor:pointer}
+#interface{position:absolute;inset:0;pointer-events:none}
+#interface button,#interface input{pointer-events:auto}
+#error{position:absolute;inset:15%;padding:35px;background:#321e24;color:#fff;white-space:pre-wrap;overflow:auto}
+.review-bar{position:absolute;left:28px;top:25px;padding:20px 24px;max-width:410px;background:#102021eB;border:1px solid #c1bea22c;border-radius:6px;box-shadow:0 12px 36px #0003}
+.eyebrow{font:11px monospace;letter-spacing:3px;color:var(--gold);text-transform:uppercase}
+.review-bar h1{font-size:25px;margin:10px 0 7px}
+.review-bar p{font-size:13px;color:var(--muted);line-height:1.6;margin:0}
+.review-controls{position:absolute;left:28px;bottom:26px;display:flex;gap:8px;flex-wrap:wrap;max-width:90vw}
+.review-controls button{border:1px solid #adbcaa55;background:#152b2bea;color:var(--ink);padding:11px 18px;border-radius:4px;font-size:13px}
+.review-controls button.active{color:#172320;background:var(--gold)}
+.review-note{position:absolute;right:28px;bottom:26px;background:#102021df;padding:11px 18px;font-size:12px;color:var(--muted);border-radius:4px}
+.map-label{position:absolute;background:#132a2bcf;border-left:2px solid var(--gold);padding:5px 9px;color:var(--ink);font-size:11px;white-space:nowrap;pointer-events:none;transform:translate(-50%,-100%)}
+.stage-label{margin-top:10px!important;color:#d6be8b!important}
+.map-selector{position:absolute;right:28px;top:25px;display:flex;gap:8px}
+.map-selector button{border:1px solid #adbcaa55;background:#152b2bf2;color:var(--ink);padding:12px 18px;border-radius:4px;font-size:13px}
+.map-selector button.active{border-color:var(--gold);color:var(--gold)}
+.review-note{bottom:88px}
+.minimal .review-bar,.minimal .review-note{display:none}
+@media(max-width:900px){.review-bar{max-width:340px;top:76px}.map-selector{left:28px;right:auto}.review-controls{max-width:calc(100vw - 56px)}.review-controls button{padding:9px 12px}.review-note{display:none}}
+.walking .review-bar,.walking .review-controls,.walking .review-note{display:none}
+.map-selector{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 490px)}
+@media(max-width:1050px){.map-selector{max-width:calc(100vw - 56px)}.review-bar{top:84px}}
+.enemy-cues{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.enemy-cue{position:absolute;transform:translate(-50%,-100%);color:#d3d3b6;text-align:center;font-size:10px;text-shadow:0 1px 3px #000;background:#142421b0;padding:3px 7px;border-radius:4px;min-width:62px}
+.enemy-cue[hidden]{display:none}
+.enemy-cue b{display:block;font-size:18px;line-height:18px;color:#c4ccae}
+.enemy-cue span{white-space:nowrap}
+.enemy-cue i{display:block;height:3px;background:#172424;margin:4px 0 1px;border-radius:2px;overflow:hidden}
+.enemy-cue em{display:block;height:100%;background:#e0bc66}
+.enemy-cue.suspicious b{color:#efc867}
+.enemy-cue.alert b{color:#f07a59}
+.enemy-cue.alert em{background:#ed7354}
+.map-selector{z-index:3}
+.enemy-cues{z-index:1}
+@media(max-width:650px){.model-only .review-bar{left:12px;right:12px;top:84px;max-width:none;padding:7px 12px;background:#102021c9}.model-only .review-bar .eyebrow,.model-only .review-bar p:not(.stage-label){display:none}.model-only .review-bar h1{font-size:16px;margin:0 0 3px}.model-only .review-bar .stage-label{font-size:10px;margin-top:0!important}.model-only .map-selector{left:12px;right:12px;top:10px;max-width:none;justify-content:flex-start;gap:5px}.model-only .map-selector button{padding:8px 10px;font-size:11px}.model-only .review-controls{left:12px;right:12px;bottom:12px;max-width:none;gap:5px}.model-only .review-controls button{font-size:11px;padding:8px 9px}}
+@media(max-width:650px){.walking .map-selector{left:12px;right:12px;top:10px;max-width:none;justify-content:flex-start;gap:5px}.walking .map-selector button{padding:8px 10px;font-size:11px}}
+.damage-direction{position:absolute;z-index:5;pointer-events:none;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #e98769}
+.corpse-warning{font-size:12px;color:#d6a381;line-height:1.8}
+.walking .map-selector [data-map],.walking .map-selector #walk-toggle{display:none}
+.base-warning{color:#dda580;font-size:12px}
+.mobile-item-actions{display:none}
+@media(max-width:620px){.mobile-item-actions{display:block;width:100%;border-top:1px solid #778969;padding:6px 0}.mobile-item-actions strong{font-size:12px;color:#e7deb1}.mobile-item-actions>div{display:flex;overflow-x:auto;gap:5px;padding:6px 0}.mobile-item-actions button{max-width:none;white-space:nowrap;font-size:11px;padding:6px 9px;flex-shrink:0}.mobile-item-actions small{font-size:10px;display:block;line-height:1.5}}
+@media(max-width:620px){.mobile-item-actions small{max-height:30px;overflow:auto}}
+@media(max-width:650px){.walking .review-bar{display:none}}
+.recovery-banner{flex-shrink:0;color:#dbb38b;font-size:11px;line-height:1.5;padding:6px 10px;border-left:2px solid #b99164;background:#30291d88}
+@media(max-width:620px){.recovery-banner{font-size:10px;padding:4px 8px}}
+.loot-search-track{height:4px;background:#11241a;margin:9px 0;overflow:hidden}
+.loot-search-track span{display:block;width:0;height:100%;background:#c8b571;transition:width .1s linear}
+/* Combat presentation: original functional HUD, reference-guided proportions. */
+.combat-overlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.combat-overlay>canvas{position:absolute;inset:0;width:100%;height:100%}
+.enemy-cue{background:none;padding:0;min-width:0;text-shadow:0 2px 3px #111}
+.enemy-cue i{display:none}
+.enemy-cue b{display:inline;font-size:13px;line-height:14px;margin-right:3px}
+.enemy-cue span{font-size:9px}
+.enemy-cue.named{color:#ffdda1}
+.enemy-cue.named span{font-size:11px;font-weight:700}
+.enemy-cue.named b{color:#ffc86e}
+.pause-shortcut{position:absolute;right:20px;top:20px;pointer-events:auto;background:#101921c9;border:1px solid #a8b9b63d;border-radius:7px;color:#e1e7df;padding:9px 12px;font-size:11px}
+@media(max-width:760px){.pause-shortcut{top:10px;right:10px}}
+.mobile-item-actions>strong{font-size:14px}
+.mobile-item-actions>div{display:flex;flex-wrap:wrap;gap:5px;padding:5px 0}
+.mobile-item-actions small{display:block;font-size:12px;line-height:1.4}
+.ammo-choice{display:grid;gap:6px;font-size:13px;color:#d5dfdc}
+.ammo-choice select{max-width:100%;width:100%;background:#203f4a;border:1px solid #8eabb1;border-radius:5px;color:#f0e8cb;padding:8px;font:12px system-ui}
+.ai-lab-panel{position:fixed;right:16px;top:16px;bottom:16px;width:min(355px,36vw);overflow:auto;z-index:120;background:#112629f5;border:1px solid #668b85;border-radius:12px;padding:18px;box-shadow:0 8px 30px #0005;font-size:12px;line-height:1.5;pointer-events:auto}
+.ai-lab-panel header small{letter-spacing:2px;color:#9fcfc2}
+.ai-lab-panel h1{font-size:20px;margin:5px 0}
+.ai-lab-panel a{color:#e7c483}
+.ai-lab-panel p{color:#b7ceca}
+.ai-lab-panel label{display:grid;gap:4px;margin:10px 0}
+.ai-lab-panel select{width:100%;padding:8px;background:#213d40;color:#edf5eb;border:1px solid #567973;border-radius:5px}
+.lab-actions{display:flex;gap:6px;flex-wrap:wrap}
+.lab-actions button{padding:8px;border-radius:5px;border:1px solid #668c82;background:#345c50;color:#eef3df}
+.lab-check{display:flex!important;align-items:center}
+.lab-metrics{margin:12px 0;padding:12px;background:#1c3939;display:grid;gap:4px;border-left:3px solid #ddbd7d}
+.lab-metrics b{font-size:21px;color:#f0d596}
+.lab-metrics small{color:#9ab9b1}
+.lab-agent{padding:8px 0;border-bottom:1px solid #54756b55;display:grid;gap:2px}
+.lab-agent span,.lab-agent small{color:#b1ccc4}
+.ai-lab-panel details{margin-top:12px}
+.ai-lab-panel summary{cursor:pointer;color:#e9ce98}
+.ai-lab-panel ol{padding-left:18px;color:#c4d7ce}
+@media(max-width:760px){.ai-lab-panel{width:300px;max-width:45vw;font-size:11px;padding:10px}.ai-lab-panel h1{font-size:16px}}
+.ai-lab .enemy-cues{display:none}
+.lab-observer-labels{position:fixed;inset:0;pointer-events:none;z-index:23}
+.lab-observer-labels span{position:absolute;left:0;top:0;width:22px;height:22px;display:grid;place-items:center;background:#11282bea;border:2px solid #9bdfc7;border-radius:50%;font-size:12px;color:#fff;font-weight:bold}
+.lab-observer-labels span[hidden]{display:none}
+.ai-lab .pause-menu{right:var(--lab-panel-space,400px)}
+.ai-lab .pause-card{width:min(420px,calc(100% - 24px));max-height:calc(100vh - 32px);overflow:auto;padding:20px}
+.ai-lab .pause-card h1{font-size:clamp(18px,2.4vw,29px)}
+.player-hearing{position:fixed;width:290px;height:290px;transform:translate(-50%,-50%);pointer-events:none;z-index:24}
+.player-hearing[hidden],.player-hearing span[hidden]{display:none}
+/* --far: 0 at the source, 1 at the edge of hearing (player-hearing.js): a far
+   sound is a thicker, blurred arc, a near one thin and sharp. */
+.player-hearing span{--far:0;--line:2px;--width:calc(var(--line) + 3px * var(--far));position:absolute;inset:0;transform-origin:center}
+.player-hearing svg{width:100%;height:100%;overflow:visible}
+/* Layered ink avoids the first-use GPU raster stall of combined filters. */
+.hearing-shadow{stroke:#071018;stroke-width:calc(var(--width) + 2px + var(--spread) + 4px * var(--far));transform:translateY(1px)}
+.hearing-arc{stroke:#f4f5e8;stroke-width:calc(var(--width) + var(--spread) * var(--far));opacity:calc(var(--alpha) * var(--far))}
+.hearing-arc.core{stroke-width:var(--width);opacity:calc(1 - .75 * var(--far))}
+.player-hearing span.gunshot{--line:3px}
+.inventory-open .ai-lab-panel{visibility:hidden!important;pointer-events:none!important}
+/* Always available, including when gameplay HUD is hidden. */
+.frame-rate-overlay{position:fixed;width:max-content;left:50%;top:5px;transform:translateX(-50%);z-index:250;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);padding:3px 6px;background:#0d2028e8;border:1px solid #7f9e9566;border-radius:5px;color:#e4eddc;font:11px monospace;white-space:nowrap;pointer-events:none}
+.frame-rate-overlay button{pointer-events:auto;padding:3px 6px;border:1px solid #819d8c;background:#29453f;border-radius:3px;color:#f0e5bd;font:inherit}
+.frame-rate-overlay button[aria-pressed=false]{background:#172b30;color:#b7c8c0}
+.frame-rate-overlay button:focus-visible{outline:2px solid #f0d596;outline-offset:2px}
+.frame-rate-overlay span[hidden]{display:none}
+.frame-rate-overlay span{white-space:normal;word-break:keep-all;text-align:center}
+@media(max-width:650px){.frame-rate-overlay{font-size:9px;gap:4px;padding:2px 4px}}
+/* Explicit performance-route diagnostic, independent of hidden gameplay HUD. */
+.performance-route-panel{position:fixed;left:12px;top:42px;z-index:130;max-width:min(390px,calc(100vw - 24px));box-sizing:border-box;padding:10px 12px;border:1px solid #deb978;border-radius:8px;background:#142830f2;color:#eee6cf;font:12px/1.5 system-ui;pointer-events:auto}
+.performance-route-panel p{margin:6px 0;color:#f4ce8d}
+.performance-route-panel small{display:block;font-size:10px;color:#c9d6d0}
+.performance-route-panel>div{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
+.performance-route-panel button{padding:5px 8px;border:1px solid #99ad9a;border-radius:4px;background:#315647;color:#f1ead3;font:inherit;cursor:pointer}
+.performance-route-panel button:disabled{opacity:.45;cursor:default}
+.performance-route-panel button:focus-visible{outline:2px solid #f0d596;outline-offset:2px}
+/* Completion text stays reachable below the fixed panel's 42px top inset. */
+.performance-route-panel.performance-route-complete{max-height:calc(100vh - 54px);max-height:calc(100dvh - 54px);overflow-y:auto;overscroll-behavior:contain}
+.performance-route-panel.performance-route-complete:focus-visible{outline:2px solid #f0d596;outline-offset:2px}
+/* Opaque, DOM-only raid loading surface; no animation or gameplay render work. */
+.raid-preparation{position:fixed;inset:0;z-index:2147483647;isolation:isolate;overflow:hidden;background:#000;cursor:wait;outline:none}
+.raid-preparation.clear{background:none}
+.raid-preparation__art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.raid-preparation__status{position:absolute;z-index:31;top:75%;left:20px;right:20px;margin:0;transform:translateY(-50%);text-align:center;font:600 20px/1.2 var(--v2-text);letter-spacing:.04em;color:#fffaf0;-webkit-text-stroke:4px #1b120c;paint-order:stroke fill;text-shadow:0 2px 6px #000c}
+.title-screen{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:#000;outline:none}
+.title-screen__art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.title-screen__cheek{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.title-screen__prompt{position:absolute;left:20px;right:20px;bottom:9%;margin:0;text-align:center;font:400 34px/1.2 var(--ui-title);letter-spacing:.04em;color:#fffaf0;-webkit-text-stroke:5px #1b120c;paint-order:stroke fill;text-shadow:0 2px 8px #000c;animation:title-blink 1.4s ease-in-out infinite}
+@keyframes title-blink{0%,100%{opacity:1}50%{opacity:.15}}
+.raid-preparation__bar{position:absolute;z-index:31;top:calc(75% + 26px);left:50%;width:min(420px,60%);height:12px;transform:translateX(-50%);box-sizing:border-box;border:3px solid #1b120c;border-radius:6px;background:#1b120c;box-shadow:0 2px 6px #000c;overflow:hidden}
+.raid-preparation__bar>i{display:block;width:0;height:100%;border-radius:3px;background:#fffaf0;transition:width .15s linear}
+.raid-preparation.clear .raid-preparation__status,.raid-preparation.clear .raid-preparation__art,.raid-preparation.clear .raid-preparation__bar{display:none}
+/* Intentionally static, including when reduced motion is preferred. */
+/* HUD v2, after the Escape from Duckov reference footage and the raid loading
+   screen's look: only clock + objective (top left), controls (top right),
+   health + ammo + slots (bottom centre) and range (bottom right). Deep teal
+   panels with a hard under-shadow, cream text, orange accents, ONE Mobile. */
+:root{--v2-text:var(--ui-text,'Pretendard'),'Malgun Gothic','Apple SD Gothic Neo',sans-serif;--v2-panel-2:#0d1b28f0;--v2-edge:#4f7d99;--v2-drop:#070f17;--v2-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e9eef2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html,body{font-family:var(--v2-text)}
+/* Screens v2: inventory/search/stash, pause menu and the (temporary) bunker HUD
+   in the same material as the raid HUD. Colours, type and controls only; the
+   existing layout is kept. */
+.frame-rate-overlay[hidden]{display:none}
+.stamina-overlay{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.inventory-open .stamina-overlay{visibility:hidden}
+.inventory-open .weapon-hud{visibility:hidden}
+.inventory-open .mission-hud{visibility:hidden}
+.menu-note:empty{display:none}
+.menu-confirm{position:absolute;inset:0;display:grid;place-items:center;background:#06141299;border-radius:inherit}
+.menu-confirm>div{width:min(340px,86%);padding:20px;background:#173f3c;border:2px solid var(--v2-edge);border-radius:12px;box-shadow:0 18px 40px #0008}
+.menu-confirm p{margin:0 0 6px;font-size:13px;line-height:1.6;color:#e5ebd0}
+.cast-bar{position:absolute;left:50%;bottom:210px;transform:translateX(-50%);z-index:4;width:170px;pointer-events:none;text-align:center}
+.cast-bar[hidden]{display:none}
+/* Extraction countdown (combat-hud.js): exit sign, title, seconds and bar, top centre. */
+.extract-bar{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none}
+.extract-bar[hidden]{display:none}
+.extract-bar__sign{width:44px;height:44px;flex:none;filter:drop-shadow(0 3px 0 #082425)}
+.extract-bar__sign rect{fill:#2f9e58;stroke:#fff;stroke-width:2}
+.extract-bar__sign circle{fill:#fff}
+.extract-bar__sign path{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.extract-bar__body{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 10px;width:220px}
+.extract-bar__label{font:700 15px/18px var(--ui-text,Pretendard),sans-serif;color:#fff;text-shadow:0 1px 0 #0b2b2c,0 0 4px #000a}
+.extract-bar__time{font:20px/20px var(--ui-title);color:#fff;text-shadow:0 1px 0 #0b2b2c,0 0 4px #000a}
+.extract-bar .cast-track{grid-column:1/-1}
+.extract-bar__return{grid-column:1/-1;font:700 13px/18px var(--ui-text,Pretendard),sans-serif;color:#fff;text-shadow:0 1px 2px #0b2b2c}
+/* Outside the mission area (combat-hud.js): the way back and the seconds left
+   on the HUD's own panel, so they read over bright ground and dark sky alike. */
+.area-warning{position:absolute;left:50%;top:110px;transform:translateX(-50%);z-index:4;display:grid;justify-items:center;gap:2px;
+  padding:14px 34px 12px;background:var(--ui-panel-2);border:3px solid var(--ui-bad);border-radius:var(--ui-radius);
+  box-shadow:0 4px 0 var(--ui-drop);pointer-events:none;white-space:nowrap}
+.area-warning[hidden]{display:none}
+.area-warning__label{font:32px/38px var(--ui-title);color:var(--ui-ink)}
+.area-warning__time{font:120px/112px var(--ui-title);color:var(--ui-bad);font-variant-numeric:tabular-nums}
+/* "동작 취소 X": the cast label's font and outline, with the help button's
+   key chip. */
+.cast-cancel{display:inline-flex;align-items:center;gap:6px;margin-top:6px;
+  font:16px/1 var(--ui-title);color:#fff;text-shadow:0 1px 0 #0b2b2c,0 0 4px #000a;letter-spacing:.5px}
+.cast-cancel kbd{display:inline-grid;place-items:center;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;
+  border-radius:6px;background:var(--ui-ink);color:#123d3e;box-shadow:0 2px 0 #9fb8ad;font:13px/1 var(--ui-title)}
+.cast-label{display:block;font:15px/18px var(--ui-title);color:#fff;text-shadow:0 1px 0 #0b2b2c,0 0 4px #000a;margin-bottom:4px;letter-spacing:.5px}
+.cast-track{position:relative;box-sizing:border-box;height:13px;border-radius:7px;background:var(--v2-panel-2,#0d2f30);border:2px solid var(--v2-edge,#2d7c76);box-shadow:0 3px 0 var(--v2-drop,#082425);overflow:hidden;background-image:repeating-linear-gradient(90deg,transparent 0 16px,#ffffff14 16px 17px)}
+.cast-fill{position:relative;display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(180deg,#ffffff 0%,#f4f8f8 45%,#d5e2e3 100%);box-shadow:0 0 8px #ffffff8c}
+.cast-fill::before{content:'';position:absolute;left:3px;right:3px;top:1px;height:3px;border-radius:2px;background:#ffffffd9}
+.cast-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px 2px #ffffffb3}
+/* Duckov tone: navy panels, steel-blue edges, light accents instead of teal/orange. */
+/* ---- UI components. Markup opts in by class; each look is defined once. ----
+   ui-panel        panel: fill, edge, radius, inner margin
+   ui-section-head section title row inside a panel
+   ui-bar          load/progress bar (track + fill)
+   ui-menu         right-click item menu
+   Tokens are global so HUD pieces outside the inventory share them. */
+/* Iris wipe (engine/game/iris-wipe.js): over the game and its HUD. */
+.iris-wipe{position:fixed;inset:0;z-index:30;pointer-events:none}
+
+/* Leave the film clear. The two routes use the same ink and letters as
+   the ship's orders. The courier travels only as real work completes. */
+.flight-loading{background:var(--deck-ink) center/cover no-repeat;font:700 16px/1.25 var(--ui-text)}
+.flight-loading video.raid-preparation__art{animation:flight-film .34s ease-out}
+@media(prefers-reduced-motion:no-preference){
+  .flight-arrival canvas.raid-preparation__art{animation:flight-in 1.8s cubic-bezier(.19,.39,.35,1) both}
+  @keyframes flight-in{to{transform:scale(1.18)}}
+}
+.flight-loading:before{content:"";position:absolute;z-index:1;inset:0;background:linear-gradient(transparent 64%,#101b26c2 91%,#09111ee6)}
+.flight-strip{position:absolute;z-index:2;inset:auto 5% 5.5%;display:flex;align-items:flex-end;justify-content:space-between;
+  gap:30px;color:var(--deck-paper);letter-spacing:-.04em;text-shadow:0 2px 3px #111522}
+.flight-manifest{display:grid;gap:9px;font-size:24px;font-weight:850;line-height:1.25}
+.flight-manifest span{display:flex;gap:11px;align-items:center}
+.flight-progress{display:flex;flex-direction:column;align-items:flex-end;gap:17px;width:min(40%,570px);margin:0 6px 5px}
+.flight-loading :is(.raid-preparation__status,.raid-preparation__bar){position:static;transform:none}
+.flight-loading .raid-preparation__status{font:750 17px/1.2 var(--ui-text);letter-spacing:-.02em;-webkit-text-stroke:0;
+  color:var(--deck-paper);padding-left:10px}
+.flight-loading .raid-preparation__bar{width:100%;height:5px;border:none;border-radius:0;overflow:visible;background:#fff6ea55;box-shadow:none}
+.flight-loading .raid-preparation__bar i{position:relative;background:var(--deck-butter);border-radius:0}
+@keyframes flight-film{from{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  .flight-manifest span{animation:flight-manifest .36s .21s both}
+  .flight-manifest span+span{animation-delay:.41s}
+  @keyframes flight-manifest{
+    0%{opacity:0;transform:translateX(-64px)}
+    65%{opacity:1;transform:translateX(5px)}
+    100%{transform:none}
+  }
+}
+@media(max-width:980px),(max-height:650px){
+  .flight-manifest{font-size:18px;gap:4px}
+  .flight-loading .raid-preparation__status{font-size:15px}
+  .flight-loading .flight-id{font-size:16px;width:26px;height:26px}
+}
+@media(max-width:680px){
+  .flight-strip{display:grid;gap:9px;grid-template-columns:100%}
+  .flight-progress{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.flight-loading video.raid-preparation__art{animation:none}.flight-loading .raid-preparation__bar i{transition:none}}

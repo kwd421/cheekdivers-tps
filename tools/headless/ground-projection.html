@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Ground projection regression</title>
+<style>body{margin:0;background:#222}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { projectGround, groundDecalGeometry } from "/dist/js/engine/render/ground-projection.js";
+import { GroundProjectionPass } from "/dist/js/engine/render/ground-projection-pass.js";
+import { BloomPipeline, FX_LAYER } from "/dist/js/engine/core/bloom-pipeline.js";
+const renderer = new THREE.WebGLRenderer({antialias: true, stencil: true});
+renderer.setSize(1000, 750); renderer.setClearColor(0x222222);
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 4/3, 0.1, 100);
+camera.position.set(11, 14, -13); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+camera.layers.enable(FX_LAYER);
+const white = new THREE.MeshBasicMaterial({color: 0xffffff});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI/2), white); scene.add(floor);
+const box = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), white); box.position.set(0,1.5,0);scene.add(box);
+const slope = new THREE.Mesh(new THREE.PlaneGeometry(4, 5).rotateX(-Math.PI/2), white);
+slope.rotation.z = 0.35; slope.position.set(5,1.3,0);scene.add(slope);
+const actor = new THREE.Mesh(new THREE.BoxGeometry(1,2,1), white);
+actor.position.set(-4,1,0); actor.userData.groundProjectionReceiver = false; scene.add(actor);
+const ink = projectGround(new THREE.Mesh(groundDecalGeometry(8),new THREE.MeshBasicMaterial({color:0xff0000,transparent:true,opacity:1,depthWrite:false})));
+scene.add(ink);
+const pass = new GroundProjectionPass(renderer), focus = new THREE.Vector3();
+const output = new THREE.WebGLRenderTarget(1000,750);
+function draw(){renderer.setRenderTarget(output);pass.prepare(scene,camera,focus);renderer.render(scene,camera);}
+function pixel(x,y,z){const p=new THREE.Vector3(x,y,z).project(camera),bytes=new Uint8Array(4);
+renderer.readRenderTargetPixels(output,Math.floor((p.x*.5+.5)*1000),Math.floor((p.y*.5+.5)*750),1,1,bytes);return [...bytes];}
+draw();
+const result = {floor:pixel(-5,0,4),top:pixel(0,3,0),side:pixel(1.5,1.5,0),slope:pixel(5,1.3,0),
+  behindBox:pixel(-1,0,-2),actor:pixel(-4,2,0)};
+// Continuous coverage around the former projector-occlusion silhouette.
+result.edgeBand=[];
+for(let x=-1.4;x<=1.4;x+=.2) for(let z=-2.8;z<=-1.6;z+=.2) result.edgeBand.push(pixel(x,0,z));
+actor.userData.groundProjectionReceiver=true;draw();result.actorReceiver=pixel(-4,2,0);
+// Reuse the same opaque silhouette. Blades and canopies must still
+// occlude marks through the scene depth when omitted from the capture.
+for(const kind of ["grass","foliage"]) {
+  actor.userData[kind]=true;draw();result[kind]=pixel(-4,2,0);
+  delete actor.userData[kind];
+}
+actor.userData.groundProjectionReceiver=false;
+// Resize, orthographic camera, hidden parent and removal must not leave ink.
+const parent=new THREE.Group();scene.add(parent);parent.add(ink);parent.visible=false;draw();result.hidden=pixel(-5,0,4);
+parent.visible=true; parent.remove(ink); draw();result.removed=pixel(-5,0,4);parent.add(ink);
+const ortho=new THREE.OrthographicCamera(-12,12,9,-9,.1,100);ortho.position.copy(camera.position);ortho.quaternion.copy(camera.quaternion);ortho.updateMatrixWorld();
+renderer.setRenderTarget(null);pass.prepare(scene,ortho,focus);renderer.render(scene,ortho);
+pass.prepare(scene,camera,focus);new BloomPipeline(renderer).render(scene,camera);
+// A thin moving ring across top, walls and slope for the screenshot.
+ink.geometry.dispose();ink.geometry=new THREE.RingGeometry(4.6,4.8,128).rotateX(-Math.PI/2);
+ink.material.color.set(0x00aa44);ink.position.x=1.5;
+pass.prepare(scene,camera,focus);renderer.render(scene,camera);
+window.projectionResult=result;
+</script>

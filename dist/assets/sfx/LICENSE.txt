@@ -1,0 +1,108 @@
+enemy-battlecry.mp3 and item-grab.mp3 are CC0 1.0 (public domain), from Freesound, supplied by the user on 2026-11-05.
+
+enemy-battlecry.mp3  "battlecry" by spookymodem, https://freesound.org/s/249807/
+                     silence trimmed, mono, pitched up three octaves (8x) and played 3x faster (0.43 s)
+item-grab.mp3        "grab item" by 1bob, https://freesound.org/s/651515/
+                     silence trimmed, mono
+
+muffin-blast.mp3     not CC0: Trickcal Revive's in-game blast sound, cut from the user's
+                     screen recording (2026-11-09; the clip played twice, the first kept),
+                     0.80-2.40 s of the recording (the whole blast and its tail), mono, 150 ms fade out (1.6 s)
+muffin-soft.mp3      Derived from muffin-blast.mp3. Same pitch and duration, softened upper mids and tail.
+
+flagship-charge.mp3  CC0 1.0: "charged laser" by LegoLunatic, https://freesound.org/s/151243/ (supplied by the
+                     user, 2026-11-11; the page's licence, checked by the user: copy, modify and use freely)
+                     1.47-3.47 s (the charge's last 2 s, 120 ms fade in) joined to 4.475-7.6 s (the boom and
+                     its tail, 420 ms fade out), the second of silence between cut out; the boom 2.0 s in (5.1 s);
+                     limited to -1.9 dBFS peaks (-11.6 LUFS: at the blast.s loudness it was not heard, user 2026-11-11)
+                     the charge part +4 dB so its end meets the boom (user 2026-11-13: the charge was hard to
+                     hear), -10.1 LUFS
+laser-hit.mp3        "Arcade Laser 014" by debsound, https://freesound.org/s/339169/ (supplied by the user,
+                     2026-11-11; its licence as on that page), mono, -9.4 dB to the blast's loudness (-18.6 LUFS),
+                     200 ms fade out (1.35 s)
+
+car-*.mp3            CC BY 4.0: "Car start and drive.mp3" by han1, https://freesound.org/s/19025/
+                     (supplied by the user, 2026-11-12; licence read from that page), mono, 96 kbps:
+                     car-start 0-3.7 s (starter, catch and settle, 300 ms fade out), car-idle 3.6-5.75 s (loop, after the start has died away), car-gear 7.55-8.85 s
+                     (first gear going in), car-low 11.0-15.5 s (first-gear drive, loop), car-shift
+                     16.0-17.6 s (the change to second), car-high 18.0-21.0 s (second-gear drive, loop)
+
+The hidden boss's moves and the just dodge (2026-11-15). All CC0 1.0 (public domain), from Freesound,
+licence read on each sound's page; the page's HQ preview cut (seconds of the source), mono 44.1 kHz,
+96 kbps, levelled to about -19 LUFS (peaks limited to -1 dBFS; files under 0.4 s to -3 dBFS peak).
+Picked by title, tags and waveform only: not yet listened to in the game.
+
+boss-inhale.mp3        "Gasp Inhale" by u3190, https://freesound.org/s/169931/ 0.05-0.85
+boss-grunt-1..3.mp3    "MaleDeepGrunt1.wav", "MaleDeepGrunt3.wav", "MaleDeepGrunt2.wav" by BranndyBottle,
+                       https://freesound.org/s/464679/ /464677/ /464678/ (silence trimmed)
+boss-pant.mp3          "Heavy Breathing" by Under7dude, https://freesound.org/s/163383/ 0.35-2.75
+boss-run.mp3           "Giant footsteps running" by aroth4, https://freesound.org/s/133891/ 0.10-1.10
+body-thud.mp3          "Body Thud.wav" by Kane53126, https://freesound.org/s/257928/ 0.68-1.30
+body-slam.mp3          "BODY FALL - V HVY - DIRT" by leonelmail, https://freesound.org/s/504626/ 0.38-1.08,
+                       with "Low Thud" by Qvantor, https://freesound.org/s/879272/ 50 ms in
+giant-impact.mp3       "Boom with Rumble" by Qvantor, https://freesound.org/s/879263/ 0-2.0, with
+                       "Body Thud.wav" by Kane53126 (above) 0.74-1.34 at its start
+giant-rise.mp3         "FX - Earthquake" by bolkmar, https://freesound.org/s/529244/ 0.5-3.0
+giant-windup.mp3       "Rumble 1" by _--Q--_, https://freesound.org/s/719865/ 0.1-1.6 (400 ms fade in)
+wood-creak.mp3         "Creaking Wood" by Breviceps, https://freesound.org/s/456814/ 0-1.1 (450 ms fade in)
+shelf-crash.mp3        "Chairs Break, Crash, pieces move.wav" by issalcake, https://freesound.org/s/115919/ 3.36-4.80
+chair-crash.mp3        "Wooden chair falls on the ground" by Janijs, https://freesound.org/s/686712/ 0.88-1.75
+appliance-crash-1..3   "Microwave Slams Denoised" by loganzsound, https://freesound.org/s/843340/
+                       0.03-0.60, 2.33-2.90, 4.25-4.85
+throw-whoosh.mp3       "FX - Swoosh - Low Pitch" by bolkmar, https://freesound.org/s/475135/ 0-0.6
+grab-swipe.mp3         "SWOSH-01 44.1kHz" by qubodup, https://freesound.org/s/59988/
+dizzy.mp3              "Cartoon, Dizzy 06.wav" by LilMati, https://freesound.org/s/455266/ 0-1.5
+laser-lock.mp3         "lock on" by SamsterBirdies, https://freesound.org/s/467881/ 0-1.25 then 1.8-2.2
+dodge.mp3              "SWOSH-01 44.1kHz" by qubodup (above), with "sqeeeek_bell_ting1.wav" by sqeeeek,
+                       https://freesound.org/s/237106/ 60 ms in
+
+fridge-open.mp3      CC0 1.0: "Beer Fridge" by producerdan, https://freesound.org/s/222763/ (supplied by the
+                     user, 2026-12-07; licence read on that page), the first sound 0.05-1.62 s, mono, 200 ms fade out
+
+drone-rotor.mp3      CC0 1.0: "drone DJI.wav" by bruno.auzet, https://freesound.org/s/578270/ (supplied by the
+                     user, 2026-12-18; licence read on that page), 50.6-54.8 s of the source, mono 44.1 kHz,
+                     80 kbps, 60 Hz high-pass, levelled to -16 LUFS; looped in the game with a 120 ms crossfade
+                     (engine/audio/sample-bank.js)
+
+locomotion.mp3       CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), Freesound.
+                     Trimmed, filtered, layered, retimed and levelled for movement (2026-12-21).
+                     Mono 48 kHz. Grass, dirt, concrete and water each have six 400 ms takes.
+                     The last three 800 ms regions combine cloth, shoulder and ground contact.
+                     "FOLEY_Footsteps_Grass_001.wav" by conleec, https://freesound.org/s/149233/
+                     "Footsteps_6_Dirt_shoe.wav" by monte32, https://freesound.org/s/353799/
+                     "concrete_11a_sneakers_walk.wav" by sturmankin, https://freesound.org/s/272259/
+                     "Footsteps Water 01" by aglinder, https://freesound.org/s/265582/
+                     "Fabric Rustle and Shuffle - Foley - Various sounds" by khenshom, https://freesound.org/s/527698/
+                     "Hiking Boot Footsteps on Grass" by Fission9, https://freesound.org/s/521587/
+
+workbench.mp3        Original nonmusical foley generated with OpenAI Sound (2026-12-24).
+                     Ten 800 ms regions edited from five mechanical and cloth recordings.
+
+Field missions and return to the deck (2026-12-28)
+mission-success.mp3  Original brass fanfare created for this game with OpenAI Sound.
+                     Trimmed, balanced and faded to fit the mission title.
+
+field-actions.mp3    Blast decay, ricochets, healing, pickups, skidding, ratchets,
+                     breech loading and the signal pistol. From 15.2s the air rush,
+                     soil impact, emergence and rocket seat reuse the flight,
+                     impact, press and new OpenAI Sound foley recordings (2026-12-29).
+                     Original OpenAI Sound effects with throw-whoosh and workbench.
+homecoming.mp3 (H)   Flight, album, tally, landing, deck steps, equipment and launch.
+                     Original OpenAI Sound wind, foley, mechanical impacts and existing
+                     in-game movement effects. From 18.1s a new 16.2s instrumental
+                     composed with OpenAI Sound. From 34.4s the feet, latch, spring
+                     and accelerating jets are a new edit of the original OpenAI Sound
+                     flight, foley, press, reel, impact and throw-whoosh effects.
+rotary.mp3 (R)       Print room, pressure release, paper shower, hand crank and type.
+                     Original OpenAI Sound press and impacts, plus workbench lift.
+                     The revised continuous run (30.4-42.4s) and spindle, cutter,
+                     wood compression and cloth (44-59.63s) also use the original
+                     OpenAI Sound foley and in-game workbench and whoosh sounds.
+                     The following original WAVs were excerpted, layered, retimed,
+                     equalized and levelled. Times refer to source seconds.
+
+CC BY 4.0            https://creativecommons.org/licenses/by/4.0/
+H R                  "thick-stamp.wav" by newagesoup (0-0.37), https://freesound.org/s/347324/
+CC0 1.0              https://creativecommons.org/publicdomain/zero/1.0/
+H R                  "Stamp" by kermite607 (0-0.58), https://freesound.org/s/362624/
+H R                  "Duct Tape 1" by _natiKatz (0.03-0.49), https://freesound.org/s/223375/
