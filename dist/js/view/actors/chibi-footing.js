@@ -1,5 +1,12 @@
-import { LIMBS, FOOTING, STANCE, SIDE_CADENCE } from "../../content/anim/chibi-humanoid.js";
+import { LIMBS, FOOTING, STEPS, SIDE_CADENCE } from "../../content/anim/chibi-humanoid.js";
 import { qMultiply, qFromAxisAngle, qFromUnitVectors, vApplyQuat } from "../../engine/anim/pose-math.js";
+
+// Periodic cubic interpolation. Share the tangent across the loop seam.
+function curve(keys, time) {
+  const i = Math.floor(time), t = time - i, mask = keys.length - 1;
+  const a = keys[(i-1)&mask], b = keys[i&mask], c = keys[(i+1)&mask], d = keys[(i+2)&mask];
+  return b + .5*t*(c-a + t*(2*a-5*b+4*c-d + t*(3*(b-c)+d-a)));
+}
 
 // Feet on the real ground (content FOOTING), the last step of a standing
 // chibi pose (chibi-pose.js). The clips stand on the flat plane through the
@@ -29,32 +36,30 @@ export function createChibiFooting(kind, copy, pose) {
   // Per foot, toe then heel: the ground's height there over the plane, and where (world x, z); then the ground's slope along and across.
   const toeHeel = new Float64Array(n * 6), slope = new Float64Array(n * 2);
   let drop = 0, clock = -1, perUnit = 0;
-  // Hold the same supporting foot across gait changes. A walk plants the
-  // left heel at 1.84 rad. Running_A reaches forward at zero and takes
-  // weight just afterwards. Keep the extra travel of sidesteps on exit.
-  let lastPhase = -1, sidePhase = 0;
-  function advance(f, phase, run) {
-    if (!f.stepping || phase < lastPhase) sidePhase = 0;
-    else if (run && lastPhase >= 0) sidePhase += (phase - lastPhase) * (SIDE_CADENCE - 1) * Math.abs(f.dx);
-    lastPhase = f.stepping ? phase : -1;
-    return phase + sidePhase;
-  }
-  // Normalising a nearly stopped direction in a four-way clip blend can
-  // swap the two legs in a single frame. Bring both boots under the hips
-  // as the eased direction crosses zero, then step out on the new side.
-  function gather(f) {
-    const speed2 = f.dx * f.dx + f.dz * f.dz;
-    if (speed2 >= .81) return;
-    const u = speed2 / .81;
-    w[0] = 1 - u * (2 - u);
-    for (let i = 0; i < n; i++) {
-      const c = legs[i];
-      if (!c) continue;
-      pose.slerpBone(c.upper, rig.rest, w, 0);
-      pose.slerpBone(c.lower, rig.rest, w, 0);
-      pose.slerpBone(c.end, rig.rest, w, 0);
+  // A single distance clock keeps both gaits on the same support foot.
+  let lastPhase = -1, sidePhase = 0, brakingAt = -Infinity, momentum = 0;
+  function advance(f, phase) {
+    f.stop = 0;
+    if (!f.stepping) {
+      if (lastPhase >= 0) brakingAt = f.t;
+      lastPhase = -1; sidePhase = 0;
+      const u = (f.t - brakingAt) / .34;
+      if (!f.walk && u > 0 && u < 1) f.stop = momentum * Math.sin(2*Math.PI*u) * (1-u);
+      return phase;
     }
-    if (hips >= 0) pose.slerpBone(hips, rig.rest, w, 0);
+    momentum = (.37 + .63*f.run) * f.dz;
+    const lateral = (SIDE_CADENCE - 1) * Math.abs(f.dx);
+    if (phase < lastPhase) sidePhase = 0;
+    else if (lastPhase >= 0) sidePhase += (phase - lastPhase) * lateral;
+    lastPhase = f.stepping ? phase : -1;
+    const time = f.beat = (phase + sidePhase) * (8 / Math.PI);
+    const keys = f.run > .5 ? STEPS.run : STEPS.walk;
+    f.rise = curve(keys.height, time);
+    f.bow = curve(keys.bow, time);
+    f.pump = curve(keys.arm, time);
+    f.lag = curve(keys.arm, time - 1.6);
+    f.bounce = curve(keys.carry, time);
+    return phase + sidePhase;
   }
   // A sole point (kind.soles[i] at k) of foot i, turned by q[qo..] and put at p[po..]: out w[0..2] (model space).
   function solePoint(i, k, q, qo, p, po) {
@@ -69,59 +74,20 @@ export function createChibiFooting(kind, copy, pose) {
     w[4] *= -1; w[5] *= -1; w[6] *= -1;
     qMultiply(pose.q, c.end * 4, w, 4, turn, 0);
   }
-  // Running_A rolls from heel to toe in its first quarter, then the
-  // other boot does the same half a cycle later. Match travel under the
-  // sole, not the ankle: as the boot turns, those speeds differ.
-  function sprint(f, cycle) {
-    if (!(f.dz > 0) || !kind.soles) return;
-    const travel = 8 * f.stride * f.dz / ((copy.look.scale ?? 1) * (1 + (SIDE_CADENCE - 1) * Math.abs(f.dx)));
-    for (let i = 0; i < n; i++) {
-      const c = legs[i], t = (cycle + i * .5 + .125) % 1 - .125;
-      const k = Math.min(1, (t + .075) * 10, (.375 - t) * 8);
-      if (!c || !kind.soles[i] || k <= 0) continue;
-      ops.modelPosition(pose, c.end, goal, 0);
-      ops.modelRotation(pose, c.end, turn, 0);
-      solePoint(i, 0, turn, 0, goal, 0);
-      const toe = w[2];
-      solePoint(i, 3, turn, 0, goal, 0);
-      const sole = (toe + w[2]) * .5;
-      ops.modelPosition(rig.rest, c.end, w, 0);
-      const plant = w[2] + travel * (.14 - t);
-      goal[2] += (plant - sole) * k * k * (3 - 2 * k) * f.dz * f.dz;
-      ops.modelPosition(pose, c.upper, w, 0);
-      ops.modelPosition(pose, c.lower, w, 3);
-      goal[3] = w[3] - w[0]; goal[4] = w[4] - w[1]; goal[5] = w[5] - w[2] + FOOTING.kneeForward;
-      solve(c);
-    }
-  }
-  // Walk in the actor's plane first. During support, roll from heel to
-  // toe, with the lower of those points on the plane. Grounding below
-  // still does the final slope and stair correction after the pose fade.
-  function step(f, cycle) {
-    if (f.loco) return sprint(f, cycle);
-    const scale = copy.look.scale ?? 1;
-    // At mid-stance match the player's travel (eight strides per cycle).
-    // Flatten the arc there, then round it off within the leg's reach.
-    const s2 = f.s * f.s, reach = f.stride * (4 / Math.PI + s2 * (.28 - .35 * s2)) / scale;
-    // Roll onto the heel just past full reach, then lift the other toe
-    // promptly. One signed height keeps the supporting sole on the plane.
-    const swing = .963 * f.c + .27 * f.s, push = f.c * s2;
-    const lift = STANCE.stepLift * (swing * Math.abs(swing) + 4.3 * s2 * push * Math.abs(push)) / scale;
+  function step(f) {
+    const scale = copy.look.scale ?? 1, keys = f.run > .5 ? STEPS.run : STEPS.walk;
+    const lateral = Math.abs(f.dx), reach = f.stride / (scale * (1 + (SIDE_CADENCE - 1) * lateral));
+    const speed = Math.min(1, f.dx*f.dx + f.dz*f.dz);
     for (let i = 0; i < n; i++) {
       const c = legs[i], side = LIMBS[i].k;
       if (!c) continue;
-      const phase = side * f.s, front = phase * f.dz;
+      const time = f.beat + (i ? 0 : 8), travel = reach * curve(keys.reach, time);
       ops.modelPosition(rig.rest, c.end, goal, 0);
-      goal[0] += phase * f.dx * reach * (f.s * f.dx > 0 ? .49 : .21);
-      // Reach into heel strike. The other ankle keeps drawing back as
-      // its heel rises, until the leading foot takes the weight.
-      const rollOff = 1 + side * f.c;
-      const pushOff = front < 0 ? Math.max(0, f.dz) * s2 * rollOff * rollOff : 0;
-      const lead = front > 0 ? Math.max(0, f.dz) * s2 * s2 * (.42 + .6 * side * f.c) : .39 * pushOff;
-      goal[2] += front * (reach + f.stride * lead / scale);
+      const across = travel * f.dx;
+      goal[0] += across * (side*across < 0 ? .31 : .8);
+      goal[2] += travel * f.dz + lateral * side * .061 / scale;
       w[4] = 1; w[5] = w[6] = 0;
-      const roll = front > 0 ? STANCE.heel + STANCE.strike * s2 * s2 * s2 : STANCE.toe + .4 * pushOff;
-      w[7] = -front * front * front * roll + .09 * Math.max(0, side * swing);
+      w[7] = curve(keys.ankle, time) * f.dz;
       qFromAxisAngle(w, 8, w, 4);
       ops.modelRotation(rig.rest, c.end, turn, 0);
       qMultiply(turn, 0, w, 8, turn, 0);
@@ -132,7 +98,7 @@ export function createChibiFooting(kind, copy, pose) {
         solePoint(i, 3, turn, 0, goal, 0);
         goal[1] = FOOTING.clear / scale - Math.min(toe, w[1]);
       }
-      goal[1] += Math.max(0, side * lift);
+      goal[1] += Math.max(0, curve(keys.lift, time)) * speed / scale;
       goal[3] = .13 * side + .27 * f.dx; goal[4] = 0; goal[5] = 1;
       solve(c);
     }
@@ -294,7 +260,7 @@ export function createChibiFooting(kind, copy, pose) {
       qMultiply(pose.q, c.end * 4, w, 4, turn, 0);
     }
   }
-  return { ground: groundFeet, step, ride, advance, gather, reset() {
-    clock = lastPhase = -1; drop = sidePhase = 0; eased.fill(0);
+  return { ground: groundFeet, step, ride, advance, reset() {
+    clock = lastPhase = -1; brakingAt = -Infinity; drop = sidePhase = 0; eased.fill(0);
   } };
 }

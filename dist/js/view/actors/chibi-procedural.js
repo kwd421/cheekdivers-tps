@@ -136,7 +136,7 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     if (!f.loco) {
       // Two feet apart at contact, one underneath at mid-stance. Drop
       // enough for the front heel to reach without a straight knee.
-      const drop = f.stepping ? (N.walkLower + N.walkDip * s * s) / SCALE : walk ? Math.abs(c) * N.hipsBob : 0;
+      const drop = f.stepping ? -f.rise / SCALE : walk ? Math.abs(c) * N.hipsBob : 0;
       pose.p[B.hips * 3 + 1] -= duck * N.hipsDuck / SCALE + drop;
       turn[3] = walk ? s * N.hipsSway * (f.stepping ? -f.dz : 1) : 0; about(pose, B.hips, Y);
     } else if (f.fit) {
@@ -151,31 +151,32 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     turn[3] = duck * N.spineDuck + fold * N.spineFold + (walk ? N.spineWalk + run * N.spineRun : 0) - flinch * N.spineFlinch + Math.sin(t * N.breath) * N.breathSpine; about(pose, B.spine, X);
     turn[3] = walk ? -s * N.spineTwist : 0;
     if (f.stepping) {
-      turn[3] = (f.loco ? 0 : .12 * s * f.dz) + f.loose * (.086 * s * f.swing + .096 * f.turn);
+      turn[3] = (f.loco ? 0 : .12 * s * f.dz) + f.loose * ((.094+.061*run) * f.pump * f.swing + .096 * f.turn);
     }
     about(pose, B.spine, Y);
     turn[3] = Math.sin(t * N.breath + N.breathChestLag) * N.breathChest; about(pose, B.chest, X);
     turn[3] = -duck * N.headDuck + fold * N.headFold + flinch * N.headFlinch + (walk ? -N.headWalk : Math.sin(t * N.headNod) * N.headNodSize); about(pose, B.head, X);
     turn[3] = walk ? 0 : Math.sin(t * N.headTilt) * N.headTiltSize; about(pose, B.head, Z);
-    if (f.loose) {
-      // Move over the supporting leg. The neck settles the inclined
-      // trunk and leaves the gaze ahead as the shoulders change sides.
-      pose.p[B.hips * 3] -= N.lateral * c * (1 - .57*run) * f.loose / SCALE;
-      const roll = (.029*c - .073*f.turn) * f.loose;
-      turn[3] = roll; about(pose, B.spine, Z);
-      turn[3] = -.8*roll; about(pose, B.neck, Z);
-      turn[3] = -.062*s*f.loose + .14*f.turn*f.loose; about(pose, B.neck, Y);
-      turn[3] = (.036*run + .012*Math.sin(t*N.breath-.42)) * f.loose;
+    if (f.stepping) {
+      const sway = (.94*c + .34*s) * f.loose, roll = .056*sway - .09*f.turn*f.loose;
+      pose.p[B.hips * 3] -= (.044-.016*run) * sway / SCALE;
+      turn[3] = roll; about(pose, B.hips, Z);
+      turn[3] = -1.54*roll; about(pose, B.spine, Z);
+      turn[3] = .42*roll; about(pose, B.neck, Z);
+      turn[3] = (-.08*f.pump*f.swing + .14*f.turn)*f.loose; about(pose, B.neck, Y);
+      turn[3] = (.125*run*Math.max(0,f.dz) + f.bow) * f.loose;
       about(pose, B.chest, X);
-      turn[3] *= -.83; about(pose, B.neck, X);
+      turn[3] = -.82*turn[3] - .067*run*f.loose; about(pose, B.neck, X);
     }
-    // Lying with the gun up (f.prone 0..1): the chest raised on the elbows, the head up to look ahead.
+    if (f.stop) {
+      turn[3] = .19*f.stop; about(pose, B.spine, X);
+      turn[3] = -.133*f.stop; about(pose, B.neck, X);
+    }
     if (f.prone) {
       turn[3] = f.prone * PRONE_BODY.spine; about(pose, B.spine, X);
       turn[3] = f.prone * PRONE_BODY.chest; about(pose, B.chest, X);
       turn[3] = f.prone * PRONE_BODY.neck; about(pose, B.neck, X);
       turn[3] = f.prone * PRONE_BODY.head; about(pose, B.head, X);
-      // The shoulders reach forward (lying, model +y is ahead; k: +1 left, -1 right).
       for (let i = 0; i < LIMBS.length; i++) if (B.shoulders[i] >= 0) { turn[3] = LIMBS[i].k * f.prone * PRONE_BODY.reach; about(pose, B.shoulders[i], Z); }
     }
     // A gun held side-on turns and leans the upper body (below); the neck takes both back first, turn then
@@ -214,7 +215,6 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       turn[3] = f.followTurn; about(pose, B.hips, Y);
       turn[3] = -f.followTurn; about(pose, B.spine, Y);
     }
-    // Legs swing toward the travel direction (strafe and backpedal included).
     const length = Math.hypot(f.dx, f.dz), dl = length || 1, swingX = -f.dz / dl, swingZ = f.dx / dl;
     const amp = walk ? f.stride * N.legSwing * Math.min(1, length) : 0;
     for (let i = 0; i < limbs.length; i++) {
@@ -227,7 +227,7 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     }
     tail(pose, f, walk);
     // Hair hangs down-back; +X lifts it backward (trailing while moving).
-    turn[3] = (walk ? N.hairWalk + run * N.hairRun : 0) + Math.abs(c) * N.hairBob + Math.sin(t * N.hairDrift) * N.hairDriftSize; about(pose, B.hair1, X);
+    turn[3] = (walk ? N.hairWalk + run * N.hairRun : -.115*f.stop) + (f.stepping ? .5 + .5*f.bounce : Math.abs(c)) * N.hairBob + Math.sin(t * N.hairDrift) * N.hairDriftSize; about(pose, B.hair1, X);
     turn[3] = Math.abs(s) * N.hairTip; about(pose, B.hair2, X);
   }
   // Keep the pelvis inside the window and the upper body outside, even
@@ -359,11 +359,11 @@ export function createChibiProcedural(ops, rig, look, player = null) {
   function swingArm(pose,i,f) {
     const { k, arm, hand } = limbs[i], { upper, lower } = reach[i];
     const free = f.gun ? .64 * f.loose : 1;
-    const run = f.walk ? f.run * free : 0, wave = f.swing * free;
-    const lead = -k*(.977*f.s + .21*f.c)*wave;
-    const late = -k*(.956*f.s - .293*f.c)*wave;
+    const run = f.walk ? f.run * free : 0, wave = f.walk ? f.swing * free : 0;
+    const lead = -k*f.pump*wave;
+    const late = -k*f.lag*wave;
     const breath = Math.sin(f.t*N.breath-.48);
-    const ready = f.idle ? .032*breath : lead*(N.pump+run*N.pumpRun);
+    const ready = f.idle ? .032*breath + .22*f.stop : lead*(N.pump+run*N.pumpRun);
     const back = f.swaying ? Math.max(0, -k*f.swayTwist) * SWAY.arm : 0;
     // A long cuff needs room at the belt. Lower the trailing elbow
     // through the last part of the backswing, keeping the shoulder low.
@@ -372,7 +372,7 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     const bend = N.bend + run*N.bendRun + late*(N.bendSwing + run*N.bendSwingRun);
     // Clear the belt on the way through, narrow towards the chest on
     // the forward stroke. The elbow pole is the upper arm's direction.
-    const out = .428 - .09*lead*lead - .064*run + .034*Math.abs(f.dx) + .13*clear;
+    const out = .36 - .085*lead*lead - .034*run + .034*Math.abs(f.dx) + .13*clear;
     const wrist = .425 - .104*lead - .21*run - .1*run*lead;
     const a = Math.sqrt(1-out*out), b = Math.sqrt(1-wrist*wrist);
     turn[3] = -k*(.098 - .023*breath); about(pose,B.shoulders[i],Z);

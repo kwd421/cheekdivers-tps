@@ -3,6 +3,7 @@
 | 확인하려는 것 | 먼저 볼 곳 |
 |---|---|
 | 현재 들판, 주둔, 지형 | [현재 배치](../level-design/README.md)와 [지형 조사](../level-design/tps-field-reference.md#3-지형과-거점의-모양) |
+| 걷기·달리기 | [걷기 연속화](https://bridgetharveyani210.wordpress.com/2014/12/17/walk-cycle-richard-williams-animators-survival-kit/)에서 뒤꿈치 접촉 직후 하강, [달리기 연속화](https://cloytoons.files.wordpress.com/2016/01/run_cycle_1.jpg) 2→4→5에서 압축·밀기·양발 체공을 대조한다. [GDC의 절차적 애니메이션 발표 개요](https://www.gdcvault.com/play/1020583/)도 참고했다. TPS의 16분할 자세와 급정지 시간은 자체 조정값이다. |
 | 임무와 원전 영상 | [다섯 현장](../level-design/tps-field-reference.md#다섯-현장)과 [연출](../level-design/field-feel-scenes.md) |
 | 애셋·표면·색 | 사용자 첨부 원본과 [미술 방향](../../ART_DIRECTION.md), [출처 장부](../asset-sources.md) |
 | 이름·복장·세계관 | 작업 공간에 인계 자료가 있으면 `windows-source-handoff/HANDOFF.md`에서 출발한다. `python3 ~/.codex/skills/cheekdivers/scripts/context.py --repo . '모나티엄' --lore`로 원전 단서를 찾는다. |

@@ -34,8 +34,7 @@ import { shotResponse } from "./actor-animator.js";
 const WAYS = ["forward", "back", "left", "right"], ARM_LAYERS = ["carry", "roll", "hug"], BODIES = ["stand", "roll", "tail"];
 export function createChibiPoseKind(rig, clipSet, ops, ik, sources = SOURCES, accessories = null) {
   const masks = Object.fromEntries(Object.entries(MASKS).map(([name, spec]) => [name, rig.mask(spec)]));
-  // Running uses the directional clips. Walking keeps procedural steps and
-  // samples just the outfit joints at the same phase as the feet.
+  // The outfit alone samples the source clip on the common TPS step clock.
   const walkExtras = accessories && clipSet.get("Walking_A");
   if (accessories) masks.lower = rig.mask({ include: [...MASKS.lower.include, ...accessories] });
   const mask = (name) => { if (!masks[name]) throw new Error(`chibi pose: no mask ${name}`); return masks[name]; };
@@ -103,7 +102,7 @@ export function createChibiPose(kind, copy) {
   const params = { fullClip: false, walk: false, roll: false, prone: false, crouch: false, run: 0.5 };
   const f = { duck: 0.5, prone: 0.5, fold: 0.5, walk: false, run: 0.5, flinch: 0.5, s: 0.5, c: 0.5, t: 0.5, stride: 0.5, loco: false,
     gun: false, ads: 0.5, kick: 0.5, pitch: 0.5, brace: 0.5, lean: 0.5, bodyTurn: 0.5, followTurn: 0, dx: 0, dz: 0, fit: null,
-    stepping: false, loose: 0.5, idle: false, turn: 0.5, swing: 0.5,
+    stop: 0, beat: 0, rise: 0, bow: 0, pump: 0, lag: 0, bounce: 0, stepping: false, loose: 0.5, idle: false, turn: 0.5, swing: 0.5,
     swaying: false, swayPitch: 0.5, swayLean: 0.5, swayTwist: 0.5, swayNod: 0.5, swayTilt: 0.5 };
   const rollGoal = new Float64Array(6), head = new Float64Array(3), knee = new Float64Array(3);
   const headBone = rig.index("Head"), hips = rig.index("Hips") * 3, calves = LIMBS.map((l) => rig.index(l.calf));
@@ -127,8 +126,8 @@ export function createChibiPose(kind, copy) {
     const low = f.walk && gunHold.support ? f.run * CARRY.runLower * (f.stepping ? gunHold.drawSupport : 1) : 0;
     // Tuck the stock in so the support hand can reach below the magazine.
     const lift = (.07 + .022 * steady) * reload;
-    const behind = .93 * f.s - .37 * f.c, landing = f.c * f.c - f.s * f.s;
-    const sway = f.walk ? (.66 + .52 * f.run) * (1 - reload) * (1 - f.prone) * gunHold.drawGrip : 0;
+    const behind = f.stepping ? f.lag : f.s, landing = f.stepping ? f.bounce : f.c*f.c - f.s*f.s;
+    const sway = f.walk ? (.92 + .6 * f.run) * (1 - reload) * (1 - f.prone) * gunHold.drawGrip : 0;
     const stride = sway * (steady + (1 - steady) * (motion.gunPose ? .21 : .47));
     const weight = steady + (1 - steady) * (motion.gunPose ? .13 : .38) * sway;
     let turn = stride * (behind * f.swing + f.dx * f.c);
@@ -138,11 +137,12 @@ export function createChibiPose(kind, copy) {
     const power = motion.gunPose ? .56 - .27 * f.brace : heldWeapon.shove ? 1.26 : 1;
     const recoil = kick * power * (heldWeapon.kick && !offhand ? .28 : 1);
     let side = x * fit * weight + CARRY.side * turn, up = (y * fit - low) * weight + CARRY.rise * stride * landing;
-    let forward = z * fit * weight - .011 * stride * landing, nod = CARRY.nod * stride * (landing + .7 * f.c * f.s);
+    const tuck = f.stepping && gunHold.support && !heldWeapon.shove ? f.run * stride : 0;
+    let forward = z * fit * weight - .022 * stride * landing - .024*tuck, nod = CARRY.nod * stride * landing + .093*tuck + .092*f.stop;
     // Blend the whole carry, including the angular swing. Release and
     // recoil stay outside the blend so shots still start at the socket.
     if (carryFade) {
-      const a = carryFade, mode = f.loco ? 2 : f.stepping ? 1 : 0;
+      const a = carryFade, mode = f.loco || (f.stepping && f.run > .5) ? 2 : f.stepping ? 1 : 0;
       if (fresh || params.crouch || step[0] > BLEND_SECONDS) {
         a[10] = mode; a[11] = -Infinity;
       } else if (mode !== a[10]) {
@@ -253,19 +253,17 @@ export function createChibiPose(kind, copy) {
     f.dx += ((d ? d.x : 0) - f.dx) * k;
     f.dz += ((d ? d.z : 1) - f.dz) * k;
     const steps = src.gait, run = steps?.clips;
-    if (copy.thirdPerson) phase = footing.advance(f, phase, run);
+    if (copy.thirdPerson) phase = footing.advance(f, phase);
     f.s = walk ? Math.sin(phase) : 0; f.c = walk ? Math.cos(phase) : 0;
-    row[1] = f.stepping ? phase + 1.5 * Math.PI : phase; row[2] = f.dx; row[3] = f.dz;
-    f.loco = Boolean(run) && gait.evaluate(pose, run[0], run[1], run[2], run[3], row, 1, 2, 3, steps.mask);
+    row[1] = phase; row[2] = f.dx; row[3] = f.dz;
+    f.loco = !f.stepping && Boolean(run) && gait.evaluate(pose, run[0], run[1], run[2], run[3], row, 1, 2, 3, steps.mask);
     if (kind.walkExtras && walk && !f.loco && !roll && !motion.rider) {
-      const cycle = phase / (2 * Math.PI);
-      row[0] = (cycle - Math.floor(cycle)) * kind.walkExtras.duration;
-      sampleClip(kind.walkExtras, row, 0, pose, kind.extras);
+      const cloth = run?.[0] ?? kind.walkExtras, cycle = phase / (2 * Math.PI) + (run ? .75 : 0);
+      row[0] = (cycle - Math.floor(cycle)) * cloth.duration;
+      sampleClip(cloth, row, 0, pose, kind.extras);
     }
     f.fit = f.loco ? steps.fit : null;
-    if (f.stepping && f.loco) footing.gather(f);
     f.turn = f.stepping && d ? d.x * f.dz - d.z * f.dx : 0;
-    // A sidestep still needs a small counter-swing of the free arms.
     f.swing = f.loco ? 1 - .7 * Math.abs(f.dx) : clamp(f.dz + .22 * f.dx * f.dx, -1, 1);
     profiler.lapDetail(S.procedural);
     const gun = !rollHands && heldWeapon && motion.gunPose;
@@ -281,6 +279,7 @@ export function createChibiPose(kind, copy) {
     const reload = heldWeapon?.reloadSeat && (loading?.active || returning) && !upper && !roll && !offhand
       ? Math.sin(Math.PI * clamp(returning ? loading.from : loading.phase, 0, 1)) * (returning || 1) : 0;
     f.pitch = gun && !upper ? (gun.pitch || 0) * (1 - reload) : 0;
+    if (!onFoot || upper || loading?.active || gun?.ads || motion.handwheel || kick) f.stop = 0;
     if (reload) { f.swayNod -= .102 * reload; f.swaying = true; }
     // Lying (f.prone) the standing hold's waist lean and turn are left out: about the lying body's axes they would roll her.
     f.lean = (gunHold?.lean ?? 0) * (1 - f.prone) * (1 - brace * .83);
@@ -296,6 +295,7 @@ export function createChibiPose(kind, copy) {
       const t = clamp(1 - Math.abs(motion.clipTime / clip.duration - contact) / .29, 0, 1);
       drive = t * t * (3 - 2 * t);
     }
+    if (drive) f.stop = 0;
     if (plate) plate.position.set(0, STRIKE.shield.lift * drive, STRIKE.shield.reach * drive);
     if (drive) {
       pose.p[hips + 2] += drive * STRIKE.hips / SCALE;
@@ -311,7 +311,7 @@ export function createChibiPose(kind, copy) {
       if (grip.nod) { f.swayNod += grip.nod; f.swaying = true; }
     }
     procedural.body(pose, f);
-    if (f.stepping) footing.step(f, gait.cycle);
+    if (f.stepping) footing.step(f);
     profiler.lapDetail(S.ik);
     // The state's arm layer.
     if (rollHands) rollArms(motion, reach, plant);
@@ -334,7 +334,7 @@ export function createChibiPose(kind, copy) {
       if (motion.action === "chop") procedural.chop(pose, row[0] / clip.duration, STRIKE.chop);
       profiler.exitDetail();
     }
-    return src.fadeKey && (f.loco ? steps : stance && !stance.aim ? stance.clip : Boolean(loop?.clip));
+    return src.fadeKey && (f.loco || (f.stepping && steps) ? steps : stance && !stance.aim ? stance.clip : Boolean(loop?.clip));
   }
   // Rolling arms follow DodgeRoll: reaching past the head, planted on the
   // ground ahead, then wrapped round the shins for the tucked flip (ROLL_HANDS).

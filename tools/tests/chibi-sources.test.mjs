@@ -187,11 +187,11 @@ test("TPS alternates arms and legs, keeps both grips through gait changes and re
   const tick = () => { simClock.time += 1 / 60; };
   const pos = name => view.root.getObjectByName(name).getWorldPosition(new THREE.Vector3());
   // Read the displayed joints through a stop and two sprint entries.
-  // The run clip and the walk share a support foot regardless of entry.
+  // Both authored cycles use the same supporting foot at mid-stance.
   let phase = 1.9;
   for (const stride of [.22, .28, 0, .28]) {
     const wrist = [], ankle = [], bend = [], chest = [], stance = [], planted = [];
-    let lastToe;
+    let lastToe, airborne = 0;
     for (let i = 0; i < 48; i++) {
       tick();
       if (stride) phase += Math.PI / 16;
@@ -199,9 +199,9 @@ test("TPS alternates arms and legs, keeps both grips through gait changes and re
       if (i < 16) continue; // past the output fade
       const hand = pos("Hand_L"), elbow = pos("Forearm_L"), foot = pos("Foot_L");
       // Each sample advances 1/32 of a cycle, or a quarter stride.
-      // Uros rolls onto her toes. The ankle rises to 13 cm while
-      // this joint stays 4 cm off the sole and supports the stride.
+      // Check the toe through push-off, when the ankle has already risen.
       const toe = pos("Toe_L");
+      if (Math.min(toe.y, foot.y, pos("Toe_R").y, pos("Foot_R").y) > .11) airborne++;
       if (stride === .28 && toe.y < .08 && lastToe?.y < .08)
         planted.push(Math.abs(toe.z - lastToe.z + stride / 4));
       lastToe = toe;
@@ -217,6 +217,7 @@ test("TPS alternates arms and legs, keeps both grips through gait changes and re
       assert.ok(span(wrist) < .04 && span(ankle) < .02, "settle on stopping");
       continue;
     }
+    assert.ok(stride === .22 ? airborne === 0 : airborne >= 4, "flight belongs to the run");
     const centre = a => {
       const mean = a.reduce((sum, y) => sum + y) / a.length;
       return a.map(x => x - mean);

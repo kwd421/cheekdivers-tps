@@ -131,10 +131,9 @@ export const STANCE = Object.freeze({
   stride: 0.22, runFrom: 0.22, runSpan: 0.06, // a stride past runFrom runs (share over runSpan)
   // On foot, in shoulder view. Angles of a free arm from vertical and
   // elbow flexion from straight, against the opposite foot's swing.
-  upperBack: .17, upperRun: .39, pump: .34, pumpRun: .27,
+  upperBack: .17, upperRun: .39, pump: .45, pumpRun: .36,
   bend: .47, bendRun: 1.04, bendSwing: .15, bendSwingRun: .09,
   lateral: .024, tuck: .32, relax: .16, fist: .54,
-  walkLower: .04, walkDip: .067, stepLift: .091, heel: .37, strike: .32, toe: .57,
   directionEase: 17, // body-local swing follows the new heading through a reversal, 1/s
   hipsDuck: 0.12, hipsBob: 0.012, hipsSway: 0.12, // the pelvis drops (actor units, by the skin's scale), bobs and sways
   spineDuck: 0.18, spineFold: 0.1, spineWalk: 0.06, spineRun: 0.08, spineFlinch: 0.25, spineTwist: 0.1,
@@ -261,3 +260,27 @@ export const HELD_FIT = Object.freeze({
   waistLimit: .30, extensionMargin: .004,
   aim: Object.freeze({ cant: .148, relief: .08, pistolRelief: .166 }),
 });
+
+// One cycle of the common TPS gait. Right mid-support at 0, left at 8.
+// Horizontal travel is in strides, sole clearance and pelvis in metres.
+// On the support arc the boot travels half a stride per key, against travel.
+export const STEPS = {
+  walk: {
+    reach: [0,-.5,-1,-1.48,-1.78,-1.69,-1.4,-.94,-.22,.65,1.38,1.78,1.81,1.49,1,.5],
+    lift: [0,0,0,0,0,.017,.065,.105,.12,.099,.069,.035,0,0,0,0],
+    ankle: [0,0,.07,.28,.62,.82,.73,.54,.27,.03,-.23,-.42,-.32,-.05,0,0],
+    height: [-.039,-.021,-.019,-.046,-.092,-.114,-.094,-.064],
+    bow: [.024,0,-.018,-.027,-.008,.029,.056,.047],
+    carry: [.1,.65,1,.89,.37,-.48,-1,-.67],
+    arm: [.22,.62,.91,1,.94,.78,.57,.26,-.22,-.62,-.91,-1,-.94,-.78,-.57,-.26],
+  },
+  run: {
+    reach: [0,-.5,-1,-1.52,-1.83,-1.76,-1.52,-1.09,-.4,.52,1.31,1.71,1.72,1.46,1,.5],
+    lift: [0,0,0,.036,.123,.197,.238,.252,.243,.22,.176,.129,.075,.021,0,0],
+    ankle: [0,.06,.47,.91,1.14,1.22,1.18,1.03,.74,.41,.12,-.14,-.26,-.23,-.09,0],
+    height: [-.126,-.094,-.023,.034,.061,.046,-.015,-.098],
+    bow: [.059,.085,.04,-.011,-.047,-.061,-.038,.012],
+    carry: [-.85,-1,-.58,.19,.76,1,.76,.12],
+    arm: [.38,.84,1,.98,.94,.88,.65,.18,-.38,-.84,-1,-.98,-.94,-.88,-.65,-.18],
+  },
+};
