@@ -6,7 +6,7 @@ import { RIG_LOOK } from "../../engine/render/actors/rig-look.js";
 import { DynamicResolution } from "../../engine/core/dynamic-resolution.js";
 import { settings, screenResolution, resolutionHeight } from "../../rules/settings/settings.js";
 import { onSettingsChange } from "../../engine/core/settings.js";
-import { animeRealism } from "../../engine/core/scene-look.js";
+import { animeRealism, gouache } from "../../engine/core/scene-look.js";
 import { SHADOW_SIZES } from "../../content/settings/settings.js";
 import { RenderSystem as Renderer } from "../../engine/core/renderer.js";
 import { GrassBend } from "../../engine/render/grass-bend.js";
@@ -72,7 +72,7 @@ export class RenderSystem extends Renderer {
     this.envLight.intensity = 0;
     this.fill.intensity = 0;
   }
-  bloomEnabled() { return settings.graphics.bloom ?? settings.graphics.animeRealism; }
+  bloomEnabled() { return settings.graphics.bloom ?? (settings.graphics.sceneStyle === "anime"); }
   // SMAA after the frame (engine/core/post-antialias.js), switched live.
   postAntialias() { return settings.graphics.antialias; }
   // The chosen resolution as a share of the display's: fullscreen draws at
@@ -107,8 +107,10 @@ export class RenderSystem extends Renderer {
   }
   applyGraphicsSettings() {
     this.applyWorldLook();
-    if (animeRealism.value !== settings.graphics.animeRealism) {
-      animeRealism.value = settings.graphics.animeRealism;
+    const anime = settings.graphics.sceneStyle === "anime", painted = settings.graphics.sceneStyle === "gouache";
+    if (animeRealism.value !== anime || gouache.value !== painted) {
+      animeRealism.value = anime;
+      gouache.value = painted;
       this.revision++;
     }
     if (this.antialiasShown !== settings.graphics.antialias) { this.antialiasShown = settings.graphics.antialias; this.revision++; }
@@ -150,7 +152,7 @@ export class RenderSystem extends Renderer {
   applyWorldDetails(root) {
     root.traverse((o) => {
       if (o.userData.outline && !o.userData.liveInstanceBatch && (o.isBatchedMesh || o.isInstancedMesh)) {
-        o.visible = !animeRealism.value;
+        o.visible = !animeRealism.value && !gouache.value;
         return;
       }
       if (!o.isInstancedMesh || !o.userData.grass) return;

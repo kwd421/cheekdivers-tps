@@ -924,12 +924,22 @@ the source has a normal or roughness map, a two-step cel highlight (metal colour
 white core) from a light fixed up-left of the camera. Ground layers
 (`userData.celGround`) keep the plain NiloToon step.
 
-The graphics setting `graphics.animeRealism` defaults to false and is
-independent of the quality preset. `applyGraphicsSettings()` updates
-`engine/core/scene-look.js`'s shared `animeRealism` uniform. Reuse that
-object in scene material hooks so a switch reaches the current meshes,
-their shadow casters, the rig and the sky together. Keep the program key
-independent of its live value. A material with `userData.toonFoliage` takes
+The graphics setting `graphics.sceneStyle` is independent of the quality
+preset. New profiles start in `"gouache"`. Loading older settings maps
+`graphics.animeRealism` false to `"classic"` and true to `"anime"`.
+`applyGraphicsSettings()` updates the shared `gouache` and `animeRealism`
+uniforms from `engine/core/scene-look.js`. Both are false in classic mode.
+Reuse the uniform objects in scene material hooks so a switch reaches the
+current meshes, their shadow casters, the rig and the sky together. Keep
+the program key independent of their live values.
+
+Gouache samples the same world-space colours for the ground and the roots
+of the grass. The tree shader shades foliage in four bands. Only the near
+colour pass shifts the leaf UVs with `shaderTime`. Keep the shadow cutout
+stationary so the cached sun view remains valid. See the
+[field comparisons](level-design/tps-field-reference.md#과슈로-그린-들판-2026-12-31).
+
+In anime mode a material with `userData.toonFoliage` takes
 transmitted sunlight. The face, vertex-face, fixed-light and skin shaders
 retain their original ramps. Other lit surfaces combine diffuse sky and
 sunlight. `toon-metal.js` exports `SURFACE_REFLECTION` for exposed metal,
@@ -953,8 +963,8 @@ do not cast shadows. Ground materials read linear data from
 
 #### Daylight passes
 
-The medium preset sets `settings.graphics.bloom` to `null` to follow
-`animeRealism`. Explicit booleans take precedence, including settings
+The medium preset sets `settings.graphics.bloom` to `null`, which enables
+bloom only for `"anime"`. Explicit booleans take precedence, including settings
 saved before this option existed. Low sets false and high sets true.
 When both this style and bloom are enabled, `BloomPipeline.daylight` uses
 the main colour and depth before the FX layer. It reuses the bright and
@@ -969,9 +979,9 @@ surface shaders and projected ground effects share it through `fogSky.w`.
 For matching CPU estimates, pass the height-adjusted depth and the same
 coefficient to `fogAmount(depth, near, far, haze)`.
 
-`RenderSystem.applyWorldDetails(root)` updates grass density and the
-visibility of static environment outline batches on loading and live
-settings changes. Actor outlines and their live instances remain separate.
+`RenderSystem.applyWorldDetails(root)` updates grass density on loading and
+live settings changes. Only classic mode shows the static environment
+outline batches. Actor outlines and their live instances remain separate.
 
 Set `userData.toonGrain` before calling `niloToon` to add a matte surface
 in local coordinates. The value from 0 to 1 controls the weave. A model's

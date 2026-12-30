@@ -1,4 +1,4 @@
-import { GENERAL_SLIDERS, SHADOW_SIZES, FPS_CAPS, GRASS_DENSITIES, WATER_QUALITIES, GRAPHICS_PRESETS, RESERVED_CODES } from "../../content/settings/settings.js";
+import { GENERAL_SLIDERS, SHADOW_SIZES, FPS_CAPS, GRASS_DENSITIES, WATER_QUALITIES, GRAPHICS_PRESETS, RESERVED_CODES, SCENE_STYLES } from "../../content/settings/settings.js";
 import { ACTIONS, resolutionsFor, resolutionHeight, screenResolution, presetOf, settings, updateSettings, bind, bindingOf, resetBindings,
   directLookEnabled, previewingDirectLook, selectDirectLook, actionKey } from "../../rules/settings/settings.js";
 import { onSettingsChange, keyLabel, physicalCode } from "../../engine/core/settings.js";
@@ -24,7 +24,7 @@ const choiceRow = (key, label, choices, current) =>
 // Resolution lists the display's own and the standard ones below it.
 const graphicsRows = (display) => {
   return [
-    ["animeRealism", "화면 스타일", [[false, "기본"], [true, "애니메 리얼리즘"]]],
+    ["sceneStyle", "화면 스타일", SCENE_STYLES],
     ["resolution", "해상도", resolutionsFor(display).map(([w, h]) => [h, `${w}×${h}`])],
     ["autoQuality", "자동 품질", ON_OFF],
     ["simworker", "시뮬레이션 분리 (다음 출격)", ON_OFF],

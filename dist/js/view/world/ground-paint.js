@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { gouache } from "../../engine/core/scene-look.js";
 import { FIELD_SURFACES } from "./field-surfaces.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { allowInstanceShader } from "../../engine/render/instance-shader.js";
@@ -196,6 +197,7 @@ function fieldBlend(ground, width, depth, tiles) {
       inverseField: { value: new THREE.Vector2(1 / width, 1 / depth) },
     });
     if (tiles.palette) {
+      shader.uniforms.gouache = gouache;
       shader.uniforms.turfSheet = { value: surfaceTexture("field_relief").texture };
       for (const name of ["Meadow", "Sunlight", "Stone", "Earth", "Grit"]) {
         const color = tiles.palette[name.toLowerCase()];
@@ -273,6 +275,7 @@ export function fieldBark(middle) {
   const mat = new THREE.MeshToonMaterial({ color: "#79644e", vertexColors: true });
   mat.userData.shared = true;
   mat.onBeforeCompile = shader => {
+    shader.uniforms.gouache = gouache;
     shader.uniforms.barkNoise = { value: cloudField().texture };
     shader.uniforms.trunkMiddle = { value: middle };
     shader.vertexShader = "varying vec3 vBark; uniform float trunkMiddle;\n" +
@@ -280,7 +283,7 @@ export function fieldBark(middle) {
       #include <begin_vertex>
       vBark = vec3(position.x, position.y + trunkMiddle, position.z);
     `);
-    shader.fragmentShader = "varying vec3 vBark; uniform sampler2D barkNoise;\n" +
+    shader.fragmentShader = "uniform bool gouache; varying vec3 vBark; uniform sampler2D barkNoise;\n" +
       shader.fragmentShader.replace("#include <normal_fragment_begin>", `
       #include <normal_fragment_begin>
       vec2 split = vec2(dot(vBark.xz, vec2(1., .72)), vBark.y);
@@ -294,6 +297,17 @@ export function fieldBark(middle) {
       vec3 wood = mix(vec3(.82,.85,1.04), vec3(1.44,1.28,1.11), flake);
       wood *= (1.0 - .24 * line) * (1.03 + grain.y * .31 + ridge.y * .2);
       diffuseColor.rgb *= mix(wood, vec3(.68, 1.12, .67) * (1.13 + grain.y), lichen * .84);
+      if (gouache) {
+        // Run the dry edge of the brush lengthwise along the trunk.
+        float reed = grain.x - .48 * grain.y + .79 * ridge.x;
+        float strip = smoothstep(.046,.091,reed) - .71 * smoothstep(.14,.22,-reed);
+        float foot = 1. - smoothstep(.08,1.03,vBark.y + .37 * ridge.y + .57 * grain.y);
+        vec3 clay = diffuseColor.rgb * vec3(.69,.77,.89) * (1. + .248 * strip);
+        // Green bounce in the shaded forks as the bark meets its canopy.
+        float crown = smoothstep(2.56,4.27,vBark.y + .23 * ridge.y);
+        clay = mix(clay, vec3(.032,.064,.042) * (1. + .51 * strip), .77 * crown);
+        diffuseColor.rgb = mix(clay,vec3(.055,.102,.039) * (1. + .84 * grain.y),.75 * foot);
+      }
       if (animeRealism) {
         vec4 splitGrain = texture2D(barkNoise, split * vec2(3.1, .36) + .16 * grain) - .5;
         float n = splitGrain.r + .62 * splitGrain.g + .27 * sampleWood.b;
@@ -320,6 +334,7 @@ export function weatheredStone(source) {
   const mat = new THREE.MeshToonMaterial({ color: source.color, vertexColors: source.vertexColors });
   mat.userData.shared = true;
   mat.onBeforeCompile = shader => {
+    shader.uniforms.gouache = gouache;
     shader.uniforms.stoneNoise = { value: cloudField().texture };
     shader.uniforms.stoneGrowth = { value: new THREE.Color("#7a984d") };
     shader.vertexShader = "varying vec3 vStone;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
@@ -333,7 +348,7 @@ export function weatheredStone(source) {
       #endif
       vStone = (modelMatrix * stone).xyz;
     `);
-    shader.fragmentShader = "varying vec3 vStone; uniform sampler2D stoneNoise; uniform vec3 stoneGrowth;\n" +
+    shader.fragmentShader = "uniform bool gouache; varying vec3 vStone; uniform sampler2D stoneNoise; uniform vec3 stoneGrowth;\n" +
       shader.fragmentShader.replace("void main() {", RELIEF_NORMAL + "\nvoid main() {")
       .replace("#include <normal_fragment_begin>", `
       #include <normal_fragment_begin>
@@ -352,6 +367,13 @@ export function weatheredStone(source) {
       float moss = smoothstep(.50, .66, axis.y * .66 + slab.x + chip.x * .21 + grain.y * .12);
       vec3 mantle = stoneGrowth * (.86 + .49 * chip.x + slab.y);
       diffuseColor.rgb = mix(slate * talus * (1.0 + .28 * rim), mantle, moss * .77);
+      if (gouache) {
+        float cut = smoothstep(.12,.19,slab.x + .27 * chip.y + .19 * grain.y);
+        float top = smoothstep(.32,.51,axis.y + .28 * slab.y);
+        vec3 stone = mix(vec3(.131,.143,.179),vec3(.352,.325,.286),top);
+        vec3 strokes = stone * (.80 + .22 * fracture + .19 * cut + .18 * rim + .31 * slab.y + .22 * chip.x);
+        diffuseColor.rgb = mix(strokes, mantle * vec3(.81,.84,.94), .83 * smoothstep(.38,.69,moss));
+      }
       if (animeRealism) {
         // Interrupted ledges cross the upright joints between blocks.
         // Seat the lichen in sheltered recesses just above the lower lip.

@@ -68,6 +68,7 @@ float cloudDensity( vec2 xz ) {
 // one pixel wide (fwidth: crisp at any range). Faded out from 0.4 of reach.
 export const CLOUD_SKY_GLSL = `${DENSITY}
 uniform bool animeRealism;
+uniform bool gouache;
 uniform vec2 skySunset;
 uniform vec3 cloudSkyLight, cloudSkyShade, cloudSkySun;
 float cloudCut( float n ) {
@@ -88,7 +89,7 @@ vec3 skyClouds( vec3 sky, vec3 dir ) {
     return mix( sky, mix( cloudSkyShade, cloudSkyLight, lit ), cloud );
   }
   float rise = cloudRise( dir.y );
-  if (animeRealism) rise += .105 * (1. - smoothstep(.04,.65,dir.y));
+  if (animeRealism || gouache) rise += .105 * (1. - smoothstep(.04,.65,dir.y));
   float dist = ( cloudSkyLayer.x - cameraPosition.y ) / rise;
   if ( dist > cloudSkyLayer.z ) return sky;
   vec3 sun = normalize( cloudSkySun );
@@ -107,7 +108,7 @@ vec3 skyClouds( vec3 sky, vec3 dir ) {
   vec3 light;
   float air = 1.0 - smoothstep( cloudSkyLayer.z * 0.15, cloudSkyLayer.z, dist );
   air *= smoothstep( 0.024, 0.17, dir.y );
-  if (animeRealism) {
+  if (animeRealism || gouache) {
     // Bulging tops hang above the broad lower deck. Towards the sun
     // the shorter path through the edge of the cloud transmits more.
     vec2 uv = ground * cloudShadowShape.y + cloudShadowSlide.xy;
@@ -127,6 +128,13 @@ vec3 skyClouds( vec3 sky, vec3 dir ) {
     vec3 bright = cloudSkyLight * vec3(1.035,1.007,.952);
     light = mix(bottom,bright,.036 + .93 * volume) + (.086 * fine.x + .22 * silver);
     light += vec3(.13,.092,.063) * pow(facing, 16.);
+    if (gouache) {
+      // Keep broad areas of paper white with cooler, broken lower edges.
+      float bank = smoothstep(-.085,.018,side + .14 * fine.x);
+      float rimLight = smoothstep(.042,.087,side) * .75 + silver * .25;
+      vec3 cloudBase = mix(vec3(.346,.523,.70), vec3(.764,.847,.881), bank);
+      light = mix(cloudBase,vec3(1.,.973,.866),rimLight) + .094 * fine.y;
+    }
     float day = skySunset.x, twilight = 4. * day * (1. - day);
     light *= mix(vec3(.009,.035,.153),vec3(1.),day);
     light += twilight * vec3(.45,.13,.008) * (volume * .68 + silver);

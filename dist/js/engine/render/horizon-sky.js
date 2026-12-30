@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import { CLOUD_SKY_GLSL, cloudShadowUniforms, cloudSkyUniforms } from "./cloud-shadow.js";
 import { SKY_COLOUR, fogSkyUniforms, setFogSky } from "../core/fog.js";
-import { animeRealism } from "../core/scene-look.js";
+import { animeRealism, gouache } from "../core/scene-look.js";
 
 // Pale air near the horizon, a denser blue above it. Mix with the
 // authored weather before sharing these colours with the world fog.
 // The December 22 sun sheet has #6ac3ea high above #b1ebeb. Keep the
 // more cobalt upper sky of the field, with cyan air below it.
 const HORIZON = new THREE.Color("#c1f2f5"), BLUE = new THREE.Color("#27a4eb");
+const PAPER_SKY = new THREE.Color("#508ec0"), PAPER_AIR = new THREE.Color("#d5ede3");
+const PAPER_NIGHT = new THREE.Color("#172849"), PAPER_MIST = new THREE.Color("#485e79");
 const DUSK = new THREE.Color("#6d7993"), HONEY = new THREE.Color("#ffdc8c");
 const NIGHT = new THREE.Color("#001e66"), NIGHT_AIR = new THREE.Color("#012e91");
 const NEAR_AIR = new THREE.Color("#88badf").toArray();
@@ -92,7 +94,7 @@ export class HorizonSky {
     this.tint = tint;
     const sunDir = new THREE.Vector3(0, 1, 0), noSun = new THREE.Color(0, 0, 0);
     this.air = { horizon: scene.fog.color, zenith: new THREE.Color(), rise, glow, tint, sunDir, sunColour: noSun };
-    this.uniforms = { ...fogSkyUniforms(), ...cloudShadowUniforms, ...cloudSkyUniforms, animeRealism,
+    this.uniforms = { ...fogSkyUniforms(), ...cloudShadowUniforms, ...cloudSkyUniforms, animeRealism, gouache,
       skySunset: { value: new THREE.Vector2(1, 0) } };
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms,
@@ -115,8 +117,8 @@ export class HorizonSky {
     this.air.haze = animeRealism.value ? .23 * daylight : 0;
     const night = hour < 5 || hour > 20;
     this.uniforms.skySunset.value.set(daylight, night ? 1 : 0);
+    const dusk = 4 * daylight * (1 - daylight);
     if (animeRealism.value) {
-      const dusk = 4 * daylight * (1 - daylight);
       this.air.horizon = this.horizon.copy(this.air.horizon).lerp(HORIZON, .84)
         .lerp(NIGHT_AIR, 1 - daylight).lerp(HONEY, dusk * .96);
       this.air.zenith.lerp(BLUE, .93).lerp(NIGHT, 1 - daylight).lerp(DUSK, dusk * .91);
@@ -124,6 +126,15 @@ export class HorizonSky {
       this.air.tint = NEAR_AIR;
       this.air.glow = this.halo;
       this.air.rise *= 1.04;
+    } else if (gouache.value) {
+      this.air.zenith.lerp(PAPER_SKY, .94).lerp(PAPER_NIGHT, 1 - daylight).lerp(DUSK, .71 * dusk);
+      this.air.horizon = this.horizon.copy(this.air.horizon).lerp(PAPER_AIR, .86)
+        .lerp(PAPER_MIST, 1 - daylight).lerp(HONEY, .82 * dusk);
+      this.halo[0] = this.glow[0] * (.08 + .92 * daylight);
+      this.air.glow = this.halo;
+      this.air.tint = NEAR_AIR;
+      this.air.haze = .19 * daylight;
+      this.air.rise *= 1.32;
     }
     if (this.sun) {
       cloudSkyUniforms.cloudSkySun.value.subVectors(this.sun.position, this.sun.target.position);

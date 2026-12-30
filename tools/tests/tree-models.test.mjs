@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Color, Group, Mesh, PlaneGeometry, ShaderLib, ShaderMaterial } from "three";
-import { animeRealism } from "../../dist/js/engine/core/scene-look.js";
+import { animeRealism, gouache } from "../../dist/js/engine/core/scene-look.js";
+import { shaderTime } from "../../dist/js/engine/render/shader-basics.js";
 import { attachOutlines } from "../../dist/js/engine/render/actors/outline.js";
 import { WorldVisibility } from "../../dist/js/view/game/visibility.js";
 import { treeBatch } from "../../dist/js/view/world/geometry/landscape.js";
@@ -18,6 +19,12 @@ test("tree crowns share their live shape with their distant cards and shadow cas
       const shader = { ...(material.isMeshDepthMaterial ? ShaderLib.depth : ShaderLib.toon), uniforms:{} };
       material.onBeforeCompile(shader, null);
       assert.equal(shader.uniforms.animeRealism, animeRealism);
+      assert.equal(shader.uniforms.gouache, gouache);
+      assert.equal(shader.vertexShader.match(/uniform bool gouache;/g)?.length, 1);
+      assert.match(shader.vertexShader, /if \(animeRealism \|\| gouache\)/);
+      assert.equal(shader.uniforms.foliageTime, material === near.fill ? shaderTime : undefined);
+      assert.equal(shader.fragmentShader.includes("sprayUv.x +="), material === near.fill);
+      assert.equal(shader.fragmentShader.includes("vBough.xyz"), !material.isMeshDepthMaterial);
       assert.equal(shader.vertexShader.match(/uniform bool animeRealism;/g)?.length, 1);
       assert.ok(shader.vertexShader.includes("instanceMatrix[0].xz"));
       assert.ok(shader.vertexShader.includes("treeGrowth("));
@@ -85,6 +92,7 @@ test("oak forks, bark, depth and cut outlines share a live shape without moving 
     const shader = { ...lib, uniforms: {} };
     passes[i].onBeforeCompile(shader, null);
     assert.equal(shader.uniforms.animeRealism, animeRealism);
+    assert.equal(shader.uniforms.gouache, gouache);
     const code = shader.vertexShader;
     assert.equal(code.match(/uniform bool animeRealism;/g)?.length, 1);
     assert.ok(code.includes(trunk.userData.placed.pars));

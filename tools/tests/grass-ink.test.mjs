@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, Path2D } from "@napi-rs/canvas";
 import { attachOutlines } from "../../dist/js/engine/render/actors/outline.js";
 import { GrassBend } from "../../dist/js/engine/render/grass-bend.js";
 import { applyGrassInk } from "../../dist/js/engine/render/grass-ink.js";
+import { cloudField } from "../../dist/js/engine/render/cloud-field.js";
 import { registerSurfaceTextures } from "../../dist/js/engine/world/surface-slots.js";
 import { addGroundCover, animateGroundCover } from "../../dist/js/view/world/ground-cover.js";
 import { groundPaint, meadowCover } from "../../dist/js/view/world/ground-paint.js";
-import { animeRealism } from "../../dist/js/engine/core/scene-look.js";
+import { MEADOW_PAINT } from "../../dist/js/view/world/gouache.js";
+import { animeRealism, gouache } from "../../dist/js/engine/core/scene-look.js";
 import { RenderSystem } from "../../dist/js/view/core/renderer.js";
 
 test("blast fronts yield to wheels and the local player, then release the same grass slots", async (t) => {
@@ -43,14 +45,15 @@ test("the field style hides only the scenery hulls, including after changing bac
   root.add(trunk, wall, actor, crowd);
   for (const mesh of root.children) mesh.userData.outline = true;
   crowd.userData.liveInstanceBatch = true;
-  const saved = animeRealism.value;
+  const saved = animeRealism.value, painted = gouache.value;
   try {
-    for (const on of [true, false, true, false]) {
-      animeRealism.value = on;
+    for (const style of ["anime", "classic", "gouache", "classic"]) {
+      animeRealism.value = style === "anime";
+      gouache.value = style === "gouache";
       render.applyWorldDetails(root);
-      assert.deepEqual(root.children.map(mesh => mesh.visible), [!on, !on, true, true]);
+      assert.deepEqual(root.children.map(mesh => mesh.visible), [style === "classic", style === "classic", true, true]);
     }
-  } finally { animeRealism.value = saved; }
+  } finally { animeRealism.value = saved; gouache.value = painted; }
 });
 
 function blade() {
@@ -95,20 +98,41 @@ test("the coastal grass material can use ink without bend attributes or uniforms
   assert.doesNotMatch(shader.vertexShader, /grassBladeRoot|grassActorCount/);
 });
 
+function compileMeadow(material) {
+  const shader = { ...THREE.ShaderLib.toon, uniforms: {} };
+  const previous = globalThis.document, path = globalThis.Path2D;
+  try {
+    globalThis.document = { createElement: () => createCanvas(1, 1) };
+    globalThis.Path2D = Path2D;
+    material.onBeforeCompile(shader);
+    return shader;
+  } finally {
+    if (path === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = path;
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+}
+
 test("meadow shade follows the planted grid without locking terrain detail or touching gate marks", () => {
   const grid = new THREE.PlaneGeometry(6, 4, 6, 2).rotateX(-Math.PI / 2);
   const texture = new THREE.Texture();
   const mesh = new THREE.Mesh(grid, new THREE.MeshToonMaterial({ map: texture }));
   const tiles = ["rock", "bank", "yard", "trail"];
-  registerSurfaceTextures(new Map(tiles.map(tile => [tile, { texture }])));
+  let shader;
+  registerSurfaceTextures(new Map([...tiles, "field_relief"].map(tile => [tile, { texture }])));
   try {
     groundPaint(mesh, { step: 1, tiles, cells: "24." }, 6, 4, 0, {
       rock: tiles[0], bank: tiles[1], yard: tiles[2], trail: tiles[3], palette: {},
       gates: [{ x: 0, z: 0, dx: 0, dz: 1 }],
     });
+    shader = compileMeadow(mesh.material);
   } finally {
     registerSurfaceTextures(new Map());
   }
+  assert.equal(shader.uniforms.gouache, gouache);
+  assert.equal(shader.uniforms.groundNoise.value, cloudField().texture);
+  assert.ok(shader.fragmentShader.includes(MEADOW_PAINT));
   const { fieldGrass, fieldContact } = grid.attributes;
   const gate = fieldContact.array.slice();
   const tuft = { x: -1.5, z: 1, scale: 1 };
@@ -166,27 +190,24 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
   assert.ok(turf.isInstancedMesh && turf.userData.grass);
   assert.equal(turf.material, root.children[0].material);
   assert.equal(turf.geometry.attributes.position.count, 16 * 3);
-  const before = animeRealism.value;
+  const before = animeRealism.value, painted = gouache.value;
   try {
     GrassBend.forRoot(root).setEnabled(false);
-    for (const enabled of [true, false]) {
-      animeRealism.value = enabled;
+    for (const style of ["anime", "gouache", "classic"]) {
+      animeRealism.value = style === "anime";
+      gouache.value = style === "gouache";
       animateGroundCover(root, null, 0);
-      assert.equal(short.visible, enabled);
+      assert.equal(short.visible, style !== "classic");
     }
   } finally {
     animeRealism.value = before;
+    gouache.value = painted;
   }
-  const shader = { ...THREE.ShaderLib.toon, uniforms: {} };
-  const previous = globalThis.document;
-  try {
-    globalThis.document = { createElement: () => createCanvas(1,1) };
-    root.children[0].material.onBeforeCompile(shader);
-  } finally {
-    if (previous === undefined) delete globalThis.document;
-    else globalThis.document = previous;
-  }
+  const shader = compileMeadow(root.children[0].material);
   assert.equal(shader.uniforms.animeRealism, animeRealism);
+  assert.equal(shader.uniforms.gouache, gouache);
+  assert.equal(shader.uniforms.meadowNoise.value, cloudField().texture);
+  assert.ok(shader.vertexShader.includes(MEADOW_PAINT));
   const sheet = shader.uniforms.meadowSheet.value;
   assert.ok(sheet.userData.shared && sheet.generateMipmaps);
   assert.equal(sheet.colorSpace, THREE.NoColorSpace);
@@ -218,7 +239,8 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
   const reshape = shader.vertexShader.indexOf("transformed.y = grassSpray.y");
   assert.ok(reshape >= 0 && reshape < shader.vertexShader.indexOf("grassActorCount > 0"));
   const wind = shader.vertexShader.indexOf("grassWind = grassFront(");
-  assert.ok(shader.vertexShader.indexOf("if (animeRealism)") < wind && wind < reshape);
+  const paint = shader.vertexShader.indexOf("if (animeRealism || gouache)");
+  assert.ok(paint >= 0 && paint < wind && wind < reshape);
   assert.ok(shader.vertexShader.indexOf("vec3 grassWind = vec3(") >= 0);
   assert.match(shader.vertexShader, /if \(grassWind.z < 0\.\)/);
   assert.equal(shader.uniforms.grassTime, GrassBend.forRoot(root).uniforms.grassTime);

@@ -1,5 +1,5 @@
 import { screenResolution as displayResolution, resolutionsFor as displayResolutions, resolutionHeight as displayResolutionHeight } from "../../engine/core/settings.js";
-import { ACTIONS, GENERAL_SLIDERS, RESERVED_CODES, STANDARD_RESOLUTIONS, TIER_DENSITY, GRASS_DENSITIES, WATER_QUALITIES, SHADOW_SIZES, FPS_CAPS, GRAPHICS_PRESETS, defaults } from "../../content/settings/settings.js";
+import { ACTIONS, GENERAL_SLIDERS, RESERVED_CODES, STANDARD_RESOLUTIONS, TIER_DENSITY, GRASS_DENSITIES, WATER_QUALITIES, SHADOW_SIZES, FPS_CAPS, GRAPHICS_PRESETS, SCENE_STYLES, defaults } from "../../content/settings/settings.js";
 import { physicalCode, keyLabel, physicsJiggle, saveSettings, emitSettingsChange } from "../../engine/core/settings.js";
 // Player options, kept in this browser.
 // Systems read `settings` when they start and subscribe for live changes.
@@ -44,7 +44,11 @@ function load(storage) {
         if (typeof saved.controls?.[key] === "boolean") base.controls[key] = saved.controls[key];
       const resolution = saved.graphics?.resolution;
       if (resolution in TIER_DENSITY || resolution === "native" || Number.isInteger(resolution)) base.graphics.resolution = resolution;
-      for (const key of ["animeRealism", "antialias", "ambient", "bloom", "fps", "autoQuality", "grassBend", "simworker", "animationLod"])
+      const style = saved.graphics?.sceneStyle;
+      if (SCENE_STYLES.some(([key]) => key === style)) base.graphics.sceneStyle = style;
+      else if (typeof saved.graphics?.animeRealism === "boolean")
+        base.graphics.sceneStyle = saved.graphics.animeRealism ? "anime" : "classic";
+      for (const key of ["antialias", "ambient", "bloom", "fps", "autoQuality", "grassBend", "simworker", "animationLod"])
         if (typeof saved.graphics?.[key] === "boolean") base.graphics[key] = saved.graphics[key];
       // Briefly (2026-12-07) a choice of off / FXAA / SMAA / MSAA: off stays off.
       if (saved.graphics?.antialias === "off") base.graphics.antialias = false;

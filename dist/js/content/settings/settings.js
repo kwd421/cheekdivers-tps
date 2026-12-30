@@ -66,12 +66,13 @@ export const GENERAL_SLIDERS = {
   tpsBlastStrength: { label: "폭발 흔들림", fieldOnly: true, min: 0, max: 100, step: 5, show: v => v + "%" },
   tpsFov: { label: "3인칭 시야각", min: 40, max: 80, step: 1, show: (v) => `${v}°` },
 };
+export const SCENE_STYLES = [["classic", "기본"], ["gouache", "과슈"], ["anime", "애니메 리얼리즘"]];
 export const defaults = () => ({
   bodySizes: {},
   general: { cameraShake: true, motionSicknessRelief: false, physicsJiggle: true, thirdPerson: false,
     tpsSensitivity: 1, tpsAdsScale: 1, directSensitivity: 1, directAdsScale: .6, tpsBlastStrength: 100, tpsFov: TPS_CAMERA.fov },
   sound: { master: 0.8, effects: 1, feedback: 1, ambient: 1, music: .3 },
   controls: { gamepadHaptics: false, tpsDirect: false, tpsRaw: true, tpsSmooth: "auto" },
-  graphics: { animeRealism: false, greybox: "map", simworker: false, autoQuality: false, resolution: "medium", shadowQuality: "medium", antialias: true, fpsCap: 240, brightness: 1, grass: 1, grassBend: true, waterQuality: "high", ambient: true, bloom: null, fps: false, animationLod: false },
+  graphics: { sceneStyle: "gouache", greybox: "map", simworker: false, autoQuality: false, resolution: "medium", shadowQuality: "medium", antialias: true, fpsCap: 240, brightness: 1, grass: 1, grassBend: true, waterQuality: "high", ambient: true, bloom: null, fps: false, animationLod: false },
   tpsBindings: {},
 });

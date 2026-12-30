@@ -1,3 +1,5 @@
+import { MEADOW_PAINT, PAINTED_TURF } from "./gouache.js";
+
 // A field with a shared set of natural surfaces can shade them in its solid
 // terrain pass. Four channels hold rock, shore, yard and trail weights. Other
 // tiles painted in the editor still get their own sheet in groundPaint.
@@ -9,6 +11,8 @@ uniform sampler2D groundMask, tileRock, tileBank, tileYard, tileTrail, groundNoi
 uniform vec2 inverseField;
 float fieldGloss = 0.;
 #ifdef FIELD_PALETTE
+uniform bool gouache;
+${MEADOW_PAINT}
 uniform sampler2D turfSheet;
 uniform vec3 fieldMeadow, fieldSunlight, fieldStone, fieldEarth, fieldGrit;
 float fieldHeight = 0.;
@@ -91,7 +95,9 @@ vec3 fieldAlbedo() {
   // The painted palette already supplies grass, yard and trail colours.
   // Skip the four original tile reads when that palette is active.
   #ifdef FIELD_PALETTE
-  if (!animeRealism)
+  if (gouache) {
+    ${PAINTED_TURF}
+  } else if (!animeRealism)
   #endif
   {
     vec3 soil = texture2D(tileYard, vec2(q.x + q.y, q.y - q.x) * 0.59).rgb;

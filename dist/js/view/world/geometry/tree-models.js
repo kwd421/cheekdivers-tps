@@ -1,16 +1,15 @@
+import { paintCanopy } from "./canopy-paint.js";
 import { facets } from "../../../engine/world/geometry/primitives.js";
 import { random } from "../../../engine/lib/math/scalar.js";
 import * as THREE from "three";
 import { TREE_MODELS } from "../../../content/world/tree-models.js";
 import { leafCardGeometry, leafCards, leafClumpTexture } from "../../../engine/render/leaf-cards.js";
 import { niloToon } from "../../../engine/render/actors/nilo-toon.js";
-import { animeRealism } from "../../../engine/core/scene-look.js";
+import { animeRealism, gouache } from "../../../engine/core/scene-look.js";
 import { allowInstanceShader } from "../../../engine/render/instance-shader.js";
 import { placedAs } from "../../../engine/render/placed-vertices.js";
 import { ramp } from "../../actors/sd-toon.js";
 
-// The low-poly crowns from tools/props/trees.py share the props' toon
-// material, flat normals and cloud shadows.
 const decode = (text, Type) => {
   const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
   return new Type(bytes.buffer, 0, bytes.byteLength / Type.BYTES_PER_ELEMENT);
@@ -59,7 +58,7 @@ export function canopyTint(out, { x, z }, pine) {
 
 // A longer, lower limb on one side, its shorter neighbour reaching up.
 // Work in metres from the foot so the wood and the sprays meet at the forks.
-const GROWTH = `uniform bool animeRealism;
+const GROWTH = `uniform bool animeRealism; uniform bool gouache;
 vec3 treeGrowth(vec3 p, vec2 form) {
   vec2 reach = vec2(form.x * form.x - form.y * form.y, 2. * form.x * form.y);
   float tip = max(0., p.y - 5.66);
@@ -74,12 +73,12 @@ const trunks = new WeakMap();
 export function shapeTrunk(mesh, middle) {
   const fill = mesh.material;
   if (!trunks.has(fill)) {
-    const placed = { key: "trunk-" + middle.toFixed(3), uniforms: { animeRealism }, pars: GROWTH + `
+    const placed = { key: "trunk-" + middle.toFixed(3), uniforms: { animeRealism, gouache }, pars: GROWTH + `
     void stand() {}
     vec3 turned(vec3 n) { return n; }
     vec3 placed(vec3 p, vec3 n) {
       #ifdef USE_INSTANCING
-      if (animeRealism) {
+      if (animeRealism || gouache) {
         vec2 form = normalize(instanceMatrix[0].xz);
         p.y += ${middle.toFixed(3)};
         float root = 1. - smoothstep(.33, 1.47, p.y);
@@ -109,13 +108,13 @@ function shapeCrown(material, kind, far = false) {
   const prior = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     prior.call(material, shader, renderer);
-    shader.uniforms.animeRealism = animeRealism;
+    Object.assign(shader.uniforms, { animeRealism, gouache });
     const varying = "varying vec2 vCrown;\n";
     const forks = sprays ? "attribute vec4 crownFork;\n" : "";
     shader.vertexShader = forks + varying + GROWTH + shader.vertexShader.replace("#include <project_vertex>", `
       vCrown = vec2(0.);
       #ifdef USE_INSTANCING
-      if (animeRealism) {
+      if (animeRealism || gouache) {
         // The planted rotation survives cell rebasing and atlas swaps.
         vec2 form = normalize(instanceMatrix[0].xz);
         ${sprays ? `
@@ -161,6 +160,7 @@ function shapeCrown(material, kind, far = false) {
           : `foliage = foliage * vec3(.93,.91,1.11) + vec3(.019,.067,.018);`}
         diffuseColor.rgb = foliage * (.56 + .78 * leaf);
       }`);
+    if (material.isMeshToonMaterial) paintCanopy(shader, oak, far);
   };
   material.customProgramCacheKey = () => key + "-crown" + (material.isMeshToonMaterial ? "-" + kind : "");
   allowInstanceShader(material);

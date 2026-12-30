@@ -10,6 +10,7 @@ const MIST_ALONG = 78, MIST_ACROSS = 48; // repeat distances in world metres
 // Shared across the scene's lighting, rig and sky. Keep one live value
 // through material cloning, batching and warmup, including a paused frame.
 export const animeRealism = { value: false };
+export const gouache = { value: false };
 
 const fragmentPars = `
 uniform bool sceneLookActive;
