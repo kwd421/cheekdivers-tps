@@ -52,9 +52,16 @@ export function cargoRoute(work,frame,p,route,vehicles) {
           work.haul="분대원이 화물 워프로 운전 중";
           return;
         }
-        // Follow the yard's offset gates before turning towards the field.
-        const next=work.departure?.find((point,i,lane)=>
-          point.z>truck.z+(i===lane.length-1 ? truck.spec.d*.5 : 9) && Math.abs(point.x-truck.x)<truck.spec.d*3);
+        // Keep the next bend in view. A bearing far down the lane cuts
+        // across its walls. Carry the final bearing past the gate until
+        // the tail clears it, even when the warp is behind the truck.
+        const length=truck.spec.d;
+        const exit=work.departure?.at(-1);
+        let next=work.departure?.find(point=>point.z>truck.z+2 && Math.abs(point.x-truck.x)<length*3);
+        if(exit && !next && truck.z<exit.z+length*.5+1 && Math.abs(exit.x-truck.x)<length*3)
+          next=work.apron ??= {x:exit.x,z:exit.z+length+1};
+        if (!next && exit && c.turn && truck.z>=exit.z && truck.z<c.turn.z+length &&
+            Math.abs(truck.x-exit.x)<Math.abs(c.turn.x-exit.x)-length) next=c.turn;
         route.first=next ?? c.warp;
         work.haul=next ? "출구로 운전하기" : groundDistance(c.warp,truck)<c.escape.parking ?
           "워프 옆에 정차하기" : "화물 워프로 운전하기";

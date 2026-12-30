@@ -12,6 +12,7 @@ import { bakeShoreHeights } from "../../engine/render/water/shore-heights.js";
 import { triangleSet } from "../game/roof-data.js";
 import { compileStaticWorld } from "./static-world.js";
 import { addGroundCover } from "./ground-cover.js";
+import { apronFloor, hardstand } from "./geometry/yard-paving.js";
 import { modelProp } from "./model-props.js";
 import { random } from "../../engine/lib/math/scalar.js";
 import { walkHulls } from "../../engine/lib/geometry/hull-points.js";
@@ -59,6 +60,9 @@ const BLOCK_LOOKS = {
   waterworks: worksite(millWorks),
   relay: { solid: "wall", draw: ({root,r,y,mission}) => radioDesk(root,r,y,!!mission?.job) },
   barracks: structure, service: structure, booth: structure, skid: structure,
+  inspection: structure, timberBay: structure, penstocks: structure, spools: structure,
+  powerTrailer: structure, newsprint: structure,
+  command: structure, forkRelay: structure, guardDeck: structure, barrier: structure, revetment: structure, transfer: structure, derrick: structure,
   curtain: structure, bastion: structure, hall: structure, gatehouse: structure, chimneys: structure,
   earthwork: structure, rampart: structure, lookout: structure, silo: structure, beacon: structure, bunker: structure, depot: structure,
   supply: { solid: "wall", draw: ({ root, r, y }) => {
@@ -187,6 +191,7 @@ export function createField(value, { only } = {}) {
   const under = Math.min(-3, (T.heights?.values ?? []).reduce((low, y) => Math.min(low, y), 0) - 0.5);
   const h = T.outskirts ? fieldHeight(T.heights, doc.width, doc.depth, water.bed, T.outskirts)
     : fieldHeight(T.heights, doc.width, doc.depth, water.bed);
+  const apron=apronFloor(root,T.surfaces?.paving,h);
   const data = {
     root, buildings: [], mapDocument: doc,
     ...createFieldData(doc, h, water, { colliders, loot, exits: layout.exits, landmarks: layout.landmarks, patrols: layout.patrols }),
@@ -249,7 +254,7 @@ export function createField(value, { only } = {}) {
       const y = r.y ?? h(r.x, r.z), rng = random(Math.round(r.x * 31 + r.z * 17) + 7);
       if (r.kind === "woods") { colliders.push(...woods(r, rng)); return; }
       const look = BLOCK_LOOKS[r.kind] ?? BLOCK_LOOKS.wall;
-      const made = look.draw?.({ root, r, y, h, rng, surfaces: T.surfaces, under, colliders, mission: doc.mission, waves, data });
+      const made = look.draw?.({ root, r, y, h:r.kind==="booth"?apron:h, rng, surfaces: T.surfaces, under, colliders, mission: doc.mission, waves, data });
       if (made?.userData.workLive) (data.worksites ??= {})[r.kind] = made.userData;
       if (look.solid) {
         const [solid] = collidersRecords(r.x, r.z, r.w, r.d, r.height, look.solid, r.rotation || 0, y);
@@ -321,6 +326,7 @@ export function createField(value, { only } = {}) {
     const moisture = T.moisture && ((x, z) => gridHeight(T.moisture, doc.width, doc.depth, x, z) / 100);
     const ground = terrain(root, doc.width, doc.depth, h, T.color, T.seed, T.resolution, T.tile, T.paint, T.outskirts, moisture,
       T.surfaces && { ...T.surfaces, blocks: layout.blocks });
+    if (T.surfaces?.paving) hardstand(root,ground,T.surfaces.paving);
     if (T.farHills) farHills(root, T.farHills, T.color, coast?.p[0][2]);
     const painted = T.paint && readPaint(T.paint, doc.width, doc.depth);
     // Reuse the decoded cover mask. The draw layer asks only on a foot

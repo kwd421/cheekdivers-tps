@@ -4,79 +4,15 @@
 // Legend:  # wall  = parapet  T tower  c crate  b bunker  s sandbag  i silo  O objective core
 //          . floor  a ammo pack  g gate (floor)  D drop marker  X extraction marker
 //          u crater rim (raised)  v crater bowl (lowered)  ' ' = untouched terrain
+import { GARRISONS, CAMPS } from "./garrisons.js";
+
 export const STAMP_CELL = 2;
-export const SOLID = new Set(['#', '=', 'T', 'c', 'b', 's', 'i', 'O', 'q', 'p', 'l', 'w']);
-export const FLOOR = new Set(['.', 'g', 'D', 'X', 'a']);
+export const SOLID = new Set("#=TcbsiOqQmMplwRVJAKUSECN");
+export const FLOOR = new Set(['.', 'g', 'D', 'X', 'a', '+', ':']);
 
-// One footprint per built object. q = sleeping quarters, p = gate booth,
-// l = strapped loads on a skid, w = maintenance bay. Corners left to the
-// terrain retain meadow, hillside and tree roots instead of paved squares.
-function yard(w,h,parts) {
-  const grid=Array.from({length:h},(_,z)=>Array.from({length:w},(_,x)=>{
-    const corner=Math.min(x,w-1-x)+Math.min(z,h-1-z);
-    return corner < Math.min(w,h)*.21 ? ' ' : '.';
-  }));
-  for (const [part,x,z,width=1,depth=1] of parts)
-    for (let j=z;j<z+depth;j++) for (let i=x;i<x+width;i++) {
-      if (![' ','.'].includes(grid[j][i])) throw new Error('overlapping yard plots '+[part,i,j]);
-      grid[j][i]=part;
-    }
-  return grid.map(row=>row.join(''));
-}
-
-// Map markers and squad ranges only. No ground or structures.
-const post = (label, w, h, tier) => ({ label, w, h, tier, kind: 'outpost', flat: 0 });
 const T = {
-  outpost_fort: post('Outpost', 13, 13),
-  outpost_workshop: post('정비소', 16, 13, 1),
-  outpost_pump: post('펌프장', 15, 13, 1),
-  outpost_watch: post('관측소', 11, 9, 0),
-  outpost_depot: post('적재장', 16, 13, 1),
-  sentry: post('간이 초소', 7, 6, 0),
-  weighbridge: post('검문소', 8, 6, 0),
-  motor_pool: post('차량 정비대', 22, 18, 2),
-  // The upper end is a service ridge. A loading cut separates two occupied
-  // terraces. The truck and foot traffic share the southern bend.
-  citadel: {
-    label: '본거지', kind: 'outpost', floor: '#ac997f', flat: 1, rise: 2.8, keep: 3.6,
-    // Three wide entries and four paths into the separate courts.
-    // High works in the northwest, service lane and low barracks to the east.
-    lanes: [
-      [[12,44],[11,35],[6,29],[1,24],[-2,15],[0,8]],
-      [[-48,-15],[-34,-15],[-30,-11],[-29,-4],[-21,1],[-15,6]],
-      [[48,9],[35,9],[27,9],[15,9]],
-      [[-32,-14],[-31,-19],[-27,-20],[-25,-25],[-25,-27]],
-      [[-23,0],[-18,5],[-15,8],[-12,15],[-8,20],[0,22]],
-      [[28,9],[28,14],[28,22]],
-      [[27,8],[27,-3],[27,-8],[24,-13],[22,-14]],
-    ],
-    rows: yard(48,44,[
-      ['#',10,1,10],['#',24,2,8],['i',28,3],['i',30,3],['T',34,3,4,4],
-      ['q',6,4,6,3],['l',24,7,3],['w',37,7,5,3],['#',42,7,1,5],['b',17,8,6,3],
-      ['c',24,8],['p',3,9,2,2],['T',13,9,3,3],['#',5,10,4],['g',0,12,1,5],
-      ['l',36,12,4],['q',11,13,3,6],['c',18,13],['l',30,13,3],['s',33,13],
-      ['c',38,13],['l',39,13],['i',40,14],['i',41,14],['#',44,16,1,7],
-      ['#',34,17,1,5],['a',40,17],['p',4,18,2,2],['c',42,18],['l',6,19,1,3],
-      ['l',40,19,3],['#',3,20,1,6],['w',40,20,2,4],['p',42,21,2,2],['l',5,23,2],
-      ['s',9,24],['g',47,24,1,5],['a',7,25],['s',9,25],['c',8,27],
-      ['c',14,27],['w',10,28,3,4],['l',13,28,2],['l',33,28,2],['s',41,28],
-      ['c',34,29],['#',42,29,3],['s',28,30],['s',29,30],['q',40,30,3,6],
-      ['#',43,30,1,5],['b',32,31,3,2],['l',14,32,2],['l',17,32,1,3],['#',28,32,4],
-      ['l',16,34],['#',7,37,10],['w',11,38,5,3],['p',24,39,2,2],['p',33,39,2,2],
-      ['#',35,39,4],['g',27,43,6],
-    ]),
-  },
-  compound: {
-    label: '외곽 시설', kind: 'objective', floor: '#aa9679', flat: 1, rise: 1.8, shelf: 2.4, wire: true,
-    rows: yard(32,28,[
-      ['=',4,0,10],['=',20,1,6],['q',3,2,5,3],['i',28,3],['=',1,4,1,3],
-      ['l',9,4,2],['i',28,4],['l',19,5,3],['=',30,5,1,6],['g',0,7,1,4],
-      ['w',26,7,2,4],['p',2,11,2,2],['p',28,12,2,2],['=',1,13,1,7],['s',25,13],
-      ['g',31,15,1,4],['a',3,16],['w',4,18,3,4],['l',25,18,1,2],['c',27,19],
-      ['=',30,19,1,4],['c',8,22],['T',4,23],['=',6,26,5],['=',19,26,7],
-      ['g',11,27,6],
-    ]),
-  },
+  ...GARRISONS,
+  ...CAMPS,
   objective: {
     label: 'Objective', kind: 'objective', floor: '#a8908a', flat: 1,
     rows: [
@@ -239,7 +175,6 @@ const T = {
 };
 for (const [k, t] of Object.entries(T)) {
   t.id = k;
-  if (!t.rows) continue;
   const w = t.rows[0].length;
   for (const r of t.rows) if (r.length !== w) throw new Error(`stamp ${k}: ragged row "${r}" (${r.length} != ${w})`);
   t.w = w; t.h = t.rows.length;
@@ -260,27 +195,36 @@ export function rotateRows(rows, quarter, mirror) {
 
 // Grade the very same rectangles that become solid objects in the field.
 // Wall corners belong to one run. Keep the narrow wire in replaceable spans.
-const RUNS = new Set(["#", "=", "T", "b", "O", "q", "p", "l", "w"]);
+const RUNS = new Set([...SOLID].filter(c=>!"csi".includes(c)));
 export function visitParts(s,block) {
-  const used=s.grid.map(row=>row.map(()=>false));
-  for (let j = 0; j < s.grid.length; j++) for (let i = 0; i < s.w; i++) {
-    const ch = s.grid[j][i];
+  // Split the authored plan before turning it. A corner must belong to
+  // the same wall (and foundation) regardless of world scan direction.
+  const plan=(s.grade || s.wire) && (s.rows ?? TEMPLATES[s.type]?.rows);
+  const grid=plan || s.grid, width=grid[0].length;
+  const used=grid.map(()=>Array(width).fill(false));
+  for (let j = 0; j < grid.length; j++) for (let i = 0; i < width; i++) {
+    const ch = grid[j][i];
     if (used[j][i] || !SOLID.has(ch)) continue;
     let across = 1, along = 1;
     if (RUNS.has(ch)) {
-      while (i + across < s.w && s.grid[j][i + across] === ch && !used[j][i + across]) across++;
+      while (i + across < width && grid[j][i + across] === ch && !used[j][i + across]) across++;
       // Join solid rectangular cores in both directions. Wall corners
       // still belong to a single run. No entrance or aisle is spanned.
-      if (across === 1 || (ch !== "=" && ch !== "#")) {
-        while (j + along < s.h) {
+      if (across === 1 || (ch !== "=" && ch !== "#" && ch !== "J" && ch !== "S")) {
+        while (j + along < grid.length) {
           let nx = 0;
-          while (nx < across && s.grid[j + along][i + nx] === ch && !used[j + along][i + nx]) nx++;
+          while (nx < across && grid[j + along][i + nx] === ch && !used[j + along][i + nx]) nx++;
           if (nx < across) break;
           along++;
         }
       }
     }
     for (let a = 0; a < across; a++) for (let b = 0; b < along; b++) used[j + b][i + a] = true;
-    block(ch, i, j, across, along);
+    let x=plan && s.mirror ? width-i-across : i, y=j;
+    if(plan) for(let k=0;k<s.quarter;k++) {
+      const rows=k%2 ? width:grid.length;
+      [x,y,across,along]=[rows-y-along,x,along,across];
+    }
+    block(ch, x, y, across, along);
   }
 }

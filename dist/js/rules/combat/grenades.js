@@ -455,7 +455,7 @@ export class Grenades {
       if (distance >= reach || (pushOnly && !v.body)) continue;
       this.blastProp = r;
       if (distance > 1e-6 && combat.ai.sight.traceSolid(center, point, this.blastTrace)) continue;
-      if (!pushOnly) combat.cover.damage(r, blastDamage(distance, blast), "blast", blast, center);
+      if (!pushOnly) combat.cover.blast(r, center, blast, distance, reach);
       if (v.body && r.hp > 0 && combat.damage.staggerRule?.blast) blastVehicle(v, center, point, distance, blast, reach);
     }
     this.blastProp = null;

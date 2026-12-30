@@ -1,5 +1,6 @@
 import { roomInBounds, cursorTouchesRooms, linkRoomDoors, RoomDisclosure } from "../../rules/game/visibility-rules.js";
 import * as THREE from "three";
+import { allowInstanceShader, supportsInstanceShader } from "../../engine/render/instance-shader.js";
 import { SHADER_BASICS } from "../../engine/render/shader-basics.js";
 import { setOcclusionStencil } from "./occlusion-stencil.js";
 import { cloneSharingUniforms } from "../../engine/core/material-clone.js";
@@ -236,6 +237,7 @@ if(reedCanopyKeep<.5 && !gl_FrontFacing){
 }
 ` : isFoliage ? foliageCut : isOverhead ? overheadCut : ""}`);
         };
+        if (supportsInstanceShader(original)) allowInstanceShader(material);
         this.clones.set(key,material);
         return material;
       };

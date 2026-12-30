@@ -199,8 +199,9 @@ export function paintedParts(g, height = 0) {
     const folded=finish>=.875 && finish<=1.25 && part.geometry.type==="BoxGeometry";
     const slab = finish === .25 && part.geometry.type === "ExtrudeGeometry";
     // Each band of glass has its own lintel, including the upper gallery.
+    const glazing = finish>1.5 && finish<2.5;
     let lintel=-Infinity,sill=Infinity;
-    if (finish===2) for(let j=0;j<src.position.count;j++){
+    if (glazing) for(let j=0;j<src.position.count;j++){
       const y=Math.fround(v.fromBufferAttribute(src.position,j).applyMatrix4(part.matrix).y);
       lintel=Math.max(lintel,y);
       sill=Math.min(sill,y);
@@ -219,7 +220,7 @@ export function paintedParts(g, height = 0) {
       else if (part.userData.ribbed) {
         const u = Math.abs(normal.getX(i)) > .5 ? position.getZ(i) : position.getX(i);
         uv.setXY(i, u - 64, y);
-      } else if (finish===2) uv.setXY(i,finish,(position.getY(i)-sill)/Math.max(.001,lintel-sill));
+      } else if (glazing) uv.setXY(i,finish,(position.getY(i)-sill)/Math.max(.001,lintel-sill));
       else if (folded) foldedFace(uv,i,part.geometry,finish,y,corner);
       else if (height) {
         const flatWall = slab && Math.max(Math.abs(normal.getX(i)), Math.abs(normal.getZ(i))) > .96;
@@ -285,18 +286,19 @@ export function workGrip(part, halfSpan = .19, depth = .11) {
 const fortifications = new Map();
 export function fortification(parent, spec, y, floor) {
   const { kind, x, z, w, d, height: h, color }=spec;
-  const key = [kind, w, h, d, color].join("/");
+  const key = [kind, w, h, d, color, spec.room].join("/");
   let geometry=fortifications.get(key);
   if (!geometry) {
     const g = new THREE.Group();
-    TRIM[kind](g, w, h, d, color ?? "#454b57");
+    TRIM[kind](g, w, h, d, color ?? "#454b57",spec.room);
     geometry = bakeStructure(g,kind,h,paintedParts);
     // The editor allows arbitrary block sizes. Cache only the common ones.
     if (fortifications.size >= 96) geometry.userData.shared = false;
     else fortifications.set(key, geometry);
   }
   const body=mesh(geometry, factoryFinish(), parent, [x, y, z]);
-  return spec.breakable?.collapse==="building" ? failingBuilding(body,spec,floor,paintedParts) : body;
+  const failure=spec.breakable?.collapse;
+  return failure==="building" || failure==="arm" ? failingBuilding(body,spec,floor,paintedParts) : body;
 }
 
 export function barrel(parent, x, y, z, color = "#536d6b") {
@@ -379,7 +381,10 @@ function chainLink(group,a,b,len,n) {
     for (const [y,z,r] of [[.12,0,.038],[1.86,0,.043],[2.11,.09,.015],[2.31,.173,.015]])
       cylinder(frame,0,y,z,r,len,STEEL,6).rotation.z=Math.PI/2;
     for (const s of [-1,1]) beam(frame,[s*(len/2-.13),.27,0],[s*(len/2-.55),.11,0],.04,RIM,0);
-    panels.set(len, { cloth, frame:paintedParts(frame,2.35) });
+    const fittings=paintedParts(frame,2.35);
+    // map-field raises the ends independently, keeping the posts upright.
+    cloth.userData.instanceShear=fittings.userData.instanceShear=true;
+    panels.set(len, { cloth, frame:fittings });
   }
   const {cloth,frame}=panels.get(len);
   group.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);

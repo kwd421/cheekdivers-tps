@@ -43,25 +43,30 @@ export function patchInstanceLook(shader) {
 
 // The batch's copy of an exact material, drawn only instanced: the source's
 // own shader (its compile hook and program key) plus the instance look.
-// transparent: a fade's see-through twin of the same base. One copy per
-// source and transparency, shared by every batch drawing that source (other
-// geometry), so consecutive draws keep their uniforms as the source did.
+// Share a program per transparency and normal transform. Only geometry
+// with sloped, non-orthogonal axes needs the full inverse transpose.
 const looks = new WeakMap();
-export function lookMaterial(source, transparent = source.transparent) {
-  let pair = looks.get(source);
-  if (!pair) looks.set(source, pair = [null, null]);
-  const slot = transparent ? 1 : 0;
-  if (!pair[slot]) pair[slot] = makeLook(source, transparent);
-  return pair[slot];
+export function lookMaterial(source, transparent = source.transparent, shear = false) {
+  let copies = looks.get(source);
+  if (!copies) looks.set(source, copies = []);
+  const slot = (transparent ? 1 : 0) + (shear ? 2 : 0);
+  return copies[slot] ??= makeLook(source, transparent, shear);
 }
-function makeLook(source, transparent) {
+function makeLook(source, transparent, shear) {
   const material = source.clone();
   material.transparent = transparent;
   material.onBeforeCompile = function (shader, renderer) {
     source.onBeforeCompile.call(source, shader, renderer);
     patchInstanceLook(shader);
+    if (shear) shader.vertexShader = shader.vertexShader.replace("#include <defaultnormal_vertex>", `
+      #include <defaultnormal_vertex>
+      transformedNormal = normalMatrix * (transpose(inverse(mat3(instanceMatrix))) * objectNormal);
+      #ifdef FLIP_SIDED
+        transformedNormal = -transformedNormal;
+      #endif
+    `);
   };
-  material.customProgramCacheKey = () => "reed-instance-look:" + source.customProgramCacheKey();
+  material.customProgramCacheKey = () => (shear ? "reed-instance-shear:" : "reed-instance-look:") + source.customProgramCacheKey();
   return material;
 }
 // Frees the copies made for a source (its batches are gone).

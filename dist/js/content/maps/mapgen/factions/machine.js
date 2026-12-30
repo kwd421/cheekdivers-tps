@@ -155,7 +155,7 @@ export const FIELD_FACTION_MACHINE = {
         gates: [detail(4, "signaller"), detail(4, "cannoneer"), detail(4, "signaller")],
         yard: [detail(4, "sawer"), detail(4), detail(4, "signaller"), detail(4)],
       },
-      objective: { gates: [detail(4, "signaller"), detail(4, "cannoneer")], yard: [detail(5, "signaller")] },
+      objective: { gates: [detail(4, "signaller"), detail(4, "cannoneer")], yard: [detail(3, "signaller"), detail(2)] },
       outpost: [
         { gates: [detail(5, "signaller")] },
         { gates: [detail(5, "signaller")], yard: [detail(5, "sawer")] },

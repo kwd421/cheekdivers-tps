@@ -71,11 +71,17 @@ export function placeSquads(f, grid, facilities, difficulty) {
     outpostRanks(grid, spawn, facilities);
   const byUnit = roster && new Map(light.flatMap(s => s.members.map(m => [m.profile.unit, m])));
   const rng = random(f.seed ^ 0x74a4c), busy = [];
-  function deploy(squad, paths, area, mob) {
+  function deploy(squad, paths, area, mob, watch) {
     const group = "site-" + f.entities.length;
     squad.forEach(({ role, profile }, i) => {
       const e = enemy(f, role, paths[i], { profile: JSON.parse(JSON.stringify(profile)), group });
       if (mob) e.mob = mob;
+      // One existing rifleman takes the elevated watch. Keep the ground
+      // beat intact for when the tower falls or no platform was loaded.
+      if (watch && profile.unit === "trooper") {
+        e.watch=watch.id;
+        watch=null;
+      }
       e.patrolArea = { ...area };
       busy.push(e);
     });
@@ -99,10 +105,13 @@ export function placeSquads(f, grid, facilities, difficulty) {
       const yard = !large && plan && i >= plan.gates.length;
       const gate = !large && !yard && gates.length && gates[(i + first) % gates.length];
       const angle = phase * Math.PI * 2 + (yard ? (i - plan.gates.length) * Math.PI * 2 / plan.yard.length : i * 2.1);
-      const paths = atFacility(grid, spawn, busy, squad.length, area, large, angle, routes,
-        armorLane, gate && { ...gate, outside: !i || (plan && kind === "outpost") }, yard, yard && site.beats?.[i-plan.gates.length]);
+      const station = yard && (site.court ? [area.x,area.z] : site.beats?.[i-plan.gates.length]);
+      const paths = atFacility(grid, spawn, busy, squad.length, routes, {
+        area, large, angle, lane: armorLane, yard, station, court: site.court,
+        gate: gate && { ...gate, outside: !i || (plan && kind === "outpost") },
+      });
       if (!paths) return false;
-      deploy(squad, paths, area, plan && `site-${index}`);
+      deploy(squad, paths, area, plan && `site-${index}`, i===0 && site.deck);
     }
   }
   return true;

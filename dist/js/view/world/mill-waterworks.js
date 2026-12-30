@@ -84,6 +84,7 @@ function badge(parent, bit, x, y, z, size) {
 function sluice(fixed, live, handles, x,z,side,bit,motion,sill=0) {
   const g = part(live,x,0,z);
   const handleX=x+side*1.45;
+  footing(fixed,handleX,z+1.28);
   const wheel=handWheel(live,handleX);
   wheel.position.set(handleX,1.1,z+.46);
   const grip=handles[motion]=workGrip(wheel,.27,.096);
@@ -231,16 +232,13 @@ function station(fixed, live) {
   return wheel;
 }
 
-// Low footstones around an open centre. Leave the upstream edge clear
-// where the channel comes alongside the central firing position.
+// Keep the foothold under the handwheel. A second painted arrow at
+// the end of the bed looked like a control but offered no interaction.
 function footing(g, x, z) {
   const pad = part(g, x, .022, z);
+  pad.scale.set(.66,1,.66);
   cylinder(pad, 0, 0, 0, .79, .036, "#95856b", 18);
   cylinder(pad, 0, .022, 0, .646, .036, "#cfc9b4", 18);
-  const mark = part(pad, 0, .047, 0);
-  mark.rotation.x = -HALF;
-  mesh(new THREE.RingGeometry(.396, .462, 28), material(WHITE), mark);
-  print(mark, .002, WHITE, [[-.25, .13], [0, -.2], [.25, .13], [0, .007]]);
   for (let i = 0; i < 14; i++) {
     const a = i * Math.PI / 7;
     const block = box(pad, Math.sin(a) * .877, .018, Math.cos(a) * .877,
@@ -427,9 +425,7 @@ export function millWorks(root, block, y, cargo, r, {waves,data}) {
   forebay(fixed);
   const intake = sluice(fixed,live,gates,0,-4.5,1,1,"intake",1.08);
   const ground = part(g, 0, 0, 0), bank = part(ground, 0, 0, 0), dry = facets();
-  footing(bank, 0, 1.75);
   const arms = [-1, 1].map(s => {
-    footing(bank, s * 11, 10.75);
     const bit=s<0 ? 2 : 4, name=s<0 ? "west" : "east";
     const lift=sluice(fixed,live,gates,s*9,4.5,s,bit,name);
     return {side:s,bit,name,lift,start:Infinity,grow:garden(bank,live,s)};

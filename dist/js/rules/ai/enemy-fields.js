@@ -21,7 +21,7 @@ const EMPTY = [
   // pose (read with ?? / ??=, so they start empty)
   "hitAge", "sinceHurt", "posedAt", "poseInput", "actualMovementSpeed",
   // the throw of the last hit (rules/simulation/fall-push.js)
-  "fallPush",
+  "fallPush", "watch", "deckFall",
   // what is left of its parts' own health (rules/simulation/part-health.js)
   "partHealth",
 ];

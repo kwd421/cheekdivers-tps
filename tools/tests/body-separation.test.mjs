@@ -179,6 +179,19 @@ test("scaled shield carriers keep their actual spacing against a player and each
   close(pair[1].position.z-pair[0].position.z,2*r);
 });
 
+test("a running shield carrier does not spend the same step walking into a guard and being pushed back", async t => {
+  const { enemy } = await duel(t, "shieldbearer", 0, 1, { profile: { inert: true } });
+  const nav = enemy.navigator, r = enemy.bodyProfile.radius;
+  const p = enemy.position, guard = { x: p.x, y: p.y, z: p.z + 2*r + .033 };
+  const neighbors = Object.assign([guard], { mates: 1, actors: [{ bodyProfile: enemy.bodyProfile }] });
+  nav.path = [{ x: p.x, z: p.z + 6 }];
+  for (let i=0; i<60; i++) nav.walk(p, 4.5, neighbors, 1/60);
+  close(guard.z-p.z, 2*r);
+  nav.path = [{ x: p.x+3, z: p.z+4 }];
+  nav.walk(p, 4.5, neighbors, 1/60);
+  assert.ok(p.x > guard.x + .03 && p.z <= guard.z-2*r + 1e-5);
+});
+
 test("walking and punching into a planted fighter stops at contact but still allows sliding past", async t => {
   const { sim, enemy } = await duel(t, "trooper", 0, .96);
   const input = sim.commands[0], p = sim.player.position, q = enemy.position;

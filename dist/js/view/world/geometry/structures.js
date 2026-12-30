@@ -50,8 +50,8 @@ export function bridge(
       const x=-half+pitch*i;
       const bottom=x+.5*pitch;
       for (const end of [-1,1]) beam(parts,[bottom,-1.285,girder],[bottom+end*pitch*.5,-.43,girder],.17,PINE,0);
-      for (const d of [-.14,.14]) {
-        const gusset=box(parts,bottom+d,-1.106,girder+.101*side,.43,.337,.085,STEEL,0);
+      for (const d of [-.226,.226]) {
+        const gusset=box(parts,bottom+d,-1.106,girder+.101*side,.318,.337,.085,STEEL,0);
         gusset.rotation.z=d*2;
       }
       const pole=box(parts,bottom,.618,z,.184,.746,.187,PINE,.024);

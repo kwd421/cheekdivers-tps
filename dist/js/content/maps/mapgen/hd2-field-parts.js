@@ -18,9 +18,16 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const CELL = 40;
 
 // Stamp characters that stand as blocks: [w, d, height, look, colour] (view3d defs).
+const quarters=[2,2,4.05,"barracks"], workshop=[2,2,4.9,"service"];
+const ROOMS={Q:"kit",m:"mess",M:"galley",R:"radio"};
 const STAMP_BLOCKS = {
-  q: [2, 2, 4.05, "barracks"], p: [2, 2, 3.32, "booth"],
-  w: [2, 2, 4.9, "service"], l: [2, 2, 2.17, "skid"],
+  q: quarters, Q: quarters, m: quarters, M: quarters, p: [2, 2, 3.32, "booth"],
+  w: workshop, R: workshop, l: [2, 2, 2.17, "skid"],
+  C: [2, 2, 8.14, "command"], E: [2, 2, 11.28, "forkRelay"],
+  N: [2, 2, 16.2, "inspection"],
+  V: [2, 2, 6.28, "guardDeck"], A: [2, 2, 1.23, "barrier"],
+  J: [2, 2, 2.8, "revetment"], S: [2, 2, 1.05, "revetment"],
+  U: [2, 2, 3.97, "transfer"], K: [2, 2, 5.04, "derrick"],
   "=": [2, 2, 1.78, "rampart", "#d8c8b1"],
   "#": [2, 2, 3.2, "rampart", "#ccc4be"], T: [2, 2, 6.5, "lookout", "#e9d7b4"], b: [2, 2, 2.8, "bunker", "#ead1aa"],
   i: [2, 2, 4.2, "silo", "#e9d7b4"], O: [2, 2, 5, "relay", "#e5bd6d"], c: [1.4, 1.4, 1.3, "supply"], s: [1.8, 1.1, 1, "sandbags"],
@@ -29,17 +36,18 @@ const STAMP_BLOCKS = {
 // metal, prefabricated quarters and concrete retain different fractions
 // of the same standard. Mission fixtures have no destructible entry.
 const SECTIONS = { booth: .75, barracks: 1.5, service: 2, bunker: 2, hall: 3, lookout: 1.5,
-  bastion: 3, gatehouse: 2, chimneys: 3, silo: 1.5, skid: .5, curtain: 3 };
-function ruinable(part) {
+  bastion: 3, gatehouse: 2, chimneys: 3, silo: 1.5, skid: .5, curtain: 3,
+  command: 3, forkRelay: 1.75, guardDeck: 1.5, revetment: 2, transfer: 1, derrick: 1.5, barrier: .25,
+  inspection: 2.25, penstocks: 1, timberBay: .75, spools: .75, powerTrailer: .75, newsprint: .75 };
+export function fieldStructure(f, look, x, z, w, d, height, rotation=0) {
+  const part=f.add("block", x,z,{look,w,d,height,rotation});
   const hp=COVER_HP*(SECTIONS[part.look] ?? 0);
-  if (!hp) return;
+  if (!hp) return part;
+  if (part.look==="barrier") {
+    part.breakable={id:part.id, hp, by:["ram","blast"], ram:true, collapse:"arm", cue:"gate:shear"};
+    return part;
+  }
   const ruin=part.breakable={ id:part.id, hp, by:"blast", collapse:"building", cue:"plant:collapse" };
-  // Crate stacks and perimeter panels shed dust on contact. Reserve
-  // fire and scorch pools for the occupied buildings behind them.
-  if (part.look === "skid" || part.look === "curtain") return;
-  // Reuse a wreck's visual blast, without a second damage or impulse pass.
-  const radius=Math.min(4.8,.76*Math.min(part.w,part.d));
-  ruin.wreck={ blast:{radius, scorch:.66*radius, look:"wreck", muffin:false, weight:1} };
   if (part.look === "barracks") {
     const count=part.w>11 ? 3 : 2;
     ruin.door={u:part.w/2-1.355,v:part.d/2};
@@ -47,6 +55,7 @@ function ruinable(part) {
     ruin.opening={ left:-part.w/2+.471, pitch:(part.w-2.774)/count, count,
       sill:1.104, top:2.49, depth:.72 };
   }
+  return part;
 }
 
 // A stamp contains only things built here. All rocks, including those
@@ -58,7 +67,7 @@ export function stampParts(f, map) {
     const cell = (i, j) => [s.x0 + i * STAMP_CELL + 1, s.y0 + j * STAMP_CELL + 1];
     const block = (ch, i, j, across, along) => {
       const [w, d, height, look, color] = STAMP_BLOCKS[ch], [x, y] = cell(i + (across - 1) / 2, j + (along - 1) / 2);
-      if (s.wire && ch === "=") {
+      if ((s.grade || s.wire) && ch === "=") {
         // Two 2 m bays share one frame. A bumper or blast opens only the
         // struck span. Preserve the exact run ends, including its last bay.
         const length = Math.max(across, along), vertical = along > across;
@@ -72,21 +81,22 @@ export function stampParts(f, map) {
         }
         return;
       }
-      if (s.keep && (ch === "T" || ch === "b" || look === "rampart")) {
-        const inner = Math.max(Math.abs(x - s.cx), Math.abs(y - s.cy)) < 26;
-        // Each old tower plot is now a gate booth, warehouse or process vessel.
-        // Heights remain authoritative for visibility, missiles and the camera.
-        const booth = ch === "T" && s.gates.find(g => Math.hypot(x - g.x, y - g.y) < 12);
-        const shed = ch === "b" || (ch === "T" && !inner && !booth && ((x < s.cx) !== s.mirror) !== (y < s.cy));
-        const type = shed ? "hall" : booth ? "gatehouse" : ch !== "T" ? "curtain"
-          : inner && y < s.cy ? "chimneys" : "bastion";
-        const top = shed ? (inner ? 9.8 : ch === "b" ? 6.4 : 5.7)
-          : booth ? 7.5 : ch === "T" ? (type === "chimneys" ? 18 : inner ? 9.6 : 6.2)
-          : ch === "=" ? 2.4 : inner ? 4.8 : 3.9;
-        const part = f.add("block", ...at(x, y), { look: type, w: w * across, d: d * along, height: top,
-          ...(booth?.dx && { rotation: Math.PI / 2 }),
-          ...(type === "bastion" && ((x < s.cx) !== (y < s.cy)) && { color: "#b8d8e0" }) });
-        ruinable(part);
+      if (s.grade || s.wire) {
+        // Front faces the entrance. Turn long workshops and cargo racks
+        // in the side courts towards the centre of the works.
+        const wall=look==="revetment";
+        const side=s.wire && (ROOMS[ch] || "wql".includes(ch)) && along>across;
+        const quarter=s.quarter ?? 0;
+        const turn=wall || side ? along>across : quarter%2;
+        const yaw=wall ? (turn ? 1 : 0) : side ? (x<s.cx ? 1 : -1) : -quarter;
+        const part=fieldStructure(f,look,...at(x,y),w*(turn ? along : across),
+          wall ? 1.32 : ch==="A" ? .54 : d*(turn ? across : along),height,yaw*Math.PI/2);
+        if (ROOMS[ch]) part.room=ROOMS[ch];
+        if (ch==="p" && s.type==="weighbridge") part.room="scale";
+        // The roadside cabin backs onto wire. Open the rear door onto
+        // the service lane even when the plan turns or mirrors.
+        if (ch==="p" && s.type==="sentry") part.rotation+=(s.mirror?1:-1)*Math.PI/2;
+        if (ch==="V") s.deck=part;
         return;
       }
       const beacon = ch === "T" && s.role === "extract";
@@ -98,15 +108,9 @@ export function stampParts(f, map) {
       // crouch cover; the map's one height drives visibility and shots.
       const drop = map.stamps[0];
       const tall = beacon && (x > s.cx) === (s.cx >= drop.cx) && (y > s.cy) === (s.cy >= drop.cy);
-      // The service side of the bay opens onto the working yard. Rotate
-      // its local footprint too: the map still sees the same rectangle.
-      const quarters = "qpwl".includes(ch), turn = quarters && along>across;
-      const front = turn ? (x<s.cx ? 1 : -1)*Math.PI/2 : y<s.cy ? 0 : Math.PI;
-      const part = f.add("block", ...at(x, y), { w: w * (turn ? along : across), d: d * (turn ? across : along),
-        ...(quarters && { rotation:front }),
+      const part = f.add("block", ...at(x, y), { w: w * across, d: d * along,
         height: beacon ? (tall ? 3.25 : 1.12) : bank ? (ch === "#" ? 2.72 : 1.64) : height,
         look: bank ? "earthwork" : beacon ? "beacon" : silo ? "silo" : look, ...(color && !bank && { color }) });
-      if (s.wire || s.keep) ruinable(part);
       if (ch === "b" && s.role === "poi" && part.w === part.d) stations.push(part);
       // Stand at the console on the south face of the actual footprint.
       if (ch === "O") panel = { x: part.x, z: part.z + part.d / 2 + 1.5 };
@@ -251,7 +255,24 @@ function groundZones(f, map) {
 }
 
 // Wear follows the actual yard and its gates. The surrounding slopes keep their own soil.
-export function dirt(f, map) {
+// Extend the paved work floor to the actual cargo without changing
+// the generator's walk masks or the plan that chooses the road.
+function workFloor(s,site) {
+  if(!site?.stock) return s.grid;
+  const grid=s.grid.map(row=>Array.from(row));
+  for(const [kind,dx,dz,w,d,,turn=0] of site.stock) {
+    const x=s.w+dx, z=s.h+dz+(site.offsetZ??0);
+    // Allow a mechanic and a detached light bar beside either jack.
+    const aisle=kind==="powerTrailer"?1.82:.52;
+    const r=(turn%2?d:w)/2+(turn%2?aisle:.52), t=(turn%2?w:d)/2+(turn%2?.52:aisle);
+    for(let j=Math.floor((z-t)/STAMP_CELL);j<(z+t)/STAMP_CELL;j++)
+      for(let i=Math.floor((x-r)/STAMP_CELL);i<(x+r)/STAMP_CELL;i++)
+        if(grid[j]?.[i]===".") grid[j][i]="+";
+  }
+  return grid;
+}
+
+export function dirt(f, map, tasks=[]) {
   const layers = f.terrain.surfaces = { rock: "tile_gravel_road", bank: "tile_riverbank",
     yard: "tile_dirt_path", trail: "tile_dirt_road" };
   // Sampled sRGB colours belong to the map. Keep them in its portable data.
@@ -265,9 +286,10 @@ export function dirt(f, map) {
   // Worn sand is local to gate openings and never links two sites.
   for (const s of map.stamps) {
     if (!s.floor || s.role === "drop") continue;
+    const paving=[], grid=workFloor(s,tasks.find(([stamp])=>stamp===s)?.[1].site);
     for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
-      const ch = s.grid[j][i];
-      if (!FLOOR.has(ch)) continue;
+      const ch = grid[j][i];
+      if ((!FLOOR.has(ch) && ch!=="A") || (s.grade && ch===".")) continue;
       const x = i * STAMP_CELL + 1 - s.w, z = j * STAMP_CELL + 1 - s.h;
       if (ch==="." && (s.lanes || s.wire)) {
         // Each open yard wears between its loaded frontage and the gate.
@@ -287,8 +309,22 @@ export function dirt(f, map) {
           !s.gates.some(g => Math.hypot(s.x0 + 2*i + 1 - g.x, s.y0 + 2*j + 1 - g.y) < 6)) continue;
       if (s.role === "extract" && Math.hypot(i - s.w / 2 + .5, j - s.h / 2 + .5) > 3.42) continue;
       const p = at(s.x0 + i * STAMP_CELL + 1, s.y0 + j * STAMP_CELL + 1);
-      f.tile(...p, 1.4, ch === "g" ? layers.trail : layers.yard);
+      f.tile(...p, ch==="A"?2.09:1.4, ch === "g" || ch === ":" || ch==="A" ? layers.trail : layers.yard);
+      if (ch==="+") {
+        // Exposed edges, clockwise from north. The visual lip is 5 cm.
+        let mask=0;
+        if(grid[j-1]?.[i]!=="+") mask|=1;
+        if(grid[j][i+1]!=="+") mask|=2;
+        if(grid[j+1]?.[i]!=="+") mask|=4;
+        if(grid[j][i-1]!=="+") mask|=8;
+        const slab=[...p,mask];
+        if(s.type==="weighbridge") slab.push(1+s.quarter%2);
+        paving.push(slab);
+      }
     }
+    if (paving.length) (layers.paving ??= []).push(paving);
+    if (s.grade) for (const {x,y,dx,dy} of s.gates)
+      f.tileLine([at(x,y),at(x+dx*8,y+dy*8)], 2.15, layers.trail);
     if (s.lanes) {
       for (const [i,lane] of s.lanes.entries())
         f.tileLine(lane.map(([x, z]) => at(s.x0 + s.w + x, s.y0 + s.h + z)), i<s.gates.length?3.1:1.7, layers.trail);

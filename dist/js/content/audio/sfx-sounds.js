@@ -5,6 +5,7 @@ import muffin from "../../../assets/sfx/muffin-soft.mp3";
 import muffinFull from "../../../assets/sfx/muffin-blast.mp3";
 import locomotion from "../../../assets/sfx/locomotion.mp3";
 import workbench from "../../../assets/sfx/workbench.mp3";
+import structure from "../../../assets/sfx/structural-failure.mp3";
 import homecoming from "../../../assets/sfx/homecoming.mp3";
 import missionSuccess from "../../../assets/sfx/mission-success.mp3";
 import actions from "../../../assets/sfx/field-actions.mp3";
@@ -94,6 +95,9 @@ export const SORTIE_CLIPS = {
   fitGear:take(15.3,.59), readyLatch:take(15.9,.69), launch:take(16.6,1.42),
 };
 export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
+  fracture: [{url:structure,offset:0,duration:1.55}],
+  masonry: [{url:structure,offset:1.55,duration:3.1}],
+  shear: [{url:structure,offset:4.65,duration:.94}],
   lever: bench([0, 0.75]),
   workStarter: bench([0.75, 0.6], [1.35, 0.55]),
   ratchet: [42.4,42.7,43].map(offset => ({url:rotary,offset,duration:.29})),
@@ -203,6 +207,9 @@ const impactLimit = (gap, fade) => ({
   congested: { voices: 2, gap: gap * 2 },
 });
 export const SFX_LIMITS = {
+  fracture: { voices: 3, gap: .068, fade: .044 },
+  masonry: { voices: 3, gap: .102, fade: .094 },
+  shear: { voices: 2, gap: .06, fade: .04 },
   ratchet: { voices: 1, gap: .125, fade: .02 },
   polish: { voices: 2, gap: .12, fade: .06 },
   whiz: { voices: 3, gap: .045, fade: .014 },

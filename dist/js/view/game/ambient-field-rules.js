@@ -14,22 +14,29 @@ export function contactReach(sx, sz, height = 2) {
   const extra = Math.max(0, Math.max(sx, sz) - 1 / TEXELS_PER_METRE);
   return .12 + .08 * Math.min(height, 2) + extra * (1 + .9 * Math.min(height, 2));
 }
-// A refresh computes only the supplied texel bounds. The rest stay open.
-export function ambientField(width, depth, records, doorways, floorHeight, region = null) {
+// Keep the initial field. Clear only the part being rebuilt, including
+// the cells under neighbours. Replaying in map order preserves corners.
+export function ambientField(width, depth, records, doorways, floorHeight, region = null, field = null) {
     const nx = Math.min(MAX_SIZE, Math.ceil(width * TEXELS_PER_METRE)),
       nz = Math.min(MAX_SIZE, Math.ceil(depth * TEXELS_PER_METRE)),
-      open = new Float32Array(nx * nz).fill(1),
-      cornerOpen = new Float32Array(nx * nz).fill(1),
-      cornerMax = new Float32Array(nx * nz),
       sx = width / nx, sz = depth / nz;
+    if (!field) field = { nx, nz, sx, sz, open: new Float32Array(nx*nz).fill(1),
+      cornerOpen: new Float32Array(nx*nz).fill(1), cornerMax: new Float32Array(nx*nz) };
+    const {open, cornerOpen, cornerMax} = field;
+    if (region) for (let z = region.z0; z <= region.z1; z++) {
+      const start = z * nx + region.x0, end = z * nx + region.x1 + 1;
+      open.fill(1, start, end);
+      cornerOpen.fill(1, start, end);
+      cornerMax.fill(0, start, end);
+    }
     // Doors count as the wall they close (most stay shut); their leaves move,
     // so they are not static records.
     
-    for (const r of [...records, ...doorways]) {
+    for (let k = 0; k < records.length + doorways.length; k++) {
+      const r = k < records.length ? records[k] : doorways[k - records.length];
       if (r.disabled || SKIP.has(r.kind)) continue;
       const height = Math.min(3, r.maxY - r.minY);
-      // Only boxes standing on the floor (not lintels, roofs, shelves).
-      if (height < 0.15 || r.minY - floorHeight(r.x, r.z) > 0.35) continue;
+      if (height < 0.15) continue;
       // Matched to GTAO by luminance profiles across the wall/floor crease
       // (peak and half-width within ~5%); table-height furniture casts about
       // the same ring, only low clutter less.
@@ -45,6 +52,8 @@ export function ambientField(width, depth, records, doorways, floorHeight, regio
         x1 = Math.min(region?.x1 ?? nx - 1, Math.ceil((r.x + hx + width / 2) / sx)),
         z0 = Math.max(region?.z0 ?? 0, Math.floor((r.z - hz + depth / 2) / sz)),
         z1 = Math.min(region?.z1 ?? nz - 1, Math.ceil((r.z + hz + depth / 2) / sz));
+      // Reject distant records before querying the ground for lintels.
+      if (x0 > x1 || z0 > z1 || r.minY - floorHeight(r.x, r.z) > .35) continue;
       for (let iz = z0; iz <= z1; iz++)
         for (let ix = x0; ix <= x1; ix++) {
           const i = iz * nx + ix,
@@ -69,5 +78,5 @@ export function ambientField(width, depth, records, doorways, floorHeight, regio
           }
         }
     }
-    return { nx, nz, open, cornerOpen, cornerMax, sx, sz };
+    return field;
 }

@@ -1,7 +1,12 @@
+import { command, forkRelay } from "./r41-command.js";
+import { inspection } from "./inspection.js";
+import { powerTrailer } from "./power-trailer.js";
+import { penstocks, timberBay, spools, newsprint } from "./field-stock.js";
+import { guardDeck, barrier, revetment } from "./guard-post.js";
 import * as THREE from "three";
 import { hall, observationDeck } from "./factory-hall.js";
 import { curtain, bastion, gatehouse, chimneys, shell, pipe, plate } from "./citadel.js";
-import { barracks, booth, service, skid } from "./field-quarters.js";
+import { barracks, booth, service, skid, derrick, transfer } from "./field-quarters.js";
 import { earthwork } from "./earthwork.js";
 import { mesh, box, cylinder, beam } from "../../../engine/world/geometry/primitives.js";
 import { material } from "../../../engine/world/materials.js";
@@ -136,7 +141,8 @@ export function reflector(g) {
 }
 
 export const TRIM = {
-  barracks, booth, service, skid,
+  barracks, booth, service, skid, guardDeck, barrier, revetment, transfer, derrick, command, forkRelay,
+  inspection, timberBay, penstocks, spools, newsprint, powerTrailer,
   earthwork, curtain, hall, bastion, gatehouse, chimneys,
   terminal(g, w, h, d) {
     // A recessed transceiver in the existing waist-high collision box.
@@ -327,8 +333,8 @@ export const TRIM = {
       plate(g,s*(w*.5-.049),lip/2+.183,0,d-.596,lip-.774,s*Math.PI/2,FRAME);
       for(const j of [-1,1]) {
         box(g,s*x,(lip+.447)/2,j*z,.19,lip-.343,.19,RED,0);
-        beam(g,[s*.083,.563,j*(z+.153)],[s*x,lip-.174,j*(z+.153)],.119,RED,0);
-        beam(g,[j*(x+.141),.563,s*.083],[j*(x+.141),lip-.174,s*z],.119,RED,0);
+        beam(g,[s*.083,.563,j*(z+.112)],[s*x,lip-.174,j*(z+.112)],.119,RED,0);
+        beam(g,[j*(x+.112),.563,s*.083],[j*(x+.112),lip-.174,s*z],.119,RED,0);
       }
     }
     shell(g, w-.035, d-.035, h-3.15, h-2.92, .12, FRAME);

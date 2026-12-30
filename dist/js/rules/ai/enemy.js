@@ -76,9 +76,11 @@ export class Enemy {
   initialize(world, index, { modelMs, setupProfile }) {
     const { route, diagnostics } = this;
     const spawnStart = diagnostics ? performance.now() : 0;
-    const { x, z } = route.points[0];
+    const deck = this.watch = route.watch && world.records.find(r=>!r.disabled && r.breakable?.id===route.watch);
+    const { x, z } = deck ?? route.points[0];
     this.setMovementSpace(world, x, z, this.profile.movement ?? this.bodyProfile.movement);
-    const spawn = this.movementWorld.findStandable(x, z, this.bodyProfile.radius ?? 0.43, undefined, this.bodyProfile.height);
+    const spawn = deck ? { x:x+Math.sin(deck.angle)*1.34, y:deck.maxY, z:z+Math.cos(deck.angle)*1.34 }
+      : this.movementWorld.findStandable(x, z, this.bodyProfile.radius ?? 0.43, undefined, this.bodyProfile.height);
     if (diagnostics) this.setupProfile = {modelMs,spawnMs:performance.now()-spawnStart,
       spawnShift:Math.hypot(spawn.x-route.points[0].x,spawn.z-route.points[0].z),
       ...setupProfile};
@@ -145,7 +147,7 @@ export class Enemy {
     this.combatSearchCenter = null;
     this.nextReturnReport = 0;
     const next = route.points[1] || route.points[0];
-    this.face(Math.atan2(next.x - spawn.x, next.z - spawn.z));
+    this.face(deck ? deck.angle : Math.atan2(next.x - spawn.x, next.z - spawn.z));
     settleEnemyNumbers(this);
   }
   startPatrol(slot) {
@@ -170,8 +172,19 @@ export class Enemy {
     arrival.elapsed += dt;
     const t = Math.min(1, arrival.elapsed / arrival.descent), { x, z } = this.position;
     if (arrival.exitX!==undefined) {
-      this.face(Math.atan2(arrival.dx, arrival.dz));
-      this.place(arrival.exitX-arrival.dx*(1-t),arrival.y,arrival.exitZ-arrival.dz*(1-t));
+      const forward=Math.min(0,2*t-1), side=Math.max(0,2*t-1);
+      const px=arrival.exitX+arrival.dx*forward+arrival.stepX*side;
+      const pz=arrival.exitZ+arrival.dz*forward+arrival.stepZ*side;
+      const dist=Math.hypot(px-x,pz-z);
+      this.place(px,side ? this.world.floorAt(px,pz).y : arrival.y,pz);
+      if(dist>.0001){
+        this.clock+=dt;
+        this.face(Math.atan2(px-x,pz-z));
+        arrival.moved=dist;
+        arrival.x=(px-x)/dist;
+        arrival.z=(pz-z)/dist;
+        this.walkPose(arrival,dt,dist/dt,this.yaw);
+      }
     } else this.place(x, arrival.y + arrival.height * (1 - t * t), z);
     if (t === 1) this.arrival = null;
     return true;
@@ -239,7 +252,8 @@ export class Enemy {
     if (this.profile.rangeAttack && this.route.area && (pursuing || this.unrestrictedPatrol)) {
       this.unrestrictedPatrol = pursuing || !shapeOverlaps(this.route.area, this.position);
     }
-    if ((!player || !this.rangeMovement?.(player, decisionDue)) && decisionDue) this.decide(sight);
+    if ((!player || !this.rangeMovement?.(player, decisionDue)) && decisionDue && !this.watch) this.decide(sight);
+    if (this.watch && this.navigator.goal) this.navigator.stop();
     const { profile, state } = this;
     const wounded = this.constitution?.wounded && profile.constitution.woundedSpeed;
     const pursuit = state === "combat" ? this.sprintSpent ? profile.chase :
@@ -368,6 +382,7 @@ export class Enemy {
     else if (motion.moved > 0.001) desired = Math.atan2(motion.x, motion.z);
     // Near a right angle the first forward step can be under a millimetre.
     // Keep turning on those frames so the squad can follow a bend.
+    else if (this.watch) desired = this.watch.angle + .81*Math.sin(this.clock*.77);
     else if (facingWay) desired = this.wayHeading;
     else if (!steered && (this.state === "search" || this.combatSearching || this.pause > 0))
       desired += Math.sin(this.clock * 1.7) * dt * 0.65;
@@ -392,6 +407,10 @@ export class Enemy {
     this.facesWalk = !focus && !committed && !(this.state === "combat" && this.canSee && player);
     if (focus === this.lookAtSound && Math.abs(angleDelta(this.yaw, desired)) < 0.26)
       this.lookAtSound = null;
+    this.walkPose(motion,dt,speed,yaw);
+  }
+
+  walkPose(motion,dt,speed,yaw) {
     this.locomotionWeight += ((motion.moved > 0.001 ? 1 : 0) - this.locomotionWeight) * (1 - Math.exp(-Math.max(0, dt) / 0.12));
     const stride = speed > 3 ? 0.28 : 0.22;
     this.phase += (motion.moved * Math.PI * 2) / (stride * 4);

@@ -2,6 +2,7 @@ import { settleNumbers } from "../../engine/lib/object-shape.js";
 import { EffectPool } from "../../engine/render/effect-batch.js";
 import * as THREE from "three";
 import { ParticleEffect } from "../../engine/particles.js";
+import { cloudField } from "../../engine/render/cloud-field.js";
 
 // The grenade blast's particle layers, after pixelfx's Grenade
 // (github.com/patch-gg/pixelfx, MIT, src/fx/explosions/grenade.js, itself
@@ -164,8 +165,33 @@ const WAKE = ["tread", 144, { ...ONE, texture: drift, blend: "alpha", soften: .2
   life: [.82, 1.37], size: [1.06, 1.57], gravity: -.093, drag: 2.3, stretch: .093, spin: [0, 6.3], spinRate: [.55, 2.4],
   sizeLife: [[0, .53], [.18, 1.43], [.48, 1.82], [1, 2.43]], color: [1, 1, 1, .8],
   colorLife: { c: [[0, DIRT], [.25, DUST_PALE], [.74, LIGHT_SAND]], a: [[0, .82], [.11, .97], [.52, .43], [1, 0]] } }];
-const EMITTERS = [...LAYERS, LANDING, SLAM_DUST, SLAM_DEBRIS, WAKE, FILM_WALL, FILM_ROCK, ...ROUNDS];
-const FIRST_FILM = LAYERS.length + 4;
+// Pulverised material has a dark, fast toe and a slow, pale crown.
+// A whole compound can fall together. Bound both fill and CPU at the
+// scene level, independently of the number of grenades in flight.
+// Bake a rolling edge and little pockets of shade once from the sky's
+// existing Worley field. No texture lookup or noise pass at impact.
+const scree = sprite(ctx => {
+  const {data,texture} = cloudField(), n=texture.image.width;
+  const image=ctx.createImageData(SIZE,SIZE), rgba=image.data;
+  for(let i=0;i<SIZE*SIZE;i++) {
+    const x=i%SIZE, y=Math.floor(i/SIZE), r=Math.hypot(x-31.5,y-31.5)/32;
+    const p=4*(y*n+x), q=p*4;
+    const shape=(.61*data[q+1]+.24*data[p*2]+.15*data[p*2+1])/255;
+    const edge=THREE.MathUtils.smoothstep(Math.min(.995,.528+.692*shape)-r,0,.36);
+    const shade=159+101*shape+27*(data[q]-data[p])/255;
+    rgba[i*4]=rgba[i*4+1]=rgba[i*4+2]=shade;
+    rgba[i*4+3]=edge*(164+105*shape);
+  }
+  ctx.putImageData(image,0,0);
+});
+const MORTAR = srgb("#766860").map((v,i)=>v/SAND[i]);
+const RUBBLE = ["rubble", 144, { ...ONE, texture: scree, blend:"alpha", soften:.55,
+  cone:.28, speed:[4.4,8.9], life:[2.68,4.73], size:[2.03,3.43], drag:2.15, gravity:-.127,
+  spin:[0,6.28], spinRate:[-.67,.73], sizeLife:[[0,.21],[.094,1.09],[.36,1.65],[1,2.36]],
+  colorLife:{c:[[0,srgb("#8b7260")],[.14,srgb("#c6a487")],[.47,srgb("#ebd4b5")],[1,pale]],
+    a:[[0,.38],[.055,.96],[.25,.822],[.57,.36],[1,0]]} }];
+const EMITTERS = [...LAYERS, LANDING, SLAM_DUST, SLAM_DEBRIS, WAKE, RUBBLE, FILM_WALL, FILM_ROCK, ...ROUNDS];
+const FIRST_FILM = LAYERS.length + 5;
 const FIRST_ROUND = EMITTERS.length - ROUNDS.length;
 const UP = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(), from = new THREE.Vector3(), hull = new THREE.Vector3();
 
@@ -181,7 +207,7 @@ const WAIT = ["wait"];
 export class GrenadeBurst {
   constructor(scene, reserve, rounds = 0) {
     this.effect = new ParticleEffect(EMITTERS.map(([, count, def], i) =>
-      ({ ...def, max: def === WAKE[2] ? count : count * (i < FIRST_ROUND ? reserve : reserve + rounds) })), { name: "Grenade burst" });
+      ({ ...def, max: def === WAKE[2] || def === RUBBLE[2] ? count : count * (i < FIRST_ROUND ? reserve : reserve + rounds) })), { name: "Grenade burst" });
     this.effect.stop();
     scene.add(this.effect.group);
     this.pending = [];
@@ -228,6 +254,20 @@ export class GrenadeBurst {
   // A landing's dust alone, `count` puffs at once.
   dust(ground, normal = UP, count = CORE) {
     this.fire(LAYERS.length, ground, normal, count);
+  }
+  crush(at, dx, dz, power, stage) {
+    const emitters=this.effect.emitters;
+    from.copy(at).y+=.149;
+    side.set(dx,.19,dz).normalize();
+    if(stage<2) {
+      emitters[LAYERS.length+1].burst(1,from,side,at.y,undefined,power,.94);
+      side.y=.48+.47*Math.random();
+      emitters[LAYERS.length+2].burst(1,from,side.normalize(),at.y,MORTAR,.63*power);
+    }
+    // A fresh wave from each side of the footprint, then a last inward
+    // curl above the broken foundation. No orange smoke or metal flash.
+    side.set(dx,stage===2?1.94:.27+.52*Math.random(),dz).normalize();
+    emitters[FIRST_FILM-1].burst(1,from,side,at.y,undefined,power,stage===0?.69:stage===1?1.21:1.08);
   }
   // The tread throws sod back along its actual path, even during a spin.
   // Draw from the landing pool. No wake for a wheel off the ground.

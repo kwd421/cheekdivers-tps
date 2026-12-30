@@ -1,5 +1,6 @@
 import { settleNumbers } from "../../engine/lib/object-shape.js";
 import { Navigation } from "../../engine/game/navigation.js";
+import { scaledBody } from "./body-separation.js";
 
 // Long one-way crossings favor making progress around obstacles over finding
 // the shortest detour. The same grid and clearance checks still apply.
@@ -209,13 +210,18 @@ export class RouteFollower {
     }
     let mx = dx / distance,
       mz = dz / distance;
-    for (const other of neighbors) {
+    let close=false;
+    for (let i=0;i<neighbors.length;i++) {
+      const other=neighbors[i];
       const ox = position.x - other.x,
         oz = position.z - other.z,
         d = Math.hypot(ox, oz);
-      if (d > 0.01 && d < 1.08) {
-        mx += (ox / d) * (1.08 - d) * 1.6;
-        mz += (oz / d) * (1.08 - d) * 1.6;
+      const radius=neighbors.actors ? scaledBody(neighbors.actors[i])?.radius : null;
+      const reach=Math.max(1.08,this.radius+(radius??.43)+.22);
+      if (d > 0.01 && d < reach) {
+        close=true;
+        mx += (ox / d) * (reach - d) * 1.6;
+        mz += (oz / d) * (reach - d) * 1.6;
       }
     }
     let length = Math.hypot(mx, mz) || 1, amount = Math.min(speed * dt, distance);
@@ -233,6 +239,18 @@ export class RouteFollower {
     }
     mx /= length || 1;
     mz /= length || 1;
+    // Only spend the remaining clearance towards a neighbour. Preserve the
+    // tangent so a following file can pass a planted guard in a wide lane.
+    if (close && neighbors.actors) for (let i=0;i<neighbors.mates;i++) {
+      const other=neighbors[i], x=other.x-position.x,z=other.z-position.z;
+      const dot=x*mx+z*mz;
+      if(dot<=0) continue;
+      const d=Math.hypot(x,z), gap=this.radius+(scaledBody(neighbors.actors[i])?.radius??.43);
+      const excess=dot*amount-d*Math.max(0,d-gap);
+      if(excess<=0) continue;
+      const r=excess/(d*d*amount);
+      mx-=x*r; mz-=z*r;
+    }
     const moved = amount > 0 ? this.character.move(mx, mz, amount, this.radius, this.height) : 0;
     const remaining = Math.hypot(next.x - position.x, next.z - position.z);
     // Avoidance may step backward, then forward to the exact same place.

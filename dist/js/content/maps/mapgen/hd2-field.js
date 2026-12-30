@@ -20,7 +20,7 @@ import { FIELD_JOBS } from "../../campaign/field-jobs.js";
 import { generate, N } from "./hd2/gen.js";
 import { STAMP_CELL } from "./hd2/stamps.js";
 import { addFarHills, addSkyline } from "./field-edge.js";
-import { at, zeroHeight, ground, stampParts, formations, trees, stones, water, dirt } from "./hd2-field-parts.js";
+import { at, zeroHeight, ground, stampParts, fieldStructure, formations, trees, stones, water, dirt } from "./hd2-field-parts.js";
 
 // The generator's own defaults (its page: temperate, difficulty 5). The
 // game has no planet or difficulty choice for this map yet. The difficulty is
@@ -80,14 +80,15 @@ function worksite(f, stamp, { site, work }) {
   const [x, z] = at(stamp.x0 + stamp.w, stamp.y0 + stamp.h + (site.offsetZ ?? 0));
   for (const [look, dx, dz, w, d, height, clearance] of site.blocks)
     f.add("block", x+dx, z+dz, { look,w,d,height, ...(clearance && { y:f.h(x,z)+clearance }) });
+  for (const [look, dx, dz, w, d, h, turn] of site.stock ?? [])
+    fieldStructure(f, look, x+dx, z+dz, w,d,h,(turn ?? 0)*Math.PI/2);
   const access = work.points.filter(p => !p.branch).map(p => [x+p.x,z+p.z]);
   let departure;
   if (work.cargo) {
     const { goods, dock, sweep, escape } = work.cargo;
     if (escape) {
       f.prop(escape.model,x+escape.x,z+escape.z);
-      // The truck faces +z. Trace the worn approach in reverse: the two
-      // gates of the keep are offset. The open yard has just a fence.
+      // The truck faces +z. Retrace the offset approach in reverse.
       const gate=stamp.gates.find(g=>g.dy>0);
       const lane=stamp.lanes?.find(([[,dz]])=>dz===stamp.h);
       if (lane) departure=lane.map(([dx,dz])=>({x:x+dx,z:z+dz})).reverse();
@@ -119,18 +120,18 @@ function fieldOf(map, { id, faction, operation, job }) {
   addFarHills(f, [[478, 52, 62], [571, 88, 73], [691, 135, 92]]);
   f.terrain.farHills.rock = look.cloudShadow.shade;
   water(f, map, zero);
-  dirt(f, map);
+  const [drop, extract, objective] = map.stamps;
+  const fort = map.stamps.find(s => s.site?.kind === "fort");
+  const tasks = job ? [[fort,job],[objective,FIELD_JOBS.find(j=>j.id===job.partner)]] : [];
+  dirt(f, map, tasks);
   const { panel: relay, stations } = stampParts(f, map);
   formations(f, map, zero);
   trees(f, map);
   stones(f, map, zero);
 
-  const [drop, extract, objective] = map.stamps;
-  const fort = map.stamps.find(s => s.site?.kind === "fort");
   const sites = new Map();
   if (job) {
-    const other = FIELD_JOBS.find(j => j.id === job.partner);
-    for (const [s, spec] of [[fort, job], [objective, other]])
+    for (const [s, spec] of tasks)
       sites.set(s, { ...worksite(f, s, spec), spec });
     const task = ({ spec, panel, origin, departure, yard }, region) => ({
       job: spec.id, objective: panel, origin, region, ...(departure && { departure }), ...(yard && { yard }),
@@ -157,7 +158,8 @@ function fieldOf(map, { id, faction, operation, job }) {
     if (!s.roadside) f.add("landmark", x, z, { name: site?.spec.name ?? NAMES[kind] ?? s.label, siteKind: kind, type: site || s === objective ? "objective" : "landmark" });
     posts.push({ x, z });
     facilities.push({ kind, tier:map.stronghold ? s.tier : undefined, area: guardArea(x, z, Math.max(s.w, s.h) * STAMP_CELL / 2),
-      ...(s.keep && { beats:[[-4,-18],[-18,2],[18,-6],[3,19]].map(([dx,dz])=>[x+(s.mirror?-dx:dx),z+dz]) }),
+      deck:s.deck, court:s.grade && Math.min(s.w,s.h)-1,
+      beats:s.beats?.map(([dx,dz])=>[x+(s.mirror?-dx:dx),z+dz]),
       armorLane: site?.armorLane, gates: s.gates.map(({ x, y, dx, dy }) => {
         const [gx, gz] = at(x, y);
         return { x: gx, z: gz, dx, dz: dy, roadside:s.roadside };
@@ -209,6 +211,26 @@ function cargoGate(job, escape, grid, doc, field) {
     if (!flat) continue;
     best=score;
     job.warp={ x,z,angle:Math.atan2(exit.x-x,exit.z-z) };
+  }
+  // If the warp lies behind the gate, the direct bearing goes back
+  // through the garrison. Find a wide cross lane beyond the boom using
+  // the same buffered vehicle grid. Leave the rock field intact.
+  if (job.warp && job.warp.z<exit.z) {
+    const side=Math.sign(job.warp.x-exit.x) || 1;
+    const edge=job.origin.x+side*(job.yard.w/2+6);
+    let longest=14;
+    for(const depth of [12,10,14,9,15]) {
+      let run=0;
+      const z=exit.z+depth;
+      while(run<Math.abs(edge-exit.x)) {
+        const k=cell(exit.x+side*run,z);
+        if(blocked[k] || blocked[k+W] || blocked[k-W] || dist[k]<0) break;
+        run++;
+      }
+      if(run<=longest) continue;
+      longest=run;
+      job.yard.turn={x:exit.x+side*(run-2)-job.origin.x,z:z-job.origin.z};
+    }
   }
   return !!job.warp;
 }

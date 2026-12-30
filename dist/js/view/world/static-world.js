@@ -1,6 +1,7 @@
 import { packed } from "../../content/pack.js";
 import { batchSubtree, partitionInstances, finalizeStaticMatrices } from "../../engine/core/static-world.js";
 import { cloneSharingUniforms } from "../../engine/core/material-clone.js";
+import { allowInstanceShader, supportsInstanceShader } from "../../engine/render/instance-shader.js";
 import * as THREE from "three";
 import { celShade } from "../actors/sd-toon.js";
 import { partitionStaticTerrain } from "../../engine/core/static-terrain.js";
@@ -128,8 +129,12 @@ function castOpenShells(root) {
     // clone() drops shader hooks: without them the copy fell back to three's
     // stock toon lighting (the terrain was lit brighter than the roads and
     // grass on it, which kept the cel hook).
-    if (!twoSided.has(m)) twoSided.set(m, Object.assign(cloneSharingUniforms(m), { shadowSide: THREE.DoubleSide,
-      onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey }));
+    if (!twoSided.has(m)) {
+      const copy = Object.assign(cloneSharingUniforms(m), { shadowSide: THREE.DoubleSide,
+        onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
+      if (supportsInstanceShader(m)) allowInstanceShader(copy);
+      twoSided.set(m, copy);
+    }
     return twoSided.get(m);
   };
   root.traverse((o) => {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { allowInstanceShader, supportsInstanceShader } from "../render/instance-shader.js";
 import { MIST_CYCLE_SECONDS, mistDensityTexture } from "./mist-density.js";
 
 const materialKey = "|scene-look:";
@@ -190,7 +191,7 @@ export class SceneLook {
       this.ownedMaterials.add(mat);
       mat.addEventListener("dispose", () => this.ownedMaterials.delete(mat));
     }
-    const compile = source.onBeforeCompile;
+    const compile = source.onBeforeCompile, canInstance = supportsInstanceShader(source);
     const clear = this.clearAir, mist = !clear && Boolean(this.look.haze.wind);
     mat.onBeforeCompile = (shader, renderer) => {
       compile.call(source, shader, renderer);
@@ -210,6 +211,7 @@ export class SceneLook {
           fragment(haze, visibleOnly) + "#include <colorspace_fragment>");
     };
     mat.customProgramCacheKey = () => key + materialKey + (clear ? "dry" : mist ? "mist" : "legacy");
+    if (canInstance) allowInstanceShader(mat);
     mat.needsUpdate = true;
     return mat;
   }

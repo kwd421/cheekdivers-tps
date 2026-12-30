@@ -2610,12 +2610,16 @@ A presentation copy of a material that differs only in emissive, opacity or
 transparency (a hit flash, a fall's fade: `view/game/occlusion-stencil.js`
 `cloneLookVariant(original)`, which calls `registerMaterialVariant(copy, base)`,
 `engine/render/instance-look.js`) batches with its base: exact batches draw a
-copy of the base (`lookMaterial(source, transparent)`, one per source and
-transparency) whose shader reads `reedInstanceLook` = (emissive x
+copy of the base (`lookMaterial(source, transparent, shear = false)`, cached
+by source, transparency and shear) whose shader reads `reedInstanceLook` = (emissive x
 emissiveIntensity, opacity) per instance; a see-through copy goes to the base's
 see-through twin batch, which raid preparation draws with the base so its
 program links under the loading screen. A copy that changes anything else
 (stencil, shader) is not a variant and keeps its own batch.
+Set `geometry.userData.instanceShear` only for non-skinned exact instances
+with sheared transforms. This selects the inverse transpose for normals,
+for example on fence wire following a slope. Ordinary batches keep the
+cheaper rotation and scale path.
 A rigid part with detail levels of its own (Allet's visor) batches per level and
 keeps that level's shadow material.
 Units that receive the sun's shadow and units that do not (under a roof,
@@ -2628,6 +2632,9 @@ between batches in play needs the same.
 `LiveInstances.begin(camera, shadowFrustum, canCast, shadowCamera)`
 uses the union of camera and light coverage. Passing the sun camera lets
 opaque batches pack its casters first and shorten only that shadow draw.
+For off-screen static instances, `shadowReaches` tests a sphere swept along
+the sun direction against the view. The shadow-only layer keeps valid
+off-screen casters out of the colour draw.
 Any other light uses the complete batch. See-through batches retain their
 depth order. Call `StaticShadowCache.alignDepthForBlit()` before updating
 the light frustum. The cache matches depth along the light axis as well

@@ -1,7 +1,57 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { clusteredIndex, shadowProxy, SHADOW_LAYER } from "../../dist/js/engine/render/shadow-proxy.js";
+import { clusteredIndex, shadowProxy, SHADOW_LAYER, shadowReaches, seeShadowProxies } from "../../dist/js/engine/render/shadow-proxy.js";
+import { LiveInstances } from "../../dist/js/engine/render/live-instances.js";
+
+test("an offscreen tower still casts across a valley, including with no second tower to batch", () => {
+  const scene = new THREE.Scene(), batches = new LiveInstances(scene);
+  const eye = new THREE.OrthographicCamera(-5,5,5,-5,1,70);
+  const sun = new THREE.OrthographicCamera(-80,80,80,-80,1,250);
+  sun.position.set(100,0,0);
+  sun.lookAt(0,0,0);
+  sun.updateMatrixWorld();
+  seeShadowProxies(sun,eye);
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial());
+  tower.castShadow = true;
+  scene.add(tower);
+  const shadow = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse));
+  for(const [x,y,z,reaches] of [[38,1,-35,true],[-38,1,-35,false],[38,15,-35,false],[38,1,-35,true]]) {
+    tower.position.set(x,y,z);
+    scene.updateMatrixWorld();
+    batches.begin(eye,shadow,null,sun);
+    assert.equal(shadowReaches(batches.frustum,new THREE.Sphere(tower.position,1),sun),reaches);
+    assert.equal(tower.layers.test(sun.layers),reaches);
+    batches.end();
+    assert.equal(tower.layers.mask,1);
+  }
+  batches.dispose();
+});
+
+test("upright posts on different inclines keep an inverse-transpose normal and restore the original layers", () => {
+  const scene = new THREE.Scene(), batches = new LiveInstances(scene);
+  const eye = new THREE.OrthographicCamera(-5,5,5,-5,1,70);
+  const shape = new THREE.BoxGeometry(3,2,.09), paint = new THREE.MeshToonMaterial();
+  shape.userData.instanceShear = true;
+  for(const x of [-2,2]) {
+    const mesh = new THREE.Mesh(shape,paint);
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.makeTranslation(x,0,-3).elements[1] = x*.075;
+    scene.add(mesh);
+  }
+  scene.updateMatrixWorld(true);
+  batches.prepare();
+  batches.begin(eye);
+  const [{mesh}] = batches.batches;
+  assert.equal(mesh.count,2);
+  const shader = {...THREE.ShaderLib.toon};
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader,/transpose\(inverse\(mat3\(instanceMatrix\)\)\)/);
+  batches.end();
+  assert.ok(scene.children.every(o=>o.layers.mask===1));
+  batches.dispose();
+});
 
 test("a dense sphere clusters to far fewer triangles, keeping its cover", () => {
   const geometry = new THREE.SphereGeometry(0.5, 96, 64);

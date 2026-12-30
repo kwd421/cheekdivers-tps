@@ -305,6 +305,7 @@ export class AISystem {
       enemy.swayStep(dt);
       // Knocked down (enemy/knock.js): thrown and lying, not thinking (a
       // frozen one too: being thrown is not its AI).
+      if (enemy.watch?.disabled) enemy.loseFooting();
       if (enemy.forced) {
         enemy.updateForced(dt);
         yield;

@@ -1,3 +1,4 @@
+import { timberLog as log } from "./geometry/field-stock.js";
 import { material } from "../../engine/world/materials.js";
 import * as THREE from "three";
 import { box, cylinder, mesh, beam } from "../../engine/world/geometry/primitives.js";
@@ -71,52 +72,6 @@ function millHead(p, bark) {
       grain.scale.y=.91;
     }
     box(p,x+.096,y-.094,-2.515,.019,.107,.008,bark,0).rotation.z=.79;
-  }
-}
-
-// The bark, narrow cambium and pale cut follow the same lobed section.
-// Small variations in radius and radial splits persist at either end.
-function log(p,x,y,z,r,length,wood,bark,phase,standing=false) {
-  const n=standing ? 32 : 19, form=new THREE.CylinderGeometry(r,r,length,n,6,true);
-  const {position,uv}=form.attributes;
-  const radius=(a,u)=>r*(.979+.036*Math.sin(5*a+u+phase)+.021*Math.cos(8*a-2*u)+.017*Math.cos(3*a+phase));
-  const part=(geometry,paint,tile)=>{
-    const m=mesh(geometry,material(paint),p,[x,y,z]);
-    if(!standing) m.rotation.z=Math.PI/2;
-    m.userData.print=tile;
-  };
-  for(let i=0;i<position.count;i++) {
-    const a=2*Math.PI*uv.getX(i),q=radius(a,uv.getY(i));
-    position.setX(i,q*Math.sin(a));
-    position.setZ(i,q*Math.cos(a));
-  }
-  form.computeVertexNormals();
-  part(form,bark,PLATE.bark);
-  for(const sign of [-1,1]) {
-    const end=new THREE.CircleGeometry(r,n), rim=new THREE.RingGeometry(.864*r,r,n);
-    for(const g of [end,rim]){
-      const v=g.attributes.position;
-      for(let i=0;i<v.count;i++) {
-        const a=2*Math.PI*(g===end ? i-1 : i%(n+1))/n, outer=g===rim && i>n;
-        const q=g===end && !i ? 0 : radius(a,sign>0 ? 1 : 0)*(outer ? 1 : .874);
-        const u=Math.sin(a), w=Math.cos(a);
-        v.setXYZ(i,q*u,sign*(length*.5+(g===end ? .001 : .002)),q*w);
-        g.attributes.uv.setXY(i,.5+.493*q*u/r,.5+.493*q*w/r);
-      }
-      if(sign<0) {
-        const index=g.index.array;
-        for(let j=0;j<index.length;j+=3) [index[j+1],index[j+2]]=[index[j+2],index[j+1]];
-      }
-      g.computeVertexNormals();
-      part(g,g===end ? wood : bark,g===end ? PLATE.end : PLATE.bark);
-    }
-    const crack=new THREE.Shape([[-.05,.904],[.014,.378],[.038,.62],[.157,.448],[.028,.734],[.052,.904]]
-      .map(([u,v])=>new THREE.Vector2(u*r,v*r)));
-    const g=new THREE.ShapeGeometry(crack);
-    g.rotateX(-sign*Math.PI/2);
-    g.rotateY(phase+sign*.517);
-    g.translate(0,sign*(length*.5+.005),0);
-    part(g,bark,PLATE.bark);
   }
 }
 

@@ -68,12 +68,15 @@ export const LINKS = [
     gesture:"tune", overviewAngle:-Math.sign(dx)*.24, overlook:-3, direct:true, cue:"tool:radio" };
 });
 
+const lights=(x,z,turn)=>["powerTrailer",x,z,4.4,2.18,2.44,turn];
+const reels=(x,z,turn)=>["newsprint",x,z,6,2.13,2.28,turn];
+
 export const FIELD_JOBS = [
   {
     id: "statue", partner: "press", name: "수상한 대표 동상 제작",
     brief: "목재를 모아 대표를 조각하고 광장에서 동상을 공개하십시오.",
     steps: ["목재 두 묶음 운반 · 절삭기 시동", "회전대 돌리기 · 양쪽 금박 광내기", "광장에서 동상 공개"],
-    site: { panelZ: 4, blocks: [
+    site: { panelZ: 4, stock: [["timberBay",4,-12,6,2.24,2.21],lights(-8,11,1),["revetment",9,8,6,1.32,1.88,1]], blocks: [
       ["workshop", 0, 0, 4.8, 3.8, 5],
       ["fixture", 0,-2.115,2.72,.43,1.94],
       ["fixture", 0,-2.2,1.45,.44,.96,1.94], ["fixture", 0,-2.65,1.75,.64,.37,.44],
@@ -106,7 +109,8 @@ export const FIELD_JOBS = [
     id: "mill", partner: "statue", name: "수력발전소",
     brief: "상류 수문을 열고 밭에 물을 댄 뒤 발전기를 전력망에 연결하십시오.",
     steps: ["취수문 들어 올리기", "밭을 한 곳 골라 물길 열기", "터빈을 돌리고 부하에 맞춰 발전기 출력 조절"],
-    site: { offsetZ: 6, panelZ: -2.5, armorLane: [[0, -23.25], [0, -18.25]],
+    site: { offsetZ: 2, panelZ: -2.5, armorLane: [[0, -19.25], [0, -14.25]],
+      stock: [["penstocks",6,-12,6,2.4,2.45,1],lights(7.5,-3.85,2)],
       blocks: [["waterworks", -10.3, -8, 5.6, 5, 5], ["fixture",0,-5.375,4,2.33,3.75],
         ["fixture",-4.92,-6.2,13.72,.94,.68,5.38], ["fixture",-5.04,-6.15,6.5,.54,.54,2.82],
         ["fixture",0,-6.2,.52,.48,1.9,3.48], ["fixture",-10.3,-6.6,.52,1.26,.83,4.55],
@@ -129,7 +133,8 @@ export const FIELD_JOBS = [
   {
     id: "relay", partner: "mill", name: "작전 자료 송신",
     brief: "두 수신탑을 연결하고 빵주에 정찰 자료를 보내십시오.",
-    site: { panelZ: 3.5, blocks: [["relay",0,0,4,4,5],
+    site: { panelZ: 3.5, stock: [["spools",8,8,6,2.1,2.25,1],lights(-2,-10,0),["revetment",-9,8,6,1.32,1.05]],
+      blocks: [["relay",0,0,4,4,5],
       ...LINKS.flatMap(({x,mast})=>[["fixture",x,0,1.65,1.65,3.8],["fixture",mast.x,mast.z,1.8,1.8,mast.y+.64]])] },
     steps: ["접시를 각 수신탑의 점멸등에 맞추기", "양쪽 응답 후 중앙 송신 레버 내리기", "빵주 수신 확인"],
     work: { finishSeconds:2.2, finishing:"빵주 수신 중", finishCue:"tool:received", result:"빵주 수신 완료",
@@ -170,7 +175,7 @@ export const FIELD_JOBS = [
     id: "press", partner: "eldmart", name: "낚시성 뉴스 제목 짓기",
     brief: "모나티엄 25 취재 사진을 골라 엘프라이데이 호외를 발행하십시오.",
     steps: ["필름에서 사진 자르기 · 제목 뽑기", "롤러에 잉크를 먹이고 호외 인쇄", "호외를 승강기에 싣고 송출 스위치 켜기"],
-    site: { panelZ: 3.7, blocks: [
+    site: { panelZ: 3.7, stock: [reels(-7,9,1),reels(-4,-13,0)], blocks: [
       ["press",0,-3,16,10.8,7.4], ["fixture",tower.x,-3.35,7.2,7.2,tower.sill],
       ["fixture",tower.x,tower.z,tower.width,tower.width,tower.roof-tower.sill,tower.sill],
       ["fixture",tower.x,tower.z,2.6,2.6,tower.crown-tower.roof,tower.roof],

@@ -274,21 +274,28 @@ export function coplanarFaces(root) {
 // The moving door and the folded metal in a wreck draw independently.
 const { fortification } = await import("../../dist/js/view/world/geometry/props.js");
 const sizes = {
-  barracks: [[8,4,4.05], [10,4,4.05], [10,6,4.05], [12,6,4.05]],
-  service: [[8,4,4.9], [8,6,4.9], [10,6,4.9]],
+  barracks: [[8,4,4.05], [10,4,4.05], [10,6,4.05], [12,6,4.05],
+    [10,6,4.05,"kit"], [12,6,4.05,"kit"], [12,6,4.05,"mess"], [12,6,4.05,"galley"]],
+  service: [[8,4,4.9], [8,6,4.9], [10,6,4.9], [12,6,4.9], [8,6,4.9,"radio"], [10,6,4.9,"radio"]],
+  command: [[14,8,8.14]], forkRelay: [[4,4,11.28]], guardDeck: [[4,4,6.28]],
+  inspection: [[8,6,16.2]], timberBay: [[6,2.24,2.21]], penstocks: [[6,2.4,2.45]], spools: [[6,2.1,2.25]],
+  powerTrailer: [[4.4,2.18,2.44]], newsprint: [[6,2.13,2.28]],
+  barrier: [[8,.54,1.23],[6,.54,1.23]], transfer: [[4,4,3.97]], derrick: [[4,4,5.04]],
+  revetment: [[2,1.32,1.05],[4,1.32,1.05],[6,1.32,2.8],[10,1.32,2.8]],
   hall: [[6,4,9.8], [6,6,5.7], [8,4,6.4], [8,6,9.8], [8,8,5.7], [12,6,9.8]],
   chimneys: [[4,4,18], [6,6,18]], bastion: [[4,4,6.2], [8,8,9.6]],
   gatehouse: [[4,4,7.5], [6,6,7.5], [8,6,7.5]],
   curtain: [[2,2,3.9], [6,2,3.9], [16,2,3.9], [2,12,3.9], [8,2,4.8], [2,10,4.8]],
-  lookout: [[2,2,6.5], [4,4,6.5]], bunker: [[6,4,2.8]], booth: [[4,4,3.32]],
+  lookout: [[2,2,6.5], [4,4,6.5]], bunker: [[6,4,2.8]], booth: [[4,4,3.32],[4,4,3.32,"scale"]],
   skid: [[2,2,2.17], [4,2,2.17], [6,2,2.17], [8,2,2.17]], silo: [[2,2,4.2], [2,2,6.5]],
 };
-for (const [kind, variants] of Object.entries(sizes)) for (const [w,d,height] of variants) {
+for (const [kind, variants] of Object.entries(sizes)) for (const [w,d,height,room] of variants) {
   const scene = new THREE.Group(), breakable = { collapse: "building" };
+  if (kind === "barrier") breakable.collapse = "arm";
   if (kind === "barracks") breakable.door = { u: w / 2 - 1.355, v: d / 2 };
-  const building = fortification(scene, { kind, w, d, height, x: 0, z: 0, breakable }, 0, () => 0);
+  const building = fortification(scene, { kind, w, d, height, room, x: 0, z: 0, breakable }, 0, () => 0);
   const check = state => {
-    const label = [kind, w, d, height, state].join(" ");
+    const label = [kind, w, d, height, room, state].join(" ");
     assert.ok(building.getObjectsByProperty("isMesh", true).some(part => shown(part) && part.material.map), label);
     assert.deepEqual(coplanarFaces(scene), [], label);
   };
@@ -299,7 +306,7 @@ for (const [kind, variants] of Object.entries(sizes)) for (const [w,d,height] of
     check("open");
   }
   building.fallApart(1);
-  building.advanceFall(1.25);
+  building.advanceFall(1.68);
   check("ruins");
 }
 

@@ -36,7 +36,7 @@ export class AmbientField {
     const width = map.width, depth = map.depth;
     this.world = world;
     this.compute = (region) => ambientField(width, depth, world.records,
-      world.doors.map(door => door.entryRecord || door.record), (x, z) => world.floorAt(x, z).y, region);
+      world.doors.map(door => door.entryRecord || door.record), (x, z) => world.floorAt(x, z).y, region, this.field);
     const field = this.compute();
     const { nx, nz } = field;
     this.field = field;
@@ -51,6 +51,8 @@ export class AmbientField {
     this.texture.minFilter = this.texture.magFilter = THREE.LinearFilter;
     this.texture.generateMipmaps = false;
     this.texture.colorSpace = THREE.NoColorSpace;
+    this.uploaded = false;
+    this.texture.onUpdate = () => { this.uploaded = true; };
     this.texture.needsUpdate = true;
     this.uniforms = {
       viewAmbient: { value: this.texture },
@@ -103,6 +105,7 @@ export class AmbientField {
     if (this.revision === this.world.staticRevision) return;
     this.revision = this.world.staticRevision;
     const { nx, nz, sx, sz } = this.field, width = nx * sx, depth = nz * sz;
+    const patches = [];
     for (const r of this.world.records) {
       if (!r.disabled || this.cleared.has(r)) continue;
       this.cleared.add(r);
@@ -115,12 +118,30 @@ export class AmbientField {
           x1: Math.min(nx - 1, Math.ceil((r.x + hx + width / 2) / sx)),
           z0: Math.max(0, Math.floor((r.z - hz + depth / 2) / sz)),
           z1: Math.min(nz - 1, Math.ceil((r.z + hz + depth / 2) / sz)),
-        },
-        wide = { x0: Math.max(0, region.x0 - 1), x1: Math.min(nx - 1, region.x1 + 1),
-          z0: Math.max(0, region.z0 - 1), z1: Math.min(nz - 1, region.z1 + 1) };
-      this.write(this.compute(wide), region);
-      this.texture.needsUpdate = true;
+        };
+      if (region.x0 > region.x1 || region.z0 > region.z1) continue;
+      // One blast can take down a whole row of buildings. Join touching
+      // patches without forcing two distant fights into one huge upload.
+      for (let i = patches.length - 1; i >= 0; i--) {
+        const p = patches[i];
+        if (p.x1 < region.x0 || p.x0 > region.x1 || p.z1 < region.z0 || p.z0 > region.z1) continue;
+        region.x0 = Math.min(p.x0, region.x0);
+        region.x1 = Math.max(p.x1, region.x1);
+        region.z0 = Math.min(p.z0, region.z0);
+        region.z1 = Math.max(p.z1, region.z1);
+        patches.splice(i, 1);
+      }
+      patches.push(region);
     }
+    for (const p of patches) this.compute(p);
+    // The height filter reads adjacent texels. Finish *all* patches
+    // before encoding any one edge. Three accepts one RGBA row per range.
+    for (const p of patches) {
+      this.write(this.field, p);
+      if (this.uploaded) for (let z = p.z0; z <= p.z1; z++)
+        this.texture.addUpdateRange(4 * (z * nx + p.x0), 4 * (p.x1 - p.x0 + 1));
+    }
+    if (patches.length) this.texture.needsUpdate = true;
   }
   setEnabled(on) {
     this.uniforms.viewAmbientStrength.value = on ? 1 : 0;

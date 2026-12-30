@@ -131,8 +131,8 @@ test("outpost slabs, enamel, fittings and panes keep one opaque draw per assembl
   assert.equal(tank.material.transparent,false);
   const seen = new Set(), folds = new Set(), tiles = new Set();
   let jacket = 0;
-  for (const [part,height,grilles=0] of [[tank,2.8],[workshop,2.8,6*26],[wall,2.8],
-    [build("barracks",10,undefined,4.05,6),4.05,6*2],[build("service",8,undefined,4.9,6),4.9,4*2],
+  for (const [part,height,grilles=0,louvers=false] of [[tank,2.8],[workshop,2.8,6*26],[wall,2.8],
+    [build("barracks",10,undefined,4.05,6),4.05,0,true],[build("service",8,undefined,4.9,6),4.9,0,true],
     [build("curtain",16,undefined,3.9),3.9], [build("hall",12,undefined,9.8,6),9.8]]) {
     assert.ok(part.isMesh && !part.children.length && !part.material.transparent);
     let grille = 0;
@@ -180,11 +180,16 @@ test("outpost slabs, enamel, fittings and panes keep one opaque draw per assembl
         jacket++;
       }
     }
-    assert.equal(grille/3,grilles,"recessed bunker grilles and flat yard vents");
+    assert.equal(grille/3,grilles,"only the bunker stamps vents into the paint");
+    if (louvers) {
+      const tilted = Array.from({length:normal.count},(_,i)=>Math.abs(normal.getY(i)));
+      assert.ok(tilted.filter(y=>Math.abs(y-Math.sin(.62))<1e-4).length>=6*6, "projecting R41 louver blades");
+    }
   }
   assert.ok(jacket>0 && [0,.25,1,1.25,2].every(code=>seen.has(code)));
   assert.deepEqual(folds,new Set([0,35,71,100]),"the outer lip and recessed centre have separate vertices");
-  assert.ok([83,84,85,86].every(id=>tiles.has(id)), "cloth, folded cladding, corrugated steel and wired glass");
+  assert.ok([84,85].every(id=>tiles.has(id)), `folded cladding and corrugated steel: ${[...tiles]}`);
+  assert.ok(seen.has(.625) && seen.has(2.25), `matte cloth and tinted glass: ${[...seen]}`);
   const shader = { ...THREE.ShaderLib.toon, uniforms:{} };
   const previous = globalThis.document;
   try {

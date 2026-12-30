@@ -14,6 +14,7 @@ export function siteCargo(spec, origin, warp, yard) {
     cargo.home={ ...at(spec.escape), shape:"round", radius:1, yaw:0 };
     cargo.warp={ ...warp, name:"빵주 화물 워프", shape:"round", radius:spec.escape.reach };
     if (yard) cargo.yard = { ...origin, ...yard, shape: "box" };
+    if (yard?.turn) cargo.turn=at(yard.turn);
     cargo.parking={...warp,shape:"round",radius:spec.escape.parking};
     cargo.sent=cargo.unloaded=0;
     cargo.flights=[null,null,null,null];

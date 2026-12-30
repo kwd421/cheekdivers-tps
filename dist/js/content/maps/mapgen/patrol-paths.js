@@ -45,17 +45,24 @@ function march(grid, spawn, busy, size, area, large, x, z, angle, length, rng) {
 // Give each file its own gate or part of the work yard. For the latter,
 // keep both ends of the beat inside the inner court. Try its assigned
 // side first, then nearby open ground if the fixtures occupy it.
-export function atFacility(grid, spawn, busy, size, area, large, angle, rng, lane, gate, yard, station) {
+export function atFacility(grid, spawn, busy, size, rng, assignment) {
+  const { area, large, angle, lane, gate, yard, station, court=25 } = assignment;
   if (large && size === 1 && lane && fits(grid, lane, spawn, area, true) &&
     !busy.some(p => groundDistance(p, { x: lane[0][0], z: lane[0][1] }) < 2.5)) return [lane];
-  const beat = yard ? { ...area, radius: Math.min(25, area.radius) } : area;
+  const inside = yard && { ...area, radius: Math.min(court, area.radius) };
+  // A blocked work aisle still belongs to its side of the compound.
+  // Search around its bearing before trying the whole yard.
+  const sector = station ? Math.atan2(station[1] - area.z, station[0] - area.x) : angle;
   for (let i = 0; i < (yard ? 300 : 180); i++) {
+    const beat = inside && i < 240 ? inside : area;
     const verge = gate?.roadside && i<38;
-    const entry = gate && (verge || i<22);
+    // Try the other side of the same threshold and a shorter crosswalk
+    // before a blocked inner doorway can reassign a file across the base.
+    const entry = gate && i<68;
     if (station && i<32) {
-      const [x,z]=station, a=Math.atan2(z-area.z,x-area.x);
+      const [x,z]=station;
       const paths=march(grid,spawn,busy,size,beat,false,x+7*(rng()-.5),z+7*(rng()-.5),
-        a+Math.PI*.5+(rng()-.5)*.55,3+4*rng(),rng);
+        sector+Math.PI*.5+(rng()-.5)*.55,3+4*rng(),rng);
       if (paths) return paths;
       continue;
     }
@@ -63,9 +70,10 @@ export function atFacility(grid, spawn, busy, size, area, large, angle, rng, lan
     let bearing, r;
     if (entry) {
       bearing = Math.atan2(gate.dz, gate.dx);
-      r = verge ? 2.8+rng()*4 : gate.outside ? 6 + rng() * 4 : -6 - rng() * 6;
+      const outside = i < 22 ? gate.outside : i < 44 ? !gate.outside : i%2;
+      r = verge ? 2.8+rng()*4 : outside ? 6 + rng() * 4 : -6 - rng() * 6;
     } else if (assigned) {
-      bearing = angle + (rng() - .5) * 1.35;
+      bearing = (assignment.court ? angle : sector) + (rng() - .5) * 1.35;
       r = 8 + 9 * rng();
     } else {
       bearing = angle + i * 2.39996323;
@@ -74,13 +82,13 @@ export function atFacility(grid, spawn, busy, size, area, large, angle, rng, lan
     const side = entry ? (rng() - .5) * 13 : 0;
     const x = entry ? gate.x + r * gate.dx - side * gate.dz : area.x + r * Math.cos(bearing);
     const z = entry ? gate.z + r * gate.dz + side * gate.dx : area.z + r * Math.sin(bearing);
-    if (i < 75 && busy.some(p => groundDistance(p, { x, z }) < (yard ? 9 : 12))) continue;
+    if (i < 75 && busy.some(p => groundDistance(p, { x, z }) < (yard ? 9 : entry && i>=44 ? 6 : 12))) continue;
     // The tight aisles beside a market or print shop run along its walls.
     // Try short parallel beats there before giving up the layout.
     const aisle = yard && i >= 20;
     const heading = verge ? bearing+Math.PI*.5+.32*(rng()-.5) : aisle ? (1 + Math.round(bearing * 2 / Math.PI)) * Math.PI * .5
       : bearing + Math.PI * .5 + (rng() - .5) * 1.7;
-    const length = aisle ? 3 + 2 * rng() : (i < 60 && !yard ? 7 : 4) + 5 * rng();
+    const length = aisle || (entry && i>=44) ? 3 + 2 * rng() : (i < 60 && !yard ? 7 : 4) + 5 * rng();
     const paths = march(grid, spawn, busy, size, beat, large, x, z, heading, length, rng);
     if (paths) return paths;
   }

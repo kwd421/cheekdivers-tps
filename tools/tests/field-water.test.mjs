@@ -8,6 +8,26 @@ import { WORLD_RECIPES } from "../../dist/js/content/maps/world-recipes.js";
 import { decodeValue, encodeValue } from "../../dist/js/engine/world/recipes.js";
 import { hd2FieldDocument } from "../../dist/js/content/maps/mapgen/hd2-field.js";
 
+test("both outlets reach their seed beds and inspection steps without crossing a defensive wall", () => {
+  // The beds and end plates are ground dressing, not solids. A walkable
+  // crank does not prove a full downstream run in a mirrored stronghold.
+  for (const [seed, job] of [[79,"relay"],[79,"mill"],[46,"relay"],[120,"mill"]]) {
+    const doc = hd2FieldDocument(seed, {job});
+    const {x,z} = (job==="mill" ? doc.mission : doc.mission.second).origin;
+    for (const a of [-1, 1]) for (const obstacle of doc.entities) {
+      // Tree and stone collections span 40 m cells, not continuous walls.
+      if (obstacle.kind!=="block" || obstacle.look==="fixture" || obstacle.parts) continue;
+      const {w,d,rotation=0}=obstacle;
+      const along=Math.abs(Math.sin(rotation))>.5;
+      for (const [dx,z0,z1,r] of [[9,4.8,9.85,.73],[9,7.25,10.35,2.085],[10.45,5.1,6.46,.68]]) {
+        const side=Math.abs(obstacle.x-x-a*dx)-r-(along?d:w)/2;
+        const end=Math.abs(obstacle.z-z-(z0+z1)/2)-(z1-z0)/2-(along?w:d)/2;
+        assert.ok(Math.max(side,end)>=0,`${seed} ${job} ${a} ${obstacle.look} at ${obstacle.x},${obstacle.z}`);
+      }
+    }
+  }
+});
+
 test("field movement blocks only deep water above the drawn ground, including after world transfer", () => {
   const width = 20, depth = 20, resolution = 2, outskirts = 4;
   const doc = { width, depth, terrain: { resolution, outskirts }, spawn: { x: 0, z: 8 } };

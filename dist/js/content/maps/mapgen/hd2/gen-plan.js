@@ -173,8 +173,6 @@ export function step2(map, S) {
 // ---------------------------------------------------------------- step 3: stamps
 function transformStamp(tplId, cx, cy, quarter, mirror) {
   const tpl = TEMPLATES[tplId];
-  if (!tpl.rows) return { ...tpl, type: tplId, cx, cy, quarter, mirror, grid: [], stores: [],
-    x0: Math.round(cx - tpl.w), y0: Math.round(cy - tpl.h), R: Math.max(tpl.w, tpl.h) * STAMP_CELL * .54 };
   const grid = rotateRows(tpl.rows, quarter, mirror);
   const h = grid.length, w = grid[0].length;
   const x0 = Math.round(cx - w), y0 = Math.round(cy - h), stores = [];
@@ -182,8 +180,8 @@ function transformStamp(tplId, cx, cy, quarter, mirror) {
     stores.push([x0 + (i + .5) * STAMP_CELL, y0 + (j + .5) * STAMP_CELL]);
   return {
     type: tplId, kind: tpl.kind, label: tpl.label, floor: tpl.floor, flat: tpl.flat,
-    cx, cy, quarter, mirror, w, h, grid, shelf:tpl.shelf, tier:tpl.tier, rise: tpl.rise, keep: tpl.keep, wire: tpl.wire,
-    lanes: mirror ? tpl.lanes?.map(lane=>lane.map(([x,z])=>[-x,z])) : tpl.lanes,
+    cx, cy, quarter, mirror, w, h, grid, grade:tpl.grade, shelf:tpl.shelf, tier:tpl.tier, rise: tpl.rise, keep: tpl.keep, wire: tpl.wire,
+    beats: tpl.beats, lanes: mirror ? tpl.lanes?.map(lane=>lane.map(([x,z])=>[-x,z])) : tpl.lanes,
     x0, y0, stores,
     R: 0.5 * Math.max(w, h) * STAMP_CELL * 1.08,
   };

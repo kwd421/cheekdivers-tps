@@ -1,6 +1,7 @@
 // Barracks share the host population, placement and cover records. A
 // departure is finite. No signal call is registered for a replacement.
 import { groundDistance } from "../../engine/areas.js";
+import { Navigation } from "../../engine/game/navigation.js";
 import { combatEvent, combatId } from "../simulation/combat-events.js";
 import { enemySpawnSite, enemySpawnClear } from "./spawn-placement.js";
 
@@ -21,7 +22,7 @@ export function barracks(combat, records) {
   const close=d=>ai.activePlayers.some(p=>groundDistance(d,p.position)<radius);
   function free(d, member) {
     const site=enemySpawnSite(ai.world,waves.placement(member),d.x+.83*d.s,d.z+.83*d.c);
-    return site && enemySpawnClear(site,ai.players,ai.enemies) && site.position;
+    return site && enemySpawnClear(site,ai.players,ai.enemies) && site;
   }
   return dt=>{
     elapsed+=dt;
@@ -55,23 +56,40 @@ export function barracks(combat, records) {
       return;
     }
     const {record,x,z,s,c,next,group}=file;
-    if (record.disabled || open<.65 || !close(file)) { waves.departing=0; file=null; return; }
-    const member=members[next], start=free(file,member);
+    if (record.disabled || open<1.05 || !close(file)) { waves.departing=0; file=null; return; }
+    const member=members[next], exit=free(file,member);
     // A shield bearer can pause at the sill. Keep the queue inside until it clears.
-    if (!start) return;
+    if (!exit) return;
     // Fan away from the actual sill into the work yard. Never relocate a
     // blocked spawn to the other side of a wall or behind a diver.
-    let end;
-    for (const side of [next%2 ? 4 : -4,0,next%2 ? -4 : 4]) {
+    const start=exit.position;
+    const nav=new Navigation(ai.world,{radius:exit.radius,height:exit.height,canOpenDoors:true});
+    const flank=next%2 ? 1 : -1;
+    let end,stepX,stepZ;
+    for (const offset of next<2 ? [5.8,4,0,-4] : [2.9,4,0,-2.9,-4]) {
+      const side=flank*offset;
       for (const range of [10+next*2,6,3]) {
         const gx=x+range*s+side*c, gz=z+range*c-side*s;
-        if (enemySpawnSite(ai.world,waves.placement(member),gx,gz)) {end=[gx,gz]; break;}
+        if (!nav.segment(start,{x:gx,z:gz})) continue;
+        // Clear the threshold before stopping to fire. The stride follows
+        // the checked path, and may not end inside a player or shield.
+        const stride=1.56/Math.hypot(gx-start.x,gz-start.z);
+        stepX=(gx-start.x)*stride;
+        stepZ=(gz-start.z)*stride;
+        if(!enemySpawnClear({...exit,position:{x:start.x+stepX,z:start.z+stepZ}},ai.players,ai.enemies)) continue;
+        end=[gx,gz];
+        break;
       }
       if (end) break;
     }
-    if (!end) { waves.departing=0; file=null; return; }
+    if (!end) return;
     const actor=ai.spawn({ ...member, group, points:[[start.x,start.z],end],
-      arrival:{height:0,descent:.42,exitX:start.x,exitZ:start.z,dx:1.49*s,dz:1.49*c}});
+      arrival:{height:0,descent:.84,exitX:start.x,exitZ:start.z,dx:1.49*s,dz:1.49*c,stepX,stepZ}});
+    // The sill is a one-way entry. Patrol the outer part of the cleared
+    // leg so the second file can leave even in a narrow court.
+    const back=actor.route.points[0];
+    back.x+=(end[0]-back.x)*.78;
+    back.z+=(end[1]-back.z)*.78;
     actor.startPatrol(0);
     // A blocked sill or a retreat pauses the same team inside this house.
     waves.departing--;

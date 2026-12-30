@@ -291,6 +291,7 @@ test("a workshop can be breached by successive blasts without consuming the road
     { w:1,h:1,x0:299,y0:343,cx:300,cy:345,grid:[["O"]] },
   ] });
   const blocks=field.of("block"), bay=blocks.find(p=>p.look==="service");
+  assert.ok(Number.isFinite(bay.rotation));
   assert.equal(blocks.find(p=>p.look==="relay").breakable,undefined);
   const sim=await raid(t,{ id:"shoulder-random", players:[{},{},{},{}], colliders:blocks.map(p=>({...p,kind:p.look})) });
   const record=sim.combat.cover.breakables.find(b=>b.breakable.id===bay.id);
@@ -316,7 +317,8 @@ async function quarters(t, rotation=0,players) {
   const sim=await raid(t,{id:"shoulder-random",players,colliders:[{...site,kind:site.look,rotation}]});
   const r=sim.combat.cover.breakables.find(b=>b.breakable.door);
   assert.deepEqual(r.breakable.door,{u:3.645,v:3});
-  assert.ok(r.breakable.wreck.blast);
+  assert.equal(r.breakable.collapse, "building");
+  assert.equal(r.breakable.wreck, undefined, "the bay cannot trigger a vehicle explosion");
   return {sim,r};
 }
 
@@ -351,9 +353,15 @@ test("a hand grenade clears the open sash, keeps its fuse, and bursts inside a r
   for(let i=6;i<61;i++) sim.step(dt);
   assert.equal(ball.current.y,ball.landed.y);
   assert.ok(!r.disabled);
-  const bursts=[];
-  for(let i=0;i<25;i++) bursts.push(...types(sim.step(dt),"grenade.explode").map(e=>e.c.look));
-  assert.equal(bursts.filter(look=>look==="wreck").length,1);
+  const collapses=[],bursts=[];
+  for(let i=0;i<25;i++) {
+    const frame=sim.step(dt);
+    collapses.push(...types(frame,"cover.hide").map(e=>e.d));
+    bursts.push(...types(frame,"grenade.explode").map(e=>e.c.look));
+  }
+  assert.equal(collapses.length,1);
+  assert.ok(collapses[0]>0,"a blast carries its pressure onto the break event");
+  assert.ok(!bursts.includes("wreck"));
   assert.ok(r.disabled && sim.query.canStand(r.x,r.z,.5));
 });
 
@@ -367,7 +375,8 @@ test("a second explosive through the window drops the first grenade with the sil
   const direct={x:r.x-2.58,y:1.87,z:r.z+r.d/2};
   const frame=sim.step(dt,undefined,[],()=>g.explode(direct,{radius:2.5,damage:175,tier:3,falloff:false}));
   assert.ok(r.disabled);
-  assert.equal(types(frame,"grenade.explode").filter(e=>e.c.look==="wreck").length,1);
+  assert.equal(types(frame,"cover.hide").length,1);
+  assert.equal(types(frame,"grenade.explode").filter(e=>e.c.look==="wreck").length,0);
   for(let i=0;i<56;i++) sim.step(dt);
   assert.ok(ball.current.y<r.minY+.1 && ball.fuse>0);
   for(let i=0;i<32;i++) assert.ok(!types(sim.step(dt),"grenade.explode").some(e=>e.c.look==="wreck"));

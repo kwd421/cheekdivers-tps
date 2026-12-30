@@ -9,5 +9,7 @@ export const FALL_PUSH = Object.freeze({
   shot: Object.freeze({ kind: "shot", speed: 1.6, lift: 0.15, where: "chest" }),
   melee: Object.freeze({ kind: "melee", speed: 2.5, lift: 0.25, where: "chest" }),
   blast: Object.freeze({ kind: "blast", speed: 8, lift: 0.6, where: "all", tip: 0.5 }),
+  // The rail catches the torso while the upper body keeps going.
+  deck: Object.freeze({ kind: "blast", speed: 5.4, lift: .09, where: "head", tip: -.68 }),
   ram: Object.freeze({ kind: "ram", speed: .85, lift: .36, where: "all", tip: 0.5 }),
 });

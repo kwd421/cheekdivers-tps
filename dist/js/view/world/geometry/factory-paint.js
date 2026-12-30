@@ -1,3 +1,4 @@
+import { COATINGS } from "./garrison-paint.js";
 import { YARD, metalPlates, BASE_WEAR, FOLDED_FACE, PLANT_WEAR } from "./factory-weather.js";
 import * as THREE from "three";
 import { canvasTexture } from "../../../engine/world/materials.js";
@@ -144,6 +145,7 @@ function instrumentSheet(c) {
 
 export { YARD } from "./factory-weather.js";
 const finishes = new Map([
+  ...COATINGS,
   [[FRAME, DEEP], .875],
   // Painted drive wheels, fascia and valance. Preserve the red of the
   // moving controls rather than applying the cast concrete finish.
@@ -182,7 +184,7 @@ export function factoryFinish(instanced = false) {
         vec2 local = (fract(uv)-.25) / .47;
         bool side = max(abs(normal.x),abs(normal.z)) > .96;
         float height = saturate(position.y * 100. / max(1.,floor(uv.y)));
-        vMapUv = vec2(!post && side && coat == .25 ? 0. : coat, coat == 2. ? step(0.,local.y) : height);
+        vMapUv = vec2(!post && side && coat == .25 ? 0. : coat, coat > 1.5 && coat < 2.5 ? step(0.,local.y) : height);
         if (animeRealism && side) {
           // Signed distance from centre and half extents, in metres.
           // Posts use fractional face coordinates, even at tapered ends.
@@ -440,6 +442,7 @@ export function factoryFinish(instanced = false) {
           room += vec3(.83,.72,.54)*lamp*nearPane;
           float coat = .29 + .56*fresnel - blinds*shadeBlade*.11;
           vec3 pane = mix(room,glass,coat) + outgoingLight * (.28+.22*fresnel);
+          if (finish>2.1) pane = pane*vec3(.9,.64,.89)+diffuseColor.rgb*(.15+.29*lamp);
           outgoingLight = pane*(.14+.86*trim)*(.31+.69*shade);
         } else if (finish > 1.5 && finish < 2.5) {
           vec3 reflected = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
@@ -451,12 +454,12 @@ export function factoryFinish(instanced = false) {
           float ceiling = 1. - smoothstep(.018,.066,abs(depth-.78));
           vec3 room = diffuseColor.rgb * (.18 + .5*(1.-h)) * (1.-.44*nearPane*(1.-beam));
           room += vec3(.64,.86,1.) * ceiling * (1.-smoothstep(.23,.32,bay))*nearPane;
-          // ELF 11. Cooler tree line below a broad cyan sky, partly
-          // occluded by the lintel. Small reflections fade before the pane.
+          // Clear or smoked glazing, with the same exterior reflection.
           float sky = smoothstep(-.11,.34,reflected.y + .49*(h-.5) + .16*(patina.x-.5));
           float glint = abs(fract(.31*u - .22*h + .32*(reflected.x-reflected.z))-.5);
           float gleam = 1.-smoothstep(.02,.105,glint);
           vec3 pane = room + .77*mix(vec3(.021,.227,.184),vec3(.266,.839,.896),sky);
+          if (finish>2.1) pane = pane*vec3(.69,.306,.483)+diffuseColor.rgb*(.18+.33*ceiling);
           pane += (.09+.29*sky)*gleam*nearPane + .24*fresnel;
           pane *= .47 + .53*smoothstep(.06,.28,min(h,1.-h));
           outgoingLight = mix(outgoingLight,pane,.55+.3*toonKeyU);

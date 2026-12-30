@@ -33,8 +33,8 @@ export const populationMethods = {
     this.nearActors = new SpatialCandidates();
     // mates: how many of them, first in the list, are enemies (the players,
     // ordered after them, are not crowd mates: route-follower.js spotTaken).
-    this.neighborPositions = Object.assign([], { mates: 0 });
     this.neighborActors = [];
+    this.neighborPositions = Object.assign([], { mates: 0, actors: this.neighborActors });
     this.byActorOrder = (a, b) => this.actorOrder.get(a) - this.actorOrder.get(b);
   },
   indexActor(actor, index) {

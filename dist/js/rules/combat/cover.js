@@ -2,7 +2,7 @@ import { combatEvent, combatId, wreckEvent } from "../simulation/combat-events.j
 import { intersectVolumeSegmentT } from "../../engine/lib/geometry/volume-query.js";
 import { contains, localPoint } from "../../engine/lib/geometry/rotated-rect.js";
 import { barracks } from "../ai/barracks.js";
-import { BALL, GRAVITY } from "../simulation/grenade-rules.js";
+import { BALL, GRAVITY, blastDamage, blastPushScale } from "../simulation/grenade-rules.js";
 
 // Cover, as in Escape from Duckov (user, 2026-11-02). Within COVER_NEAR of a
 // sandbag wall (collider kind "cover") the player is behind it: the wall rims
@@ -154,8 +154,15 @@ export class CoverSystem {
     point.y=Math.max(floor,point.y-p.speed*dt);
     if (point.y===floor) p.speed=0;
   }
+  // Scale the debris front by both blast reach and pressure at the wall.
+  // Replicate that one value with the break, independent of frame rate.
+  blast(r, center, shell, distance, reach) {
+    const pressure = r.breakable?.collapse === "building" ?
+      Math.sqrt(reach * (shell.pushSpeed ?? reach)) * blastPushScale(distance, shell, this.combat.damage.staggerRule?.blast) : undefined;
+    return this.damage(r, blastDamage(distance, shell), "blast", shell, center, pressure);
+  }
   // Returns true when this damage brought the cover down.
-  damage(r, amount, how = "shot", shell, from, ramSpeed) {
+  damage(r, amount, how = "shot", shell, from, impactSpeed) {
     if (r.disabled || r.hp <= 0 || r.invulnerabilityLeft > 1e-8 || !(amount > 0)) return false;
     const by = r.breakable?.by;
     if (by && !(Array.isArray(by) ? by.includes(how) : by === how)) return false;
@@ -171,23 +178,21 @@ export class CoverSystem {
     // Send one local side with the authoritative break. A moving driver
     // is already through the frame when another screen receives the event.
     const side = from && r.breakable?.collapse ? (this.local(r, from).v > 0 ? -1 : 1) : undefined;
-    this.disable(r, side, false, ramSpeed);
+    this.disable(r, side, false, impactSpeed);
     if (r.breakable) {
       if (r.breakable.cue) this.combat?.ai?.audio?.cue?.(r.breakable.cue, { at: { x:r.x, y:r.minY + 1, z:r.z } });
       // An expired or empty sentry goes straight to disable(), silently.
       if (r.breakable.wreck?.blast && this.combat) {
-        // The lower bay bursts under the roof. Keep the embers on the
-        // slab when the walls give way, including on a tall workshop.
-        const y=r.breakable.collapse==="building" ? r.minY+.86 : (r.minY+r.maxY)/2;
+        const y=(r.minY+r.maxY)/2;
         wreckEvent(this.combat, {x:r.x,y,z:r.z},r.minY,r.breakable.wreck,shell);
       }
     }
     return true;
   }
-  disable(r, side, spent = false, ramSpeed) {
+  disable(r, side, spent = false, impactSpeed) {
     r.disabled = true;
     // Cached projectile traces re-read the static world.
     this.world.staticRevision++;
-    combatEvent(this.combat, "cover.hide", combatId(this.combat, r), side, spent, ramSpeed);
+    combatEvent(this.combat, "cover.hide", combatId(this.combat, r), side, spent, impactSpeed);
   }
 }

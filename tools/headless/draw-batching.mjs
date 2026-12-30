@@ -142,25 +142,16 @@ async function measure(shots) {
   }
   async function fight() {
     const waves = ai.patrolWaves;
-    let lane;
-    const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-    for (let x = -55; x <= 55 && !lane; x += 5)
-      for (let z = -55; z <= 55 && !lane; z += 5)
-        for (const [dx, dz] of directions) {
-          const floor = query.floorHeightAt(x, z);
-          if (Array.from({ length: 13 }, (_, i) => i - 2).every(d =>
-            query.canStand(x + dx * d, z + dz * d, .65) &&
-            Math.abs(query.floorHeightAt(x + dx * d, z + dz * d) - floor) < .3)) {
-            lane = { at: [x, z], dx, dz };
-            break;
-          }
-        }
-    req(lane, "No clear combat lane");
+    // Fixed seed and sightline. The first walkable strip can already have
+    // 30 active defenders, leaving fewer than the required 13 free slots.
+    const x = -25, z = 10, dx = 0, dz = 1, floor = query.floorHeightAt(x, z);
+    for (let d = -2; d <= 10; d++)
+      req(query.canStand(x, z + d, .65) && Math.abs(query.floorHeightAt(x, z + d) - floor) < .3,
+        "Pinned combat lane is obstructed");
     const before = serial();
-    const { at: [x, z], dx, dz } = lane;
     raid.context.run(() => {
       const player = raid.player;
-      player.place(x, query.floorHeightAt(x, z), z);
+      player.place(x, floor, z);
       player.cancelPath();
       for (const enemy of ai.enemies) ai.freeze(enemy, true);
       // Pin four patrol slots and three drone slots from this field's roster.

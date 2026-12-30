@@ -106,10 +106,29 @@ export function seeShadowProxies(shadowCamera, camera) {
   shadowCamera.layers.mask = camera.layers.mask | (1 << SHADOW_LAYER);
 }
 
+// Intersect the path of an offscreen caster, swept along the sunlight,
+// with the six extended camera planes. No terrain-height assumption or
+// distance cutoff. A shadow across a valley must survive both.
+export function shadowReaches(view, sphere, sun) {
+  const e = sun.matrixWorld.elements;
+  let enter = 0, exit = Infinity;
+  for (let i = 0; i < 6; i++) {
+    const plane = view.planes[i], normal = plane.normal;
+    const depth = plane.distanceToPoint(sphere.center) + sphere.radius + .5;
+    const towardLight = normal.x * e[8] + normal.y * e[9] + normal.z * e[10];
+    if (towardLight > 0) exit = Math.min(exit, depth / towardLight);
+    else if (towardLight < 0) enter = Math.max(enter, depth / towardLight);
+    else if (depth < 0) return false;
+    if (enter > exit) return false;
+  }
+  return true;
+}
+
 // A live batch has one set of streaming attributes shared by both draws.
 // Keep the sun's members first, in order, so its depth draw can skip the
 // distant suffix. Only the designated camera uses that shorter range.
 export function liveShadowRange(mesh, tail) {
+  const layers = mesh.layers.mask;
   let sun = null, count = 0, full = 0;
   mesh.onBeforeShadow = (renderer, object, camera, shadowCamera) => {
     full = mesh.count;
@@ -119,14 +138,21 @@ export function liveShadowRange(mesh, tail) {
   return (camera, records, n) => {
     sun = camera;
     count = n;
+    mesh.layers.mask = layers;
     // See-through draws need their own back-to-front order.
     if (!sun || mesh.material.transparent) return;
     count = 0;
+    let inCamera = false;
     for (let i = 0; i < n; i++) {
       const item = records[i];
+      inCamera ||= item.inCamera;
       if (item.inSun) records[count++] = item;
       else tail.push(item);
     }
+    // A whole batch behind the camera can still cast into the view.
+    // Keep it on the sun's layer without drawing it a second time in colour.
+    if (!inCamera && (sun.layers.mask & layers) && sun.layers.isEnabled(SHADOW_LAYER))
+      mesh.layers.set(SHADOW_LAYER);
     for (let i = 0; i < tail.count; i++) records[count + i] = tail.items[i];
     tail.clear();
   };

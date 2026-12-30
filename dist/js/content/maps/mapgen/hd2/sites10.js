@@ -1,7 +1,7 @@
 // A plot reserves room for a building and its approaches. It never supplies
 // the height of surrounding terrain. Grade the actual rotated footprint
 // once, after erosion, together with the smaller outposts and supply stops.
-import { N, MISSION_R, radial, mulberry32, clamp, lerp, smoothstep, edt } from "./util.js";
+import { N, MISSION_R, radial, mulberry32, clamp, lerp, smoothstep, edt, blur } from "./util.js";
 import { STAMP_CELL, visitParts } from "./stamps.js";
 
 // Both objectives are independent, so either may be the first or last stop.
@@ -55,66 +55,70 @@ export function gatesOf(s) {
   return gates;
 }
 
-// Keep only the machinery and the truck's loading floor level. A service
-// ridge carries the upper gallery past one side of the works. The downhill
-// approach drops away beyond the freight bend. The land on either side of
-// the route determines how far the shoulder projects into the meadow.
-function siteRelief(s, noise, x0, y0, width, rows, H) {
-  const ground=new Float32Array(width*rows);
+// Cut the traffic grades first, then lay the rigid pads on them. Adjacent
+// pads share the available headroom. Otherwise each building would drag
+// the next one's roadway up to a different level, even at the same gate.
+function siteRelief(s, x0, y0, width, rows) {
   const cx=s.x0+s.w-x0, cy=s.y0+s.h-y0;
-  const tilt=noise(s.cx*.012,s.cy*.012);
-  // Include the rear wall of the market and the outer footing of the press.
-  const apronEdge=(x,z)=>Math.max(Math.abs(x)-16.5,Math.abs(z)-14.5);
-  function lift(x,z) {
-    const grain=noise((x+s.cx)/19,(z+s.cy)/16);
-    if (s.mirror) x=-x;
-    if (s.keep) {
-      // One shoulder follows the line of the quarters, the other side
-      // drops behind the workshop. Keep the working area and lorry flat.
-      const high=1-smoothstep(-34,-9,z+.27*x+grain*2.3);
-      const west=1-smoothstep(-46,-18,x-.5*z);
-      const dock=smoothstep(14,38,x-.24*z)*(1-smoothstep(10,34,Math.abs(z-5)));
-      const arc=1-smoothstep(8,27,Math.abs(x-6-.29*z));
-      const ramp=smoothstep(12,53,z+4*tilt);
-      const yard=3.45*high+1.4*west-3.85*dock-(3.5+.8*tilt)*ramp;
-      const slope=yard+1.3*grain-1.7*smoothstep(14,37,-x)*smoothstep(3,26,z);
-      return s.keep+lerp(slope,-3.55*ramp,arc*ramp)*smoothstep(.4,13,apronEdge(x,z));
-    }
-    const ridge=1-smoothstep(-24,5,z+.69*x+grain*4);
-    return smoothstep(.4,13,apronEdge(x,z))*((s.shelf+1.65)*ridge-1.94+1.45*grain);
+  const ground=new Float32Array(width*rows), pads=[];
+  const ramp=(near,far,x)=>clamp((x-near)/(far-near),0,1);
+  let [rise,dx,dz,edge,run]=s.grade ?? [];
+  if (s.grade) {
+    if (s.mirror) dx=-dx;
+    for(let j=0;j<s.quarter;j++) [dx,dz]=[-dz,dx];
+    run=Math.max(run,rise*Math.hypot(dx,dz)/.285);
   }
-  for (let j=0;j<rows;j++) for (let i=0;i<width;i++)
-    {
-      const x=i+.5-cx, z=j+.5-cy;
-      const outside=apronEdge(x,z)-.5;
-      const blend=smoothstep(0,22,outside)*.31;
-      const edge=H[(y0+j)*N+x0+i]-s.baseH;
-      const desired=lift(x,z);
-      ground[j*width+i]=desired+clamp(edge-desired,-5,5)*blend;
+  function lift(x,z) {
+    if (s.grade) return rise*(ramp(-run/2,run/2,x*dx+z*dz-edge)-.45);
+    if (s.mirror) x=-x;
+    if(s.keep) {
+      // Command spine high on the north. Service road steps down to the
+      // pump court, another road descends to the south checkpoint.
+      const north=3.37*ramp(15,29,-z);
+      const west=1.87*ramp(18,32,-x);
+      const docks=2.93*ramp(17,31,x)*ramp(22,5,-z);
+      return s.keep+Math.max(north,west*ramp(27,8,z))-Math.max(docks,3.18*ramp(16,29,z));
     }
-  // Cut a real footing beneath each building. Use a feather on bare ground
-  // only; blending across an earlier sill would float the door or its roof.
-  const fixed=new Uint8Array(ground.length);
+    const north=Math.max(ramp(15,24,-z),.47*ramp(17,25,-x));
+    return (s.shelf-.12)*north-1.78*Math.max(ramp(15,23,z),.73*ramp(17,24,x));
+  }
+  if(!s.grade) pads.push({x:cx,y:cy,w:16.5,d:14.5,h:s.keep??0});
   visitParts(s,(ch,i,j,w,d)=>{
-    if (ch==="=" || ch==="c" || ch==="s") return;
+    if(ch==="=" || ch==="c" || ch==="s") return;
     const x=s.x0+i*STAMP_CELL-x0+w, y=s.y0+j*STAMP_CELL-y0+d;
-    const level=ground[y*width+x];
-    for (let dz=-d-5;dz<d+5;dz++) for (let dx=-w-5;dx<w+5;dx++) {
-      const k=(y+dz)*width+x+dx;
-      if (fixed[k]) continue;
-      const gap=Math.hypot(Math.max(0,Math.abs(dx+.5)-w),Math.max(0,Math.abs(dz+.5)-d));
-      let shoulder=1-smoothstep(.75,4.9,gap);
-      if (gap>.75) {
-        // Stop the embankment of the next shed at the machine apron.
-        // The right-hand footing of the broadcast tower reaches 15.6 m.
-        const edge=apronEdge(x+dx+.5-cx,y+dz+.5-cy);
-        shoulder*=smoothstep(0,1.7,edge);
-      }
-      ground[k]=lerp(ground[k],level,shoulder);
-      if (gap<.75) fixed[k]=1;
-    }
+    // Reserve the whole working span at a boom. The vehicle's wheels
+    // cross the line together, even at the toe of an approach ramp.
+    // Retaining panels have a buried plinth. Let the apron climb
+    // around their foot instead of levelling an entire run of wall.
+    const lip=ch==="A"?1.42:ch==="J"||ch==="S"?-.72:ch==="l"?-.11:.5;
+    pads.push({x,y,w:w+lip,d:d+lip,h:lift(x-cx,y-cy)});
   });
-  return ground;
+  // Only open ground can carry a grade. A line of adjoining foundations
+  // consumes the entire run even if the first and last are far apart.
+  const gaps=pads.map(a=>pads.map(b=>.30*Math.hypot(
+    Math.max(0,Math.abs(a.x-b.x)-a.w-b.w),Math.max(0,Math.abs(a.y-b.y)-a.d-b.d)
+  )));
+  for(let k=0;k<pads.length;k++) for(const row of gaps)
+    for(let j=0;j<row.length;j++) row[j]=Math.min(row[j],row[k]+gaps[k][j]);
+  // Hold the mission floor fixed, then fit the other pads in plan order.
+  for(let i=1;i<pads.length;i++) for(let j=0;j<i;j++) {
+    const h=pads[j].h, gain=gaps[i][j];
+    pads[i].h=clamp(pads[i].h,h-gain,h+gain);
+  }
+  for(let j=0;j<rows;j++) for(let i=0;i<width;i++)
+    ground[j*width+i]=lift(i+.5-cx,j+.5-cy);
+  for(const {x,y,w,d,h} of pads) {
+    const left=Math.max(0,Math.floor(x-w-13)), right=Math.min(width,x+w+13);
+    for(let j=Math.max(0,Math.floor(y-d-13));j<Math.min(rows,y+d+13);j++) {
+      const v=Math.max(0,Math.abs(j+.5-y)-d);
+      for(let i=left;i<right;i++) {
+        const u=Math.max(0,Math.abs(i+.5-x)-w), r=.30*Math.sqrt(u*u+v*v);
+        const k=j*width+i;
+        ground[k]=clamp(ground[k],h-r,h+r);
+      }
+    }
+  }
+  return blur(ground,width,rows,1);
 }
 
 export function gradeStamps(map, H, nz) {
@@ -144,7 +148,7 @@ export function gradeStamps(map, H, nz) {
     const dist = edt(mask, w, y1 - y0);
     // Cut and fill more gradually where the footprint spans a hillside.
     // Let the original soil reappear earlier on flatter ground.
-    const relief = (s.keep || s.shelf) && siteRelief(s,nz.noise,x0,y0,w,y1-y0,H);
+    const relief = (s.grade || s.keep || s.shelf) && siteRelief(s,x0,y0,w,y1-y0);
     const run = s.keep ? 32 : clamp(10 + 2.1 * (high - low), s.rise ? 21 : 12, 25);
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const k = y * N + x, d = dist[(y - y0) * w + x - x0];

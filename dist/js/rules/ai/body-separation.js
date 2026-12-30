@@ -109,7 +109,7 @@ export class BodySeparation {
     const r = this.reach + (this.enemies[j].chassis?.reach ?? scaledBody(this.enemies[j])?.radius ?? SPACING / 2);
     return dx * dx + dz * dz < r * r;
   }
-  index(enemies) {
+  index(enemies, dt, budgets) {
     const n = enemies.length, space = this.space;
     this.enemies = enemies;
     if (this.start.length < n * 2) {
@@ -117,8 +117,13 @@ export class BodySeparation {
       this.start = new Float64Array(capacity * 2);
       this.budgets = new Float32Array(capacity);
     }
+    budgets ??= this.budgets;
     for (let i = 0; i < n; i++) {
       const e = enemies[i], p = e.position;
+      // A charging guard can close faster than the walking correction
+      // can undo. Pay for that step on the runner, not a planted neighbour.
+      const step = e.forced?.down ? e.forced.speed : e.actualMovementSpeed;
+      budgets[i] = dt * (1.5 + Math.min(4.5, step ?? 0));
       if (e.chassis) {
         if (e.alive) settleChassis(e);
         else detachChassis(e);
@@ -133,9 +138,8 @@ export class BodySeparation {
   }
   // budgets: each body's push left this frame (Float32Array, one per enemy).
   run(enemies, dt, budgets) {
-    this.index(enemies);
+    this.index(enemies, Math.max(0, dt), budgets);
     budgets ??= this.budgets;
-    budgets.fill(Math.max(0, dt) * 1.5, 0, enemies.length);
     const n = enemies.length, list = this.candidates, s = this.start;
     this.wide = false;
     for (let i = 0; i < n; i++) {

@@ -60,11 +60,11 @@ export class CoverView {
       combat?.ai?.audioView?.cue?.("plant:open",this.sound);
     }
   }
-  hide(record, side = 1, spent = false, ramSpeed, combat) {
+  hide(record, side = 1, spent = false, impactSpeed, combat) {
     const object = record?.object;
     if (!object) return;
     if (object.fallApart) {
-      if (object.fallApart(side, ramSpeed)) {
+      if (object.fallApart(side, impactSpeed)) {
         this.opening.delete(object);
         this.particles=combat?.grenades?.view?.fx?.particles;
         this.audio=combat?.ai?.audioView;
@@ -93,6 +93,25 @@ export class CoverView {
       }
       this.particles?.dust(p,undefined,wire ? 2 : 5);
       if (!wire) this.particles?.fragments(p,2,p.y);
+    }
+  }
+  // Push from the actual footprint on all four faces. The last wave
+  // rises in the middle when the unsupported roof hits the floor.
+  collapse(object, w, d, side, power, stage) {
+    if (!this.particles?.crush) return;
+    const floor=this.mapRoot.userData.groundSurfaceHeight, p=this.contact;
+    const m=object.matrixWorld.elements;
+    const count=Math.min(18,Math.ceil((w+d)*(stage===1?1.13:.58))+3);
+    const radius=stage===0?.443:stage===1?.482:.265;
+    const force=power*(stage===0?.63:stage===1?1:.74);
+    for(let i=0;i<count;i++) {
+      // Walk a rectangle, giving long runs proportionally more vents.
+      const t=(w+d)*2*(i+.21+.58*Math.random())/count;
+      const k=t<w+d ? 1 : -1, v=k>0 ? t : t-w-d;
+      const x=k*(v<w ? v/w*2-1 : 1), z=k*side*(v<w ? -1 : (v-w)/d*2-1);
+      p.set(x*w*radius,0,z*d*radius).applyMatrix4(object.matrixWorld);
+      if(floor) p.y=floor(p.x,p.z);
+      this.particles.crush(p,m[0]*x+m[8]*z,m[2]*x+m[10]*z,force,stage);
     }
   }
   // Borrow a hidden model until the host commits a placement. A rejected

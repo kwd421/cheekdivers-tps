@@ -4,7 +4,7 @@ import { KNOCK_SECONDS, runOverHeading } from "../simulation/knock.js";
 import { GRAVITY } from "../simulation/grenade-rules.js";
 import { FALL_PUSH } from "../../content/combat/fall-push.js";
 import { recordFallPush } from "../simulation/fall-push.js";
-import { shoveVehicle } from "./vehicle-drive.js";
+import { chassisPoint, shoveVehicle } from "./vehicle-drive.js";
 
 // The chassis is solid at a crawl. Once it becomes a trigger it bumps a
 // walker on entry, or throws them at spec.runOver.from. Only riders are
@@ -52,8 +52,15 @@ export const vehicleTouchMethods = {
     const body = this.ramBox ||= {};
     const records = this.ramCells ||= new Set();
     records.clear();
-    const { x, z, minY, maxY, angle, w, d } = v.collider;
-    Object.assign(body, { minY, maxY, angle, w, d });
+    const { minY, maxY, angle, w, d } = v.collider;
+    // The model origin is on the road. On a downhill run the bumper
+    // projects past that footprint and Jolt can stop it a step early.
+    // Sweep the union of the two horizontal footprints from the road
+    // to the top of the bumper. Include the bed when reversing uphill.
+    const reach=Math.min(1.1,maxY-minY);
+    const { x, z } = chassisPoint(v, 0, reach*.5, 0, this.ramCenter ||= {});
+    Object.assign(body, { minY, maxY, angle, w:w+reach*Math.abs(Math.sin(v.roll||0)),
+      d:d+reach*Math.abs(Math.sin(v.pitch||0)) });
     this.query.nearbyCells(x, z, (w + d) / 2 + Math.abs(dx) + Math.abs(dz), records);
     let hit = 0;
     for (const r of records) {

@@ -3,11 +3,11 @@ import * as THREE from "three";
 import { prepareStreamingAttribute, uploadStreamingPrefix } from "./effect-batch.js";
 
 import { instanceAppearance } from "./instance-appearance.js";
-import { supportsInstanceShader } from "./instance-shader.js";
+import { instanceTransform, supportsInstanceShader } from "./instance-shader.js";
 import { lookMaterial, releaseLook, writeInstanceLook } from "./instance-look.js";
 import { InstancedSkin, instanceSkinSize, skinCapacity } from "./actors/instanced-skin.js";
 import { isFixedWorldBranch } from "../core/static-world.js";
-import { liveShadowRange } from "./shadow-proxy.js";
+import { liveShadowRange, shadowReaches } from "./shadow-proxy.js";
 
 const white = new THREE.Color(1, 1, 1);
 const billboard = new THREE.PlaneGeometry(1, 1);
@@ -71,21 +71,6 @@ function instanceAttribute(size, capacity, name) {
   const attribute = prepareStreamingAttribute(new THREE.InstancedBufferAttribute(new Float32Array(size * capacity), size));
   attribute.name = name;
   return attribute;
-}
-
-// Instance normals use orthogonal basis columns. Leave reflected or sheared
-// objects in Three's ordinary path, which also preserves their winding.
-function instanceTransform(matrix) {
-  const e = matrix.elements;
-  if (matrix.determinant() <= 0) return false;
-  for (let a = 0; a < 8; a += 4) for (let b = a + 4; b <= 8; b += 4) {
-    const dot = e[a] * e[b] + e[a + 1] * e[b + 1] + e[a + 2] * e[b + 2];
-    // sqrt, not Math.hypot: hypot's spread arguments allocate per call.
-    const lengths = Math.sqrt((e[a] * e[a] + e[a + 1] * e[a + 1] + e[a + 2] * e[a + 2]) *
-      (e[b] * e[b] + e[b + 1] * e[b + 1] + e[b + 2] * e[b + 2]));
-    if (Math.abs(dot) > 1e-5 * lengths) return false;
-  }
-  return true;
 }
 
 function hasMorphs(geometry) {
@@ -180,7 +165,7 @@ export class LiveInstances {
     inputs[12] = state.exact && material.transparent;
     let record = cached;
     if (!record || !sameInputs(record.inputs, inputs)) {
-      record = { key: inputs.join("/"), inputs: inputs.slice(), geometry, object, receiver, bones, z: 0, inSun: false,
+      record = { key: inputs.join("/"), inputs: inputs.slice(), geometry, object, receiver, bones, z: 0, inSun: false, inCamera: true,
         mask: object.layers.mask, unit: null };
       this.records.set(object, record);
     }
@@ -226,14 +211,23 @@ export class LiveInstances {
     const { object, state, geometry } = record;
     record.inSun = object.castShadow;
     if (!object.material.visible || !state.material.visible || object.layers.mask === 0) return CULLED;
-    if (!object.isSprite && !instanceTransform(object.matrixWorld)) return OWN_DRAW;
+    const shear = state.exact && geometry.userData.instanceShear && !record.bones;
+    if (!object.isSprite && !instanceTransform(object.matrixWorld, shear)) return OWN_DRAW;
+    record.inCamera = true;
     if (!object.frustumCulled) return IN_VIEW;
     if (object.isSprite) return this.frustum.intersectsSprite(object) ? IN_VIEW : CULLED;
     const bounded = object.boundingSphere === undefined ? geometry : object;
     if (!bounded.boundingSphere) bounded.computeBoundingSphere();
     const sphere = this.sphere.copy(bounded.boundingSphere).applyMatrix4(object.matrixWorld);
+    if (shear) sphere.radius *= Math.SQRT2;
     record.inSun = object.castShadow && !!this.shadow?.intersectsSphere(sphere);
-    return this.frustum.intersectsSphere(sphere) || record.inSun ? IN_VIEW : CULLED;
+    record.inCamera = this.frustum.intersectsSphere(sphere);
+    if (!record.inCamera && record.inSun && this.sun && !record.unit && !shadowReaches(this.frustum, sphere, this.sun)) {
+      object.layers.mask = 0;
+      this.suppressed.push(record);
+      return CULLED;
+    }
+    return record.inCamera || record.inSun ? IN_VIEW : CULLED;
   }
 
   // units: actor roots not yet registered (spawn pool samples): their parts
@@ -280,7 +274,7 @@ export class LiveInstances {
       // Exact materials draw through a copy with the instance look
       // (instance-look.js: a flashed or fading member's own values).
       const mesh = new THREE.InstancedMesh(geometry, skin ? skin.material(material, transparent) :
-        exact ? lookMaterial(material, transparent) : data ? material : makeMaterial(material), capacity);
+        exact ? lookMaterial(material, transparent, geometry.userData.instanceShear) : data ? material : makeMaterial(material), capacity);
       mesh.name = "Live instances / " + sourceName(object, geometry);
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
@@ -332,6 +326,7 @@ export class LiveInstances {
     const { projection, frustum, cameraTurn } = this;
     this.frame = (this.frame ?? 0) + 1;
     this.shadow = shadow;
+    this.sun = shadowCamera?.isOrthographicCamera ? shadowCamera : null;
     this.canCast = canCast;
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     cameraTurn.setFromRotationMatrix(camera.matrixWorld);
@@ -347,7 +342,7 @@ export class LiveInstances {
       // A unit's part batches even alone (its unit can then leave three's
       // traversal); a loose singleton keeps Three's own culling.
       const alone = !batch && (!records[0].unit || records[0].state.whole);
-      if (alone && list.count < 2) { list.clear(); continue; }
+      if (alone && list.count < 2 && !(this.sun && records[0].object.castShadow)) { list.clear(); continue; }
       let count = 0;
       for (let i = 0; i < list.count; i++) {
         const record = records[i], seen = this.inView(record);

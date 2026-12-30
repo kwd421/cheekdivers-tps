@@ -20,9 +20,9 @@ export function outdoorLayout(value) {
     rows: of("row"),
     // parts: where the block's own pieces stand (the trees of woods, the stones of stones).
     // y: the height its foot stands at; none: the ground at its middle.
-    blocks: of("block").map(({ x, y, z, w, d, height, look, rotation, color, parts, formation, wire, breakable }) => ({
+    blocks: of("block").map(({ x, y, z, w, d, height, look, rotation, color, parts, formation, wire, breakable, room }) => ({
       x, z, w, d, height, kind: look, ...(y !== undefined && { y }), ...(rotation && { rotation }), ...(color && { color }),
-      ...(parts && { parts }), ...(formation && { formation }), ...(wire && { wire }), ...(breakable && { breakable }),
+      ...(parts && { parts }), ...(formation && { formation }), ...(wire && { wire }), ...(breakable && { breakable }), ...(room && { room }),
     })),
     loot: of("loot").map(({ kind, id, rotation, ...record }) => record),
     notes: of("note").map(({ kind, id, rotation, ...note }) => note),
@@ -37,7 +37,8 @@ export function outdoorLayout(value) {
     patrols: of("enemySpawn").flatMap((e) => Array.from({ length: e.count ?? 1 },
       () => ({ points: pairs(e.patrol?.length ? e.patrol : [e]), role: e.role,
         ...(e.profile && { profile: e.profile }), ...(e.group && { group: e.group }),
-        ...(e.mob && { mob: e.mob }), ...(e.patrolArea && { area: e.patrolArea }) }))),
+        ...(e.mob && { mob: e.mob }), ...(e.patrolArea && { area: e.patrolArea }),
+        ...(e.watch && { watch:e.watch }) }))),
     exits: of("exit").map(({ id, x, z, name, type, requires }) => ({ id, x, z, name, type, ...(requires && { requires }) })),
   };
 }

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { createCanvas } from "@napi-rs/canvas";
 import { LiveInstances } from "../../dist/js/engine/render/live-instances.js";
+import { seeShadowProxies } from "../../dist/js/engine/render/shadow-proxy.js";
 import { registerInstanceCell, registerInstanceDetail, installInstanceDetails, createModelLod, prepareProjectedLods, installProjectedLods } from "../../dist/js/engine/render/model-lod.js";
 import { SpatialInstances } from "../../dist/js/engine/render/spatial-instances.js";
 import { createNameLabel, disposeNameLabels } from "../../dist/js/engine/ui/actors/name-label.js";
@@ -122,9 +123,9 @@ test("ordinary compatible opaque meshes batch during preparation without feature
   assert.deepEqual([a, b, different].map(mesh => mesh.layers.mask), [1, 1, 1]);
 });
 
-// Allet's visor: rigid, with two detail levels that fade into each other.
 test("a live batch draws only its sun casters in that shadow pass and restores the shared draw", () => {
   const scene = new THREE.Scene(), view = camera(), sun = camera(), batches = new LiveInstances(scene);
+  seeShadowProxies(sun, view);
   const shade = { intersectsSphere: ({ center }) => center.x > 0 };
   const sample = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial());
   sample.castShadow = true;
@@ -157,15 +158,27 @@ test("a live batch draws only its sun casters in that shadow pass and restores t
   scene.updateMatrixWorld();
   batches.begin(view, shade, null, sun);
   check(sun, [20]);
+  assert.ok(mesh.layers.test(view.layers));
   batches.end();
+  parts[0].position.x = 21;
+  parts[2].position.x = 22;
+  scene.updateMatrixWorld();
+  batches.begin(view, shade, null, sun);
+  check(sun, [21,20,22]);
+  assert.ok(!mesh.layers.test(view.layers) && mesh.layers.test(sun.layers));
+  batches.end();
+  parts[0].position.x = -3;
+  parts[2].position.x = -2;
   parts[1].position.x = -1;
   scene.updateMatrixWorld();
   batches.begin(view, shade, null, sun);
   check(sun, []);
+  assert.ok(mesh.layers.test(view.layers));
   batches.end();
   batches.dispose();
 });
 
+// Allet's visor: rigid, with two detail levels that fade into each other.
 test("rigid parts with detail levels batch per level and keep the levels' own shadow materials", () => {
   const scene = new THREE.Scene(), batches = new LiveInstances(scene), model = new THREE.Group();
   for (const level of [0, 1]) {

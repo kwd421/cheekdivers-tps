@@ -1,3 +1,4 @@
+import { allowInstanceShader, supportsInstanceShader } from "../../engine/render/instance-shader.js";
 import { setHidden } from "../../engine/ui/core/dom.js";
 import { actorFrame } from "./actor-snapshot.js";
 import { mapFor } from "../../content/campaign/definitions.js";
@@ -190,8 +191,8 @@ ${custom ? "viewColor" : "gl_FragColor"}.rgb*=1.0-viewAmbientAt(vViewWorld);
           // The sight and ambient shading go in before the fog (engine/core/fog.js beforeFog).
           shader.fragmentShader = custom ? shader.fragmentShader.replace(colorHook, sight) : beforeFog(shader.fragmentShader, sight);
         };
-        mat.customProgramCacheKey = () =>
-          priorKey() + `-player-ground-mask-v17-${maskKey}-${custom}`;
+        mat.customProgramCacheKey = () => priorKey() + `-player-ground-mask-v17-${maskKey}-${custom}`;
+        if (supportsInstanceShader(original)) allowInstanceShader(mat);
         mat.needsUpdate = true;
         this.materials.set(key, mat);
         return mat;

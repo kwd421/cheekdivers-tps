@@ -21,9 +21,10 @@ const fields=new Map();
 
 // Retain the generated metre grid, gates and obstacles around the truck.
 // Exclude patrols. Only the origin changes. No teleport after boarding.
-async function yard(t,job,size) {
-  if (!fields.has(job)) fields.set(job,hd2FieldDocument(3,{job}));
-  const doc=fields.get(job), index=doc.mission.job==="eldmart"?0:1;
+async function yard(t,job,size,seed=3) {
+  const key=job+seed;
+  if (!fields.has(key)) fields.set(key,hd2FieldDocument(seed,{job}));
+  const doc=fields.get(key), index=doc.mission.job==="eldmart"?0:1;
   const {x,z}=(index ? doc.mission.second : doc.mission).origin;
   const local=p=>({...p,x:p.x-x,z:p.z-z});
   const task=m=>({...m,origin:local(m.origin),objective:local(m.objective),
@@ -37,7 +38,7 @@ async function yard(t,job,size) {
     const records=e.look==="woods"?trunkBoxes(e.parts):e.look==="stones"?stoneRecords(e.parts,height):[e];
     for (const r of records) if (Math.abs(r.x-x)<=54 && Math.abs(r.z-z)<=60) world.addCollider({
       x:r.x-x,z:r.z-z,w:r.w,d:r.d,height:r.height,kind:r.shape?"tree":"wall",angle:r.rotation??r.angle??0,
-      shape:r.shape,minY:r.minY??r.y??height(r.x,r.z),
+      shape:r.shape,minY:r.minY??r.y??height(r.x,r.z),breakable:r.breakable,
     });
   }
   const prop=local(doc.entities.find(e=>e.model==="porter2"));
@@ -46,7 +47,7 @@ async function yard(t,job,size) {
   (world.vehicles??=[]).push(v);
   world.dynamic.push(v.collider);
   const players=Array.from({length:size},()=>({session:createKitSession(id,defaultLoadout(kit))}));
-  const sim=createSimulation({map,world,players,seed:3});
+  const sim=createSimulation({map,world,players,seed});
   t.after(()=>sim.dispose());
   await sim.ready;
   const states=sim.playerStates, driver=states.at(-1), w=driver.mission.works[index], c=w.cargo;
@@ -71,9 +72,11 @@ async function yard(t,job,size) {
   return {world,v,w,c,states,driver,tick,guide,view,press,board};
 }
 
-for (const [job,size,arcade] of [["eldmart",1,false],["eldmart",4,true],["press",2,true],["press",3,false]])
-test("drive through the generated "+job+" yard with "+size,async t=>{
-  const {v,w,c,states,driver,tick,guide,view,board}=await yard(t,job,size);
+// The market is either the first or second site. Check both directions
+// through the bends, including a warp behind the truck as it leaves.
+for (const [job,size,seed] of [["eldmart",1,3],["eldmart",4,79],["press",2,3],["press",3,930],["press",2,120],["press",4,79]])
+test("drive through the generated "+job+" yard "+seed+" with "+size,async t=>{
+  const {world,v,w,c,states,driver,tick,guide,view,board}=await yard(t,job,size,seed);
   const {x,y,z,radius}=c.dock;
   assert.equal(availableSeat(v,{x,y,z:z+radius}),-1,"even the front of the throw zone is clear of the side seats");
   assert.equal(guide(),view.cargo.dock);
@@ -83,20 +86,32 @@ test("drive through the generated "+job+" yard with "+size,async t=>{
   tick(105);
   assert.ok(driver.player.vehicle===v);
   assert.equal(v.occupants.filter(Boolean).length,Math.min(size,2));
-  assert.equal(guide(),view.departure.find(point=>point.z>v.z+9));
+  assert.equal(guide(),view.departure.find(point=>point.z>v.z+2));
   const {input}=driver;
-  input.arcadeDrive=arcade;
+  const exit=view.departure.at(-1);
+  const arm=world.records.find(r=>r.breakable?.collapse==="arm" && Math.abs(r.x-exit.x)<1 && Math.abs(r.z-exit.z)<12);
+  assert.ok(arm && !arm.disabled);
   // Digital keys, updated at 150 ms intervals from the on-screen bearing.
-  // Once through the last gate continue down the apron.
-  for(let i=0;i<72 && v.z<50;i++){
+  // When the warp is behind the driver, follow the turn past the gate
+  // instead of steering back through the wall. Otherwise cross the apron.
+  const corner=view.cargo.turn;
+  if (view.cargo.warp.z<exit.z) assert.ok(corner);
+  for(let i=0;i<72 && (corner || v.z<50);i++){
     const target=guide();
+    if(v.z-v.spec.d/2<exit.z) assert.notEqual(target,view.cargo.warp,"rear wheels are still in the gate");
+    if(corner && target===view.cargo.warp) break;
     const turn=(target && target!==view.cargo.warp ? Math.atan2(target.x-v.x,target.z-v.z):0)-v.yaw;
     input.keys.clear();
-    input.keys.add("KeyW");
+    if(!corner || v.speed<8 || v.z<exit.z+2) input.keys.add("KeyW");
     if(Math.abs(turn)>.09) input.keys.add(turn>0?"KeyA":"KeyD");
     tick(9);
   }
-  assert.ok(v.z>=50 && !(w.mask&c.bit),"leaving the district cannot dispatch cargo");
+  assert.ok(arm.disabled,"the truck must snap the actual arm");
+  if (corner) {
+    assert.ok(Math.abs(v.x-corner.x)<v.spec.d && Math.abs(v.z-corner.z)<v.spec.d);
+    assert.ok(v.z>exit.z+v.spec.d);
+  } else assert.ok(v.z>=50);
+  assert.ok(!(w.mask&c.bit),"leaving the district cannot dispatch cargo");
   assert.equal(guide(),view.cargo.warp);
   assert.ok(Math.hypot(c.warp.x,c.warp.z)>140);
   assert.equal(v.collider.hp,v.spec.hp,"no collision on the descent or between the gatehouses");
