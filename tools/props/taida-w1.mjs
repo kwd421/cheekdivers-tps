@@ -131,12 +131,15 @@ panel(2, 21, 5, [[-70, 76], [-28, 100], [48, 63], [-5, -48], [-13, -52], [-56, -
 panel(3, 22, 2, [[-46, -25], [-13, 43], [21, 32], [-9, -40]]);
 panel(7, 10, 1, [[20, 51], [29, 51], [29, 12], [38, 5], [94, 5], [94, 0], [34, 0], [21, 11]]);
 panel(5, 5, 1, [[46, 51], [56, 48], [50, 28], [54, 17], [51, 13], [43, 26]]);
+const split = indices.length;
 panel(2, 22, 3, [[83, 67], [208, 55], [208, -34], [99, -60], [83, -60]]);
 for (const z of [99, 158]) {
   const end = -50 + .24 * (z - 99);
   panel(3, 23, 1, [[z, 16], [z + 25, 10], [z + 25, end + 6], [z, end]]);
 }
 panel(8, 24, 2, [[82, -48], [104, -48], [209, -23], [209, -36], [103, -60], [82, -60]]);
+
+const magazine = indices.splice(split);
 
 // Receiver, tapered barrel shroud and three dark cooling slots.
 panel(0, 31, 5, [[-80, 151], [312, 151], [249, 73], [70, 73], [70, 44], [25, 44],
@@ -185,6 +188,13 @@ const paint = new T.MeshStandardMaterial({ map: texture("color"), normalMap: tex
   roughnessMap: finish, metalnessMap: finish, metalness: 1 });
 const gun = new T.Mesh(geometry, paint);
 paint.name = gun.name = "gun";
+// Only the near rifle needs a moving magazine. Share the original vertices.
+const insert = new T.BufferGeometry();
+for (const [key, buffer] of Object.entries(geometry.attributes)) insert.setAttribute(key, buffer);
+insert.setIndex(magazine);
+const removable = new T.Mesh(insert, paint);
+removable.name = "Magazine";
+gun.add(removable);
 // GLTFExporter needs a canvas and Blob reader in Node.
 globalThis.HTMLCanvasElement = Canvas;
 globalThis.document = { createElement: () => canvasForMap() };
@@ -196,4 +206,4 @@ globalThis.FileReader = class {
 };
 const glb = await new GLTFExporter().parseAsync(gun, { binary: true });
 await writeFile(new URL("../../dist/assets/weapons/taida-w1.glb", import.meta.url), new Uint8Array(glb));
-console.log(indices.length / 3, "tris,", p.length / 3, "verts,", glb.byteLength, "bytes");
+console.log((indices.length + magazine.length) / 3, "tris,", p.length / 3, "verts,", glb.byteLength, "bytes");

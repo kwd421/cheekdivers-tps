@@ -14,6 +14,21 @@ import { POSE_RATES } from "../../content/actors/pose-rate.js";
 import { rulesOf } from "../../content/games/rules-of.js";
 import { settings } from "../../rules/settings/settings.js";
 
+export function drawRoll(actor, frame, e = frame) {
+  const roll = actor.dodge.view;
+  if (!roll) return;
+  // The dodge's own rules (a game's: rules.dodge, the third-person dive).
+  const rules = actor.dodge.state?.rules ?? ROLL_RULES, state = roll.eventState ||= { direction: {}, rules };
+  state.elapsed = frame ? frame.phase * rules.duration : e.elapsed;
+  state.direction.x = frame ? frame.direction.x : e.dx;
+  state.direction.z = frame ? frame.direction.z : e.dz;
+  roll.state = state;
+  roll.toss = e.toss ?? (state.toss ||= { active: false });
+  roll.gunPose = e.gunPose ?? null;
+  roll.mount = e.mount ?? null;
+  roll.pose();
+}
+
 const POSE_SCALARS = ["duck", "flinch", "stride", "locomotionWeight", ...SWAY_KEYS];
 function playerActor(mode, id) {
   if (mode.players) for (let i = 0; i < mode.players.length; i++)
@@ -230,22 +245,7 @@ export function applyViewEvent(mode, record) {
     }
     case "actor.lie": view?.lie?.(actor); break;
     case "actor.dps": view?.dps?.(actor, e); break;
-    case "actor.roll": {
-      const roll = actor.dodge.view;
-      if (!roll) break;
-      const frame = actor.snapshot ? actorFrame(actor) : null;
-      // The dodge's own rules (a game's: rules.dodge, the third-person dive).
-      const rules = actor.dodge.state?.rules ?? ROLL_RULES, state = roll.eventState ||= { direction: {}, rules };
-      state.elapsed = frame ? frame.phase * rules.duration : e.elapsed;
-      state.direction.x = frame ? frame.direction.x : e.dx;
-      state.direction.z = frame ? frame.direction.z : e.dz;
-      roll.state = state;
-      roll.toss = e.toss;
-      roll.gunPose = e.gunPose ?? null;
-      roll.mount = e.mount ?? null;
-      roll.pose();
-      break;
-    }
+    case "actor.roll": drawRoll(actor, actor.snapshot ? actorFrame(actor) : null, e); break;
     case "actor.rollCancel": actor.dodge.view?.cancel(); break;
     case "actor.visible": ai.view.visible(actor, Boolean(e.visible)); break;
     case "actor.activate": ai.view.activate(actor); break;

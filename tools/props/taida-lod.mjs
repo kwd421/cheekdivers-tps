@@ -11,15 +11,18 @@ for (const id of ["taida-w1", "taida-w2", "taida-w3", "taida-w4", "m1911", "ragi
   const source = readFileSync(file), end = 20 + source.readUInt32LE(12);
   const doc = JSON.parse(source.subarray(20, end)), data = source.subarray(end + 8);
   const { nodes, meshes, accessors, bufferViews } = doc;
-  assert.deepEqual(nodes.map(n => n.name), nodes.length === 1 ? ["gun"] : ["gun_LOD0", "gun_LOD1"]);
+  const mag = nodes.find(n => n.name === "Magazine");
+  const farId = mag ? 2 : 1;
+  assert.ok(nodes[0].name === "gun" || nodes[0].name === "gun_LOD0");
   // Drop only a previous run's appended index.
   let offset = data.length;
-  if (nodes.length === 2) {
-    assert.equal(meshes[1].primitives[0].indices, accessors.length - 1);
+  if (nodes.length > farId) {
+    assert.equal(nodes[farId].name, "gun_LOD1");
+    assert.equal(meshes[farId].primitives[0].indices, accessors.length - 1);
     assert.equal(accessors.pop().bufferView, bufferViews.length - 1);
     offset = bufferViews.pop().byteOffset;
   }
-  const base = meshes[0].primitives[0];
+  const base = meshes[nodes[0].mesh].primitives[0];
   function read(id, Type, components) {
     const a = accessors[id], view = bufferViews[a.bufferView];
     assert.ok(!view.byteStride || view.byteStride === components * Type.BYTES_PER_ELEMENT);
@@ -27,16 +30,23 @@ for (const id of ["taida-w1", "taida-w2", "taida-w3", "taida-w4", "m1911", "ragi
   }
   const format = accessors[base.indices].componentType;
   assert.ok(format === 5123 || format === 5125);
-  const indices = read(base.indices, format === 5123 ? Uint16Array : Uint32Array, 1);
+  const index = id => read(id, accessors[id].componentType === 5123 ? Uint16Array : Uint32Array, 1);
+  let indices = index(base.indices);
+  // At a distance both parts stay together in a single draw.
+  if (mag) {
+    const other = meshes[mag.mesh].primitives[0];
+    assert.deepEqual(other.attributes, base.attributes);
+    indices = [...indices, ...index(other.indices)];
+  }
   const pos = read(base.attributes.POSITION, Float32Array, 3);
   assert.ok(pos.length / 3 < 65535);
   const target = id.startsWith("taida-") ? 440 : 228;
   const [far] = MeshoptSimplifier.simplify(Uint16Array.from(indices), pos, 3, 3 * target, .009, ["Permissive"]);
   const bytes = Buffer.from(far.buffer, far.byteOffset, far.byteLength);
   nodes[0].name = "gun_LOD0";
-  nodes[1] = { name: "gun_LOD1", mesh: 1 };
-  doc.scenes[doc.scene].nodes = [0, 1];
-  meshes[1] = { primitives: [{ ...base, indices: accessors.length }] };
+  nodes[farId] = { name: "gun_LOD1", mesh: farId };
+  doc.scenes[doc.scene].nodes = [0, farId];
+  meshes[farId] = { primitives: [{ ...base, indices: accessors.length }] };
   accessors.push({ bufferView: bufferViews.length, componentType: 5123, count: far.length, type: "SCALAR" });
   bufferViews.push({ buffer: 0, target: 34963, byteOffset: offset, byteLength: bytes.length });
   const bin = Buffer.concat([data.subarray(0, offset), bytes, Buffer.alloc((-bytes.length) & 3)]);

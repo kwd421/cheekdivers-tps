@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 globalThis.innerWidth = 1920; globalThis.innerHeight = 1080;
+const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
 const { TpsCamera } = await import("../../dist/js/view/game/tps-camera.js");
 const { TPS_CAMERA: N } = await import("../../dist/js/content/camera/tps.js");
 
@@ -211,7 +212,7 @@ test("a crest between a low camera and her brings the camera in, eased, on its o
 });
 
 test("the anchor eases a stride but starts at the new site after an abrupt placement", () => {
-  const { camera, frame } = makeRig(x => x > 100 ? 12 : 0, 10);
+  const { camera, frame, player, settle } = makeRig(x => x > 100 ? 12 : 0, 10);
   frame();
   frame(.12);
   assert.ok(camera.anchor.x > 0 && camera.anchor.x < .12);
@@ -221,6 +222,12 @@ test("the anchor eases a stride but starts at the new site after an abrupt place
   assert.equal(camera.reach, N.distance);
   frame(327, 12.1);
   assert.ok(camera.anchor.z > 12 && camera.anchor.z < 12.1);
+  const standing = camera.anchor.y;
+  player.crouched = true; settle();
+  const followed = standing - camera.anchor.y;
+  assert.ok(followed > 0 && N.crouchDrop - followed > .1, "keep the crouch visible from behind");
+  camera.adsGoal = 1; settle();
+  assert.ok(Math.abs(standing - camera.anchor.y - N.crouchDrop) < .001, "rejoin sight height");
 });
 
 test("running over small bumps the arm does not move", () => {
@@ -234,7 +241,6 @@ test("running over small bumps the arm does not move", () => {
 });
 
 test("at the wheel: widen with speed, keep manual view until the driver requests alignment", async () => {
-  const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
   const V = N.vehicle, flat = () => 0;
   const ride = (spec, speed, yaw = 0) => {
     const rig = makeRig(flat, 5, 0.3), car = { spec, x: 0, y: 0, z: 0, yaw, speed };
@@ -276,7 +282,6 @@ test("at the wheel: widen with speed, keep manual view until the driver requests
 });
 
 test("boarding and exit ease the arm, shoulder and lens together at 30–120 Hz", async () => {
-  const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
   for (const hz of [30, 60, 120]) {
     const { camera, render, feet, player, settle } = makeRig(() => 0, 12, Math.PI);
     const v = { spec: VEHICLES.porter2Turret, x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
@@ -303,7 +308,6 @@ test("boarding and exit ease the arm, shoulder and lens together at 30–120 Hz"
 
 test("exiting an actual truck clears its door, including a network zoom before tracking", async () => {
   const { vehicleWorld } = await import("./lib/vehicle-world.mjs");
-  const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
   const { solidPast } = await import("../../dist/js/rules/simulation/aim-ray.js");
   const { SightQuery } = await import("../../dist/js/rules/game/sight.js");
   const world = await vehicleWorld({ cars: [{ spec: VEHICLES.porter2Turret, at: [0, 0] }] });
@@ -337,7 +341,6 @@ test("exiting an actual truck clears its door, including a network zoom before t
 });
 
 test("a bend leaves space in the turning direction and clears during free look and reverse", async () => {
-  const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
   for (const dir of [-1, 1]) {
     const { camera, render, player, settle } = makeRig(() => 0, 12, Math.PI);
     const v = player.vehicle = { spec: VEHICLES.porter2Turret, x: 0, y: 0, z: 0, yaw: 0, speed: 11 };
@@ -363,7 +366,6 @@ test("a bend leaves space in the turning direction and clears during free look a
 });
 
 test("a changing frame interval does not pull the chase camera away from the drawn truck", async () => {
-  const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
   for (const early of [false, true]) {
     const { camera, feet } = makeRig(() => 0, 10, Math.PI);
     const truck = { spec: VEHICLES.porter2Turret, x: 0, y: 0, z: 0, yaw: 0, speed: 23 };
@@ -397,7 +399,6 @@ test("a changing frame interval does not pull the chase camera away from the dra
 
 test("the shoulder slides along truck, wall and round trunk without a hit or a full-arm jump", async () => {
   const { vehicleWorld } = await import("./lib/vehicle-world.mjs");
-  const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
   const { solidPast } = await import("../../dist/js/rules/simulation/aim-ray.js");
   const { SightQuery } = await import("../../dist/js/rules/game/sight.js");
   const spec = VEHICLES.porter2Turret, width = spec.w / 2 + .5;
@@ -476,7 +477,6 @@ test("the shoulder slides along truck, wall and round trunk without a hit or a f
   } finally { world.dispose(); }
 });
 test("passengers keep aim and clear the drawn cab on a change of seats, even looking up on a slope", async () => {
-  const { VEHICLES } = await import("../../dist/js/content/world/vehicles.js");
   const { Euler } = await import("three");
   for (const spec of [VEHICLES.porter2Turret, VEHICLES.grandeur]) for (const yaw of [15, 105, 165, 315]) {
     const { camera, player, input, frame, settle } = makeRig(() => 0, -45, yaw * DEG);

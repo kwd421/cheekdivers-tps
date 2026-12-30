@@ -1,3 +1,5 @@
+import { CROUCH_DROP } from "../combat/drawn-body.js";
+
 // Third-person (over-the-shoulder) camera numbers (docs/tps-camera.md).
 // The rig is Cinemachine's Third Person Follow: origin (the feet + pivot) →
 // shoulder (to one side and up, turning with the yaw) → hand (armLength above
@@ -13,7 +15,8 @@
 // body, had her hair over the crosshair's left and a third of the screen.)
 export const TPS_CAMERA = Object.freeze({
   pivot: 0.9,          // m above the feet: the rig's origin
-  crouchDrop: 0.25,    // m it is lower while she crouches
+  crouchDrop: CROUCH_DROP, // sight line tracks the full change in stance
+  crouchFrame: .15,    // m of that change left visible in the free camera
   proneDrop: 0.7,      // m it is lower while she lies (a dive's pose.lie 0..1, HD2's prone camera low by her)
   shoulder: 1.0,        // m to the side (times the side, +1 right)
   shoulderUp: 0.6,     // m up from the pivot

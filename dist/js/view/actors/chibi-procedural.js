@@ -1,3 +1,4 @@
+import { CROUCH_DROP } from "../../content/combat/drawn-body.js";
 import { LIMBS, AIM_BEND, AIM_NECK, SHOT_LEAN, SIGHT_TURN, FINGERS, SWAY, PRONE_BODY, STANCE as N } from "../../content/anim/chibi-humanoid.js";
 import { qMultiply } from "../../engine/anim/pose-math.js";
 import { InterpolateSmooth, VectorKeyframeTrack } from "three";
@@ -7,10 +8,10 @@ import { APOSTLE_DIVE } from "../../content/combat/support-pod.js";
 import { APOSTLE_LOOK } from "../../content/fx/reinforce-pod.js";
 
 const rad = Math.PI / 180;
-const track = rows => trackSampler(new VectorKeyframeTrack("emote", rows.map(r => r[0]),
+export const poseTrack = rows => trackSampler(new VectorKeyframeTrack("pose", rows.map(r => r[0]),
   rows.flatMap(r => r.slice(1)), InterpolateSmooth));
 const moves = gestures.map(({steps, wrists, count, palms, victory, lead, nod = .72}) =>
-  ({ counting: count && track(count), weightShift: track(steps), handPath: track(wrists), palms, victory, lead, leftGrip: lead && { R: lead }, nod }));
+  ({ counting: count && poseTrack(count), weightShift: poseTrack(steps), handPath: poseTrack(wrists), palms, victory, lead, leftGrip: lead && { R: lead }, nod }));
 
 // The chibi skins' procedural turns (chibi-pose.js), as named nodes in the
 // order the pose has always run them: each turns a bone about a model-space
@@ -137,7 +138,18 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       // Two feet apart at contact, one underneath at mid-stance. Drop
       // enough for the front heel to reach without a straight knee.
       const drop = f.stepping ? -f.rise / SCALE : walk ? Math.abs(c) * N.hipsBob : 0;
-      pose.p[B.hips * 3 + 1] -= duck * N.hipsDuck / SCALE + drop;
+      pose.p[B.hips * 3 + 1] -= (f.low ? CROUCH_DROP : duck * N.hipsDuck) / SCALE + drop;
+      if (f.low) {
+        // Settle on the back leg, then bring the near shoulder over
+        // the forward knee. Keep the gaze level as the sights come up.
+        const bank = (1 - .9 * f.ads) * (walk ? .09 : .16);
+        pose.p[B.hips * 3] -= .22 * bank / SCALE;
+        pose.p[B.hips * 3 + 2] -= .094 / SCALE;
+        turn[3] = .34; about(pose, B.spine, X);
+        turn[3] = -.28; about(pose, B.neck, X);
+        turn[3] = -bank; about(pose, B.spine, Z);
+        turn[3] = .37 * bank; about(pose, B.neck, Z);
+      }
       turn[3] = walk ? s * N.hipsSway * (f.stepping ? -f.dz : 1) : 0; about(pose, B.hips, Y);
     } else if (f.fit) {
       // Retarget only the rise above the planted part of the run. Preserve
@@ -168,6 +180,18 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       about(pose, B.chest, X);
       turn[3] = -.82*turn[3] - .067*run*f.loose; about(pose, B.neck, X);
     }
+    if (f.quiet > .002) {
+      // Longer exhale, then a small shoulder reset. The head lags, so
+      // neither the spine nor both shoulders bob as a single block.
+      const beat = t*N.breath, change = Math.sin(.48*beat-.6)*f.quiet;
+      const lift = Math.sin(beat-.24*Math.sin(beat))*f.quiet;
+      turn[3] = .039*change; about(pose, B.spine, Z);
+      turn[3] = -.029*change; about(pose, B.neck, Z);
+      turn[3] = .048*change; about(pose, B.chest, Y);
+      turn[3] = -.025*change; about(pose, B.neck, Y);
+      turn[3] = .019*lift; about(pose, B.spine, X);
+      turn[3] = -.033*Math.sin(beat-.52)*f.quiet; about(pose, B.neck, X);
+    }
     if (f.stop) {
       turn[3] = .19*f.stop; about(pose, B.spine, X);
       turn[3] = -.133*f.stop; about(pose, B.neck, X);
@@ -190,7 +214,12 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       turn[3] = raise * AIM_BEND; about(pose, B.spine, X);
       turn[3] = raise * AIM_NECK; about(pose, B.neck, X);
       turn[3] = -raise * (AIM_BEND + AIM_NECK); about(pose, B.head, X);
-      turn[3] = -f.kick * SHOT_LEAN; about(pose, B.chest, X);
+      if (f.kick) {
+        const punch = f.kick * SHOT_LEAN * (1-.46*f.brace);
+        turn[3] = -punch; about(pose, B.chest, X);
+        turn[3] = .65*punch; about(pose, B.chest, Y);
+        turn[3] = .54*punch; about(pose, B.neck, X);
+      }
     }
     // A gun held side-on: the upper body turns off the aim at the waist (spine
     // and chest share it; the hips and legs stay facing the aim), the head back to it.
@@ -218,7 +247,7 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     const length = Math.hypot(f.dx, f.dz), dl = length || 1, swingX = -f.dz / dl, swingZ = f.dx / dl;
     const amp = walk ? f.stride * N.legSwing * Math.min(1, length) : 0;
     for (let i = 0; i < limbs.length; i++) {
-      if (f.loco || f.stepping) break;
+      if (f.loco || f.stepping || f.low) break;
       const { k, thigh, calf, foot } = limbs[i], legS = k * s, legC = k * c;
       turn[0] = swingX; turn[1] = 0; turn[2] = swingZ; turn[3] = legS * amp; ops.rotate(pose, thigh, turn, 0);
       turn[3] = -duck * N.thighDuck - fold * N.thighFold; about(pose, thigh, X);
@@ -229,55 +258,6 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     // Hair hangs down-back; +X lifts it backward (trailing while moving).
     turn[3] = (walk ? N.hairWalk + run * N.hairRun : -.115*f.stop) + (f.stepping ? .5 + .5*f.bounce : Math.abs(c)) * N.hairBob + Math.sin(t * N.hairDrift) * N.hairDriftSize; about(pose, B.hair1, X);
     turn[3] = Math.abs(s) * N.hairTip; about(pose, B.hair2, X);
-  }
-  // Keep the pelvis inside the window and the upper body outside, even
-  // when turning backwards. On a rotating mount the hips lag the hands
-  // and the chest counters them. There is no sway when the gun is still.
-  function ride(pose, rider, hold) {
-    const hip = B.hips * 3;
-    if (rider.seat.steering) {
-      // Keep the pelvis on the cushion and look slightly into the turn.
-      turn[3] = .11; about(pose, B.spine, X);
-      turn[3] = -.11; about(pose, B.neck, X);
-      turn[3] = -.21 * rider.swing; about(pose, B.neck, Y);
-      return;
-    }
-    if (rider.seat.role === "window") {
-      // Perch closer to the sill with a personal gun. A steep hip shot
-      // needs extra elbow clearance as the grip swings down and back.
-      const inset = hold ? .30 : .41, tilt = hold?.pitch || 0, brace = hold?.brace || 0;
-      const lift = .16 + (tilt < 0 ? .09 * tilt * (1 - (1 - brace) * tilt) : -.04 * tilt);
-      pose.p[hip] -= inset * rider.x / SCALE;
-      pose.p[hip + 1] += lift / SCALE;
-      pose.p[hip + 2] -= inset * rider.z / SCALE;
-      turn[0] = rider.z; turn[1] = 0; turn[2] = -rider.x;
-      turn[3] = .83; ops.rotate(pose, B.hips, turn, 0);
-      turn[3] = .27; ops.rotate(pose, B.spine, turn, 0);
-      turn[3] = -.89; ops.rotate(pose, B.neck, turn, 0);
-      // The eye follows the rising stock only part way in hip fire.
-      if (tilt < 0) { turn[3] = tilt * (.5 + .5 * brace); about(pose, B.neck, X); }
-      // Leave the side of the stock clear until the sight comes to the eye.
-      else if (tilt && brace < 1) { turn[3] = Math.min(.4, .6 * tilt) * (1 - brace); about(pose, B.neck, Y); }
-      return;
-    }
-    const gun = rider.gun, sway = gun ? rider.swing : 0;
-    const pitch = gun ? gun.rotation.x : 0;
-    const low = Math.max(0, -Math.sin(pitch)), reach = Math.min(1, Math.max(0, pitch) / .8);
-    pose.p[hip] += .085 * sway / SCALE;
-    // As the muzzle drops the spades rise. Straighten the knees to
-    // reach them without pulling the boots through the footboard.
-    pose.p[hip + 1] -= (gun ? (.05 + .144 * low + .018 * Math.abs(sway)) * (1 - .94 * reach) : .04) / SCALE;
-    if (!gun) return;
-    pose.p[hip + 2] += (.012 + .115 * low + .048 * reach) / SCALE;
-    turn[3] = -.27 * sway; about(pose, B.hips, Y);
-    turn[3] = .27 * sway; about(pose, B.spine, Y);
-    turn[3] = .24 * sway; about(pose, B.spine, Z);
-    turn[3] = -.24 * sway; about(pose, B.neck, Z);
-    // Follow the lowered grips with the torso. Keep the head behind the
-    // rear sight as the breech rises between the two hands.
-    const lean = -.09 + .51 * low;
-    turn[3] = lean; about(pose, B.spine, X);
-    turn[3] = .28 * pitch - lean; about(pose, B.neck, X);
   }
   // A hit's sway over all the above (SWAY): the rig's +x is her left, so
   // leaning back is minus about X, to her right plus about Z, turning to her
@@ -482,18 +462,5 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       }
     }
   }
-  // Retarget the chopping arc on the same hand that holds the item. The
-  // clip alone keeps a long handle upright all the way through the blow.
-  function chop(pose, t, arc) {
-    const { arm, forearm, hand } = limbs[1], a = arc.swing, b = arc.cut;
-    const swing = ease(t, a[0], a[1]) * ease(t, a[3], a[2]);
-    const cut = ease(t, b[0], b[1]) * ease(t, b[3], b[2]);
-    const draw = ease(t, arc.load[1], arc.load[0]);
-    turn[3] = arc.turn * swing + arc.open * draw; about(pose, arm, Y);
-    turn[3] = arc.raise * swing; about(pose, arm, X);
-    turn[3] = arc.elbow * cut; about(pose, forearm, X);
-    turn[3] = arc.out * draw; about(pose, hand, Z);
-    turn[3] = arc.wrist * cut; about(pose, hand, X);
-  }
-  return { body, ride, dive, emote, tail, splay, armsDown, hangArm, curl, chop, limbs, fingered: fingers.some((f) => f.length > 0) };
+  return { body, dive, emote, tail, splay, armsDown, hangArm, curl, limbs, fingered: fingers.some((f) => f.length > 0) };
 }

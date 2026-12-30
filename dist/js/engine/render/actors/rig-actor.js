@@ -345,6 +345,18 @@ export class RigActor {
         s.d.copy(b.l).applyQuaternion(p.wq).normalize();
         s.q.copy(s.nx).sub(p.w).normalize();
         p.wq.premultiply(s.tq.setFromUnitVectors(s.d, s.q));
+        // A train has width. When the last links lie flat, remove the
+        // accumulated twist around their tangent. Grounding the centre
+        // alone can leave the free edge of a wide panel standing upright.
+        if (c.wrap && n >= c.b.length-3 && !ride) {
+          const h = Math.max(p.w.dot(up), b.w.dot(up)) - floor;
+          if (h < .074 && Math.abs(s.q.dot(up)) < .64) {
+            const normal = s.d.set(0,1,0).applyQuaternion(p.wq).projectOnPlane(s.q).normalize();
+            const flat = s.own.copy(up).projectOnPlane(s.q).normalize();
+            const angle = Math.atan2(s.rest.crossVectors(normal,flat).dot(s.q), normal.dot(flat));
+            p.wq.premultiply(s.tq.setFromAxisAngle(s.q, angle*(1-THREE.MathUtils.smoothstep(h,.012,.074))));
+          }
+        }
         b.wq.copy(p.wq);
         c.strand?.note(n);
       }

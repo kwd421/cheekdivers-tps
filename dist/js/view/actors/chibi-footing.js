@@ -53,7 +53,7 @@ export function createChibiFooting(kind, copy, pose) {
     else if (lastPhase >= 0) sidePhase += (phase - lastPhase) * lateral;
     lastPhase = f.stepping ? phase : -1;
     const time = f.beat = (phase + sidePhase) * (8 / Math.PI);
-    const keys = f.run > .5 ? STEPS.run : STEPS.walk;
+    const keys = f.low ? STEPS.crouch : f.run > .5 ? STEPS.run : STEPS.walk;
     f.rise = curve(keys.height, time);
     f.bow = curve(keys.bow, time);
     f.pump = curve(keys.arm, time);
@@ -74,20 +74,24 @@ export function createChibiFooting(kind, copy, pose) {
     w[4] *= -1; w[5] *= -1; w[6] *= -1;
     qMultiply(pose.q, c.end * 4, w, 4, turn, 0);
   }
-  function step(f) {
-    const scale = copy.look.scale ?? 1, keys = f.run > .5 ? STEPS.run : STEPS.walk;
-    const lateral = Math.abs(f.dx), reach = f.stride / (scale * (1 + (SIDE_CADENCE - 1) * lateral));
+  function step(f, action, lead) {
+    const scale = copy.look.scale ?? 1, keys = f.low ? STEPS.crouch : f.run > .5 ? STEPS.run : STEPS.walk;
+    const lateral = f.walk ? Math.abs(f.dx) : 0, reach = f.stride / (scale * (1 + (SIDE_CADENCE - 1) * lateral));
     const speed = Math.min(1, f.dx*f.dx + f.dz*f.dz);
     for (let i = 0; i < n; i++) {
       const c = legs[i], side = LIMBS[i].k;
       if (!c) continue;
-      const time = f.beat + (i ? 0 : 8), travel = reach * curve(keys.reach, time);
+      const time = f.beat + (i ? 0 : 8), travel = f.walk ? reach * curve(keys.reach, time) : 0;
       ops.modelPosition(rig.rest, c.end, goal, 0);
       const across = travel * f.dx;
       goal[0] += across * (side*across < 0 ? .31 : .8);
       goal[2] += travel * f.dz + lateral * side * .061 / scale;
+      if (f.low) {
+        goal[0] += .061 * side / scale;
+        goal[2] += (f.walk ? .026 : .128) * side / scale;
+      }
       w[4] = 1; w[5] = w[6] = 0;
-      w[7] = curve(keys.ankle, time) * f.dz;
+      w[7] = f.walk ? curve(keys.ankle, time) * f.dz : 0;
       qFromAxisAngle(w, 8, w, 4);
       ops.modelRotation(rig.rest, c.end, turn, 0);
       qMultiply(turn, 0, w, 8, turn, 0);
@@ -98,8 +102,12 @@ export function createChibiFooting(kind, copy, pose) {
         solePoint(i, 3, turn, 0, goal, 0);
         goal[1] = FOOTING.clear / scale - Math.min(toe, w[1]);
       }
-      goal[1] += Math.max(0, curve(keys.lift, time)) * speed / scale;
-      goal[3] = .13 * side + .27 * f.dx; goal[4] = 0; goal[5] = 1;
+      if (f.walk) goal[1] += Math.max(0, curve(keys.lift, time)) * speed / scale;
+      if (action && !f.walk && !f.low && side === lead) {
+        goal[2] += action[7] * f.footShare * .01 / scale;
+        goal[1] += Math.max(0,action[8]) * f.footShare * .01 / scale;
+      }
+      goal[3] = (f.low || action ? .53 : .13) * side + .27 * f.dx; goal[4] = 0; goal[5] = 1;
       solve(c);
     }
   }
@@ -247,7 +255,7 @@ export function createChibiFooting(kind, copy, pose) {
       ops.modelRotation(rig.rest, c.end, turn, 0);
       goal[0] += (inside ? -.8 * rider.x : .046 * side) / scale;
       goal[1] += (driving ? .23 : inside ? .3 : 0) / scale;
-      goal[2] += (driving ? .29 : inside ? -.8 * rider.z : .055 * side) / scale;
+      goal[2] += (driving ? .29 : inside ? -.8 * rider.z : (rider.gun ? .033 : .055) * side) / scale;
       if (deck) {
         vApplyQuat(goal, 0, w, 12);
         qMultiply(turn, 0, w, 12, turn, 0);

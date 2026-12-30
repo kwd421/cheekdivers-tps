@@ -19,6 +19,12 @@ export const ROLL_RULES = Object.freeze({
   justTo: 0.14,
   justRefund: 0.5,
 });
+// Shoulder compresses, hips whip over, one boot catches the weight.
+// Only the drawn clip and its lift table use this clock. Distance,
+// stamina, aim lockout and the dodge window stay on simulation time.
+export function rollPhase(t) {
+  return t + .058 * Math.sin(2*Math.PI*(t-.39)) * Math.sin(Math.PI*t);
+}
 // The first part of the roll's time is the dive (reach, then hands on the
 // ground); the flip fills the rest at a steady turn (design 2026-10-25).
 export const FLIP_FROM = 0.18;

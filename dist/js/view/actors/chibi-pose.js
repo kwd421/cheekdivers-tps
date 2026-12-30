@@ -1,14 +1,16 @@
-import { SIDE_CADENCE, MASKS, LIMBS, SOURCES, STANCE, ROLL_HANDS, CARRY, BLEND_SECONDS, AIM_STANCE, HELD_TURN, FINGERS, STRIKE } from "../../content/anim/chibi-humanoid.js";
+import { STEPS, SIDE_CADENCE, MASKS, LIMBS, SOURCES, STANCE, ROLL_HANDS, CARRY, AIM_STANCE, HELD_TURN, FINGERS } from "../../content/anim/chibi-humanoid.js";
 import { PoseBuffer } from "../../engine/anim/pose-buffer.js";
 import { createChibiFooting } from "./chibi-footing.js";
 import { sampleClip } from "../../engine/anim/clip-set.js";
 import { createCardinal4 } from "../../engine/anim/nodes/cardinal4.js";
 import { createStateMachine } from "../../engine/anim/state-machine.js";
 import { createChibiProcedural } from "./chibi-procedural.js";
+import { createChibiActions } from "./chibi-actions.js";
 import { createChibiArms } from "./chibi-arms.js";
 import { createChibiHug } from "./chibi-hug.js";
 import { weaponTraits } from "../../content/weapons.js";
-import { holdPose, releaseHoldPose, carryHold } from "./weapon-hold-poses.js";
+import { createChibiCarry } from "./chibi-carry.js";
+import { holdPose, releaseHoldPose } from "./weapon-hold-poses.js";
 import { profiler } from "../../engine/profiler/frame-profiler.js";
 import { POSE_SECTIONS as S } from "./pose-sections.js";
 import { HOLD_EASE } from "../../content/actors/hold-ease.js";
@@ -102,69 +104,13 @@ export function createChibiPose(kind, copy) {
   const params = { fullClip: false, walk: false, roll: false, prone: false, crouch: false, run: 0.5 };
   const f = { duck: 0.5, prone: 0.5, fold: 0.5, walk: false, run: 0.5, flinch: 0.5, s: 0.5, c: 0.5, t: 0.5, stride: 0.5, loco: false,
     gun: false, ads: 0.5, kick: 0.5, pitch: 0.5, brace: 0.5, lean: 0.5, bodyTurn: 0.5, followTurn: 0, dx: 0, dz: 0, fit: null,
-    stop: 0, beat: 0, rise: 0, bow: 0, pump: 0, lag: 0, bounce: 0, stepping: false, loose: 0.5, idle: false, turn: 0.5, swing: 0.5,
+    quiet: 0, reload: 0, tap: 0, pull: 0, rack: 0, exchange: 0, striking: false, footShare: 1, free: 0, stop: 0, beat: 0, rise: 0, bow: 0, pump: 0, lag: 0, bounce: 0, stepping: false, low: false, loose: 0.5, idle: false, turn: 0.5, swing: 0.5,
     swaying: false, swayPitch: 0.5, swayLean: 0.5, swayTwist: 0.5, swayNod: 0.5, swayTilt: 0.5 };
   const rollGoal = new Float64Array(6), head = new Float64Array(3), knee = new Float64Array(3);
-  const headBone = rig.index("Head"), hips = rig.index("Hips") * 3, calves = LIMBS.map((l) => rig.index(l.calf));
-  // The chest lately (model space; CARRY) and now, and whether a gun rode it last frame.
-  const chestBone = rig.index("Chest"), chest = new Float64Array(7), SCALE = copy.look.scale ?? 1;
-  // Carry the gun through the same gait fade as the shoulder. Otherwise
-  // it drops to the running hold before the wrist can reach it.
-  const carryFade = copy.thirdPerson && new Float64Array(12); // xyz, nod, turn, same at origin, gait, start
-  function carry(heldWeapon, gunHold, reload, drive, motion, age, kick, offhand) {
-    ops.modelPosition(pose, chestBone, chest, 3);
-    const fresh = !chest[6], k = fresh ? 1 : 1 - Math.exp(-step[0] / CARRY.settle);
-    chest[6] = 1;
-    for (let c = 0; c < 3; c++) chest[c] += (chest[3 + c] - chest[c]) * k;
-    const x = (chest[3] - chest[0]) * SCALE * CARRY.share, y = (chest[4] - chest[1]) * SCALE * CARRY.share, z = (chest[5] - chest[2]) * SCALE * CARRY.share;
-    // A step passes through the shoulder, with the barrel lagging behind
-    // and settling twice per stride. Aiming damps it, firing cancels it.
-    const far = Math.hypot(x, y, z), steady = 1 - Math.max(aimShare[0], aimNow);
-    const fit = far > CARRY.most ? CARRY.most / far : 1;
-    // The running gait pitches the chest over the stock. Let the carry
-    // settle below the chin, leaving the firing hold at its socket.
-    const low = f.walk && gunHold.support ? f.run * CARRY.runLower * (f.stepping ? gunHold.drawSupport : 1) : 0;
-    // Tuck the stock in so the support hand can reach below the magazine.
-    const lift = (.07 + .022 * steady) * reload;
-    const behind = f.stepping ? f.lag : f.s, landing = f.stepping ? f.bounce : f.c*f.c - f.s*f.s;
-    const sway = f.walk ? (.92 + .6 * f.run) * (1 - reload) * (1 - f.prone) * gunHold.drawGrip : 0;
-    const stride = sway * (steady + (1 - steady) * (motion.gunPose ? .21 : .47));
-    const weight = steady + (1 - steady) * (motion.gunPose ? .13 : .38) * sway;
-    let turn = stride * (behind * f.swing + f.dx * f.c);
-    const follow = clamp(age * 10, 0, 1);
-    // The local player's root already follows the rules' kick. The remote
-    // and NPC poses get the full impulse from the fire signal instead.
-    const power = motion.gunPose ? .56 - .27 * f.brace : heldWeapon.shove ? 1.26 : 1;
-    const recoil = kick * power * (heldWeapon.kick && !offhand ? .28 : 1);
-    let side = x * fit * weight + CARRY.side * turn, up = (y * fit - low) * weight + CARRY.rise * stride * landing;
-    const tuck = f.stepping && gunHold.support && !heldWeapon.shove ? f.run * stride : 0;
-    let forward = z * fit * weight - .022 * stride * landing - .024*tuck, nod = CARRY.nod * stride * landing + .093*tuck + .092*f.stop;
-    // Blend the whole carry, including the angular swing. Release and
-    // recoil stay outside the blend so shots still start at the socket.
-    if (carryFade) {
-      const a = carryFade, mode = f.loco || (f.stepping && f.run > .5) ? 2 : f.stepping ? 1 : 0;
-      if (fresh || params.crouch || step[0] > BLEND_SECONDS) {
-        a[10] = mode; a[11] = -Infinity;
-      } else if (mode !== a[10]) {
-        a.copyWithin(5, 0, 5); a[10] = mode; a[11] = f.t;
-      }
-      const t = clamp((f.t - a[11]) / BLEND_SECONDS, 0, 1), mix = t * t * (3 - 2 * t);
-      a[0] = side = a[5] + (side - a[5]) * mix;
-      a[1] = up = a[6] + (up - a[6]) * mix;
-      a[2] = forward = a[7] + (forward - a[7]) * mix;
-      a[3] = nod = a[8] + (nod - a[8]) * mix;
-      a[4] = turn = a[9] + (turn - a[9]) * mix;
-    }
-    const free = release(motion);
-    carryHold(heldWeapon, gunHold, side * follow - .041 * free, up * follow + lift + STRIKE.lift * drive + .012 * recoil - .07 * free,
-      forward * follow - .03 * reload + STRIKE.thrust * drive - CARRY.recoil * recoil,
-      nod * follow - CARRY.lift * recoil + .32 * free, -CARRY.yaw * turn * follow - .26 * free, CARRY.roll * turn * follow);
-    if (offhand) {
-      const shot = motion.gunPose?.offShot ?? Infinity, back = shotResponse(shot), mix = clamp(shot * 10, 0, 1);
-      carryHold(offhand, holdPose(offhand, motion, f.walk, shot), -side * mix, up * mix + .012 * back,
-        forward * mix - CARRY.recoil * back, nod * mix - CARRY.lift * back, CARRY.yaw * turn * mix, -CARRY.roll * turn * mix);
-    }
-  }
+  const headBone = rig.index("Head"), calves = LIMBS.map((l) => rig.index(l.calf));
+  const SCALE = copy.look.scale ?? 1;
+  const actions = createChibiActions(kind, copy, pose, f, arms);
+  const carry = createChibiCarry(kind, copy, pose, f);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   // The frame's parameters from the motion and the graph run once on them,
   // the seconds since the last select (t: the pose clock, s) kept as the
@@ -176,8 +122,8 @@ export function createChibiPose(kind, copy) {
     const walk = !roll && (name === "walk" || Boolean(motion.walking));
     // The gun mount already eases the change of height. The pre-fade
     // chest snaps to the new stance, so don't count that step as sway.
-    if (motion.gunPose?.sighted && params.crouch !== crouch) chest[6] = 0;
-    params.fullClip = Boolean(clip && !motion.clipUpper);
+    if (motion.gunPose?.sighted && params.crouch !== crouch) carry.reset();
+    params.fullClip = Boolean(clip && !motion.clipUpper && motion.action !== "pickUp");
     params.walk = walk; params.roll = roll; params.crouch = crouch;
     // Lying in a dive with the gun up (motion.gunUp, dodge-roll-view.js).
     params.prone = roll && (motion.gunUp || 0) > 0;
@@ -214,13 +160,14 @@ export function createChibiPose(kind, copy) {
     f.walk = walk; f.t = t;
     profiler.lapDetail(S.clip);
     const loop = src.loop;
-    const onFoot = copy.thirdPerson && !roll && !crouch && !motion.rider && (!motion.handwheel || motion.parcel) && !motion.handItem;
-    f.stepping = Boolean(onFoot && walk);
+    const onFoot = copy.thirdPerson && !roll && !crouch && !motion.rider && (!motion.handwheel || motion.parcel);
+    f.low = Boolean(copy.thirdPerson && crouch && !motion.rider && !motion.handwheel);
+    f.stepping = Boolean((onFoot || f.low) && walk);
     f.idle = Boolean(onFoot && loop && (!heldWeapon || gunHold?.drawSupport < 1) && !motion.clip);
     // The held-gun stance stands for the body's turn: a gun whose hold turns
     // the body itself (its own stance) keeps the loop, and an upper-body clip
     // (a reload, made over the loop's hips) plays over the loop too.
-    const clip = motion.clip && clipSet.get(motion.clip), upper = clip && motion.clipUpper;
+    const clip = motion.clip && clipSet.get(motion.clip), upper = clip && (motion.clipUpper || motion.action === "pickUp");
     const stance = loop && gunHold && !gunHold.bodyTurn && !upper ? loop.held[weaponTraits(heldWeapon.kind).hands] : null;
     const aimed0 = motion.gunPose, aims = !heldWeapon ? 0 : aimed0 ? Math.min(1, Math.max(aimed0.ads, aimed0.shot < HOLD_EASE.linger ? 1 : 0)) : motion.alert ? 1 : 0;
     aimNow = aims;
@@ -271,69 +218,50 @@ export function createChibiPose(kind, copy) {
     const shoulder = copy.thirdPerson ? shotResponse(age - CARRY.shoulderLag) : kick;
     f.kick = (gun?.kick || 0) + (.31 * kick + .69 * shoulder) * (gun ? .51 : 1.6) + (offhand ? shotResponse(gun?.offShot) : 0);
     f.followTurn = gun && !upper ? motion.followTurn || 0 : 0;
-    const loading = heldWeapon?.reloadPose, returning = loading?.returning || 0;
+    const left = offhand && motion.hand === "L";
+    const loading = (left ? offhand : heldWeapon)?.reloadPose, returning = loading?.returning || 0;
     const brace = f.brace = (gun?.brace || 0) * (1 - returning);
     f.ads *= 1 - brace;
     f.loose = f.stepping && !upper && !loading?.active && !returning
       ? 1 - Math.max(aimNow, aimShare[0], brace) : 0;
-    const reload = heldWeapon?.reloadSeat && (loading?.active || returning) && !upper && !roll && !offhand
-      ? Math.sin(Math.PI * clamp(returning ? loading.from : loading.phase, 0, 1)) * (returning || 1) : 0;
-    f.pitch = gun && !upper ? (gun.pitch || 0) * (1 - reload) : 0;
     if (!onFoot || upper || loading?.active || gun?.ads || motion.handwheel || kick) f.stop = 0;
-    if (reload) { f.swayNod -= .102 * reload; f.swaying = true; }
     // Lying (f.prone) the standing hold's waist lean and turn are left out: about the lying body's axes they would roll her.
     f.lean = (gunHold?.lean ?? 0) * (1 - f.prone) * (1 - brace * .83);
     f.bodyTurn = (gunHold?.bodyTurn || (heldWeapon && !rollHands && !upper ? (HELD_TURN[weaponTraits(heldWeapon.kind).hands] ?? 0) * (1 - stanceShare[0]) : 0)) * (1 - f.prone);
-    if (motion.tossPhase != null) {
-      const letGo = ease((motion.tossPhase - .48) / .57), reach = release(motion);
-      f.lean += (-.12 + .32 * letGo) * reach;
-      f.bodyTurn += (-.34 + .72 * letGo) * reach;
-    }
-    const contact = upper && STRIKE.contact[motion.action], plate = heldWeapon?.shove;
-    let drive = motion.drive || 0;
-    if (contact && motion.drive === undefined) {
-      const t = clamp(1 - Math.abs(motion.clipTime / clip.duration - contact) / .29, 0, 1);
-      drive = t * t * (3 - 2 * t);
-    }
-    if (drive) f.stop = 0;
-    if (plate) plate.position.set(0, STRIKE.shield.lift * drive, STRIKE.shield.reach * drive);
-    if (drive) {
-      pose.p[hips + 2] += drive * STRIKE.hips / SCALE;
-      pose.p[hips + 1] -= Math.abs(drive) * STRIKE.lower / SCALE;
-      const push = plate ? STRIKE.shield : STRIKE;
-      f.lean += push.lean * drive;
-      f.bodyTurn += push.turn * drive;
-    }
-    const grip = motion.handwheel;
-    if (grip) {
-      f.lean += grip.lean || 0;
-      f.bodyTurn += grip.twist || 0;
-      if (grip.nod) { f.swayNod += grip.nod; f.swaying = true; }
-    }
+    carry.service(upper || roll ? null : loading, motion.action === "reloadOneHand" || offhand, left);
+    f.pitch = gun && !upper ? (gun.pitch || 0)*(1-f.reload) : 0;
+    const drive = motion.drive || 0;
+    const action = actions.body(motion, upper && clip);
+    // Ease the resting pace out before bracing or reaching. Lower-body
+    // shifts during a shot would move the camera and hit volumes apart.
+    const quiet = onFoot && !walk && !upper && !action && !motion.handwheel && !loading?.active ? 1-aimNow : 0;
+    f.quiet += (quiet-f.quiet) * (1-Math.exp(-step[0]*8));
+    if (motion.handwheel) actions.operate(motion.handwheel, motion.parcel);
     procedural.body(pose, f);
-    if (f.stepping) footing.step(f);
+    if (f.stepping || f.low || (action && !walk)) footing.step(f,action,f.striking ? -1 : 1);
     profiler.lapDetail(S.ik);
     // The state's arm layer.
     if (rollHands) rollArms(motion, reach, plant);
     else if (heldWeapon) {
-      carry(heldWeapon, gunHold, reload, plate ? 0 : drive, motion, age, kick, offhand);
+      carry.apply(heldWeapon, gunHold, drive, motion, age, kick, offhand, step[0], Math.max(aimShare[0], aimNow));
       arms.hold(pose, heldWeapon, offhand, gunHold, motion, t, f);
     }
-    else { chest[6] = 0; procedural.armsDown(pose, f); }
+    else { carry.reset(); procedural.armsDown(pose, f); }
     const holds = !rollHands && heldWeapon ? 1 : 0;
-    if (contact || motion.handItem) fingers(contact ? .7 : 0, 1, false);
+    if (f.striking || motion.handItem) fingers(f.striking ? .7 : 0, 1, false);
     else if (!holds && f.loose) {
       const curl = STANCE.relax + STANCE.fist * f.run;
       fingers(curl, curl, true);
-    } else fingers(offhand ? holds : holds * (gunHold?.support ?? 0) * (1 - release(motion)), holds, offhand, heldWeapon?.hands, gun);
+    } else fingers(offhand ? holds : holds * Math.max(f.exchange * .82, (gunHold?.support ?? 0) * (1 - f.free)), holds, offhand, heldWeapon?.hands, gun);
     profiler.exitDetail();
-    if (upper) {
+    if (action && action.length > 12) actions.hands(action,motion);
+    else if (upper) {
       profiler.enterDetail(S.clip);
       row[0] = clamp(motion.clipTime || 0, 0, clip.duration);
       sampleClip(clip, row, 0, pose, kind.upper);
-      if (motion.action === "chop") procedural.chop(pose, row[0] / clip.duration, STRIKE.chop);
       profiler.exitDetail();
     }
+    if (f.low) return walk ? STEPS.crouch : "low";
     return src.fadeKey && (f.loco || (f.stepping && steps) ? steps : stance && !stance.aim ? stance.clip : Boolean(loop?.clip));
   }
   // Rolling arms follow DodgeRoll: reaching past the head, planted on the
@@ -386,6 +314,7 @@ export function createChibiPose(kind, copy) {
       if (last) { ended.copy(pose); endedClip = clip; endedMask = src.fullBody.mask; } else endedClip = null;
     }
     profiler.lapDetail(S.procedural);
+    if (motion.rollPhase != null) actions.tumble(motion.rollPhase);
     if (src.tailBody) { f.t = t; procedural.tail(pose, f, false); }
     if (hugging) {
       grasp.fill(1);
@@ -401,41 +330,6 @@ export function createChibiPose(kind, copy) {
     ik.reach(pose, kind.chains[side], goal, 0);
   }
   const palm = new Float64Array(6), plantTurn = new Float64Array([1, 0, 0, 0]);
-  const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-  function release(motion) {
-    const t = motion.tossPhase;
-    if (t != null) return ease(t / .46) * (1 - ease((t - 1.31) / .69));
-    const call = motion.signalWindup;
-    return call ? ease(call / .14) * (1 - ease((call - .91) / .09)) : 0;
-  }
-  // One-handed support. Take the hand from the re-seated fore-end to the
-  // headset and then up to signal. A throw arcs out beside the ear and
-  // forward into release before continuing down across the chest.
-  function signal(motion) {
-    const t = motion.tossPhase, share = release(motion);
-    if (!share || !kind.chains.L) return;
-    ops.modelPosition(pose, kind.chains.L.end, palm, 0);
-    ops.modelPosition(pose, headBone, palm, 3);
-    const lift = t == null ? ease((motion.signalWindup - .46) / .28) : ease((t - .46) / .56);
-    const down = t == null ? 0 : ease((t - .96) / .45);
-    const sweep = t == null ? .19 * lift : .18 * Math.sin(lift * Math.PI) - .34 * down;
-    palm[0] += (palm[3] + (.39 + (t == null ? .24 * lift : -.22 * down)) / SCALE - palm[0]) * share;
-    palm[1] += (palm[4] + (.092 + sweep) / SCALE - palm[1]) * share;
-    palm[2] += (palm[5] + (t == null ? .088 + .09 * lift : -.24 + .84 * lift) / SCALE - palm[2]) * share;
-    reachSide("L", palm);
-    // The grip turns the palm down. Unroll it at the wrist to clear the
-    // cheek and point up for the call, then snap through the throw.
-    if (tips[0] < 0) return;
-    const wrist = kind.chains.L.end;
-    ops.modelPosition(pose, wrist, palm, 0);
-    ops.modelPosition(pose, tips[0], palm, 3);
-    const x = palm[3] - palm[0], z = palm[5] - palm[2], length = Math.hypot(x, z);
-    if (length < .0001) return;
-    palm[0] = -z / length; palm[2] = x / length;
-    palm[3] = Math.min(1.24, Math.atan2(length, palm[4] - palm[1])) * share * (t == null ? 1 : 1 - lift);
-    palm[1] = 0;
-    ops.rotate(pose, wrist, palm, 0);
-  }
   const tips = LIMBS.map(l => rig.index("Middle3_" + l.side));
   function dive(d) {
     procedural.dive(pose, d);
@@ -481,7 +375,7 @@ export function createChibiPose(kind, copy) {
   // (the kept output stays the clip's: the next fade is not grounded twice).
   const footing = createChibiFooting(kind, copy, pose);
   function ride(rider, atWindow) {
-    procedural.ride(pose, rider, atWindow ? f : null);
+    actions.ride(rider, atWindow ? f : null);
     footing.ride(rider);
     if (rider.gun) grip(rider);
   }
@@ -493,7 +387,7 @@ export function createChibiPose(kind, copy) {
     arms.oppose(pose, grasp, true);
   }
   // lying: the frame's state is lying with the gun up (prone): not on its feet, so no footing.
-  return { kind, pose, select, compute, fullBody, reachSide, footing, ride, grip, dive, signal, replant: arms.replant, source,
+  return { kind, pose, select, compute, fullBody, reachSide, footing, ride, grip, dive, signal: actions.signal, replant: arms.replant, source,
     emote: (seconds, slot) => procedural.emote(pose, seconds, slot, kind, arms, palm, grasp),
     get walking() { return params.walk; }, get lying() { return params.prone; }, get endedReuses() { return endedReuses; } };
 }

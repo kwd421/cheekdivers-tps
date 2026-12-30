@@ -77,6 +77,7 @@ TPS 전차는 표적이 차체에 닿아도 근접 공격을 하지 않는다. �
 |---|---|---|---|
 | 3인칭 마우스 | 직접 회전(`?look=direct` 체험)과 기존 설정(원시 입력 선택, 자동 보정은 Mac), 방식별 감도와 정조준 배율 | `engine/input/input.js`, `view/game/tps-camera.js`, [카메라 기록](../tps-camera.md) | `controls.tpsDirect`, `controls.tpsRaw`, `controls.tpsSmooth`, `general.tpsSensitivity`, `general.tpsAdsScale`, `general.directSensitivity`, `general.directAdsScale` |
 | 보행·질주 자세 | TPS 공용 STEPS에서 실제 거리로 걷기·질주 자세를 읽는다. 걷기는 한 발 이상 지지, 질주는 양발이 뜨는 구간과 착지 압축, 멈출 때 상체 반동을 확인한다. 옷만 기존 클립을 쓴다. 빈손·소총·방패로 비교한다. | `content/anim/chibi-humanoid.js`, `view/actors/chibi-footing.js`, `view/actors/chibi-arms.js` | 강하 뒤 흙을 벗어날 때는 `forced.stride`를 지정해 한 걸음을 디딘다. 폭압과 붙들림에는 걸음 위상을 더하지 않는다. |
+| 공용 전투·상호작용 | 보폭과 리그의 팔 길이로 자세를 맞춘다. 무기는 양손이 같은 기준점을 따르고 질주할 때 가슴 앞으로 비스듬히 거둔다. 근접 타격·방패 밀치기와 투척은 판정 시점에 자세를 맞춘다. | `content/anim/action-poses.js`, `view/actors/chibi-actions.js`, `view/actors/chibi-carry.js` | 동료 장전·투척은 호스트의 진행 시간을 보간하고 근접 공격은 시작 신호로 한 번만 재생한다. `rules/simulation/worker-state.js`, `view/game/party-actors.js` |
 | 걷기·방향 조작 | WASD/방향키로 카메라 기준 이동, 마우스로 시선 조절 | `rules/actors/player-controller.js`, `rules/game/move-command.js` | 기본 활성; `map.spawn: {x,z,rotation?}` |
 | 자세 낮추기 | C로 자세 전환, 이동 속도·충돌 높이·발소리 변경 | `rules/actors/player-controller.js`, `rules/simulation/player-stamina.js`, `rules/ai/system.js` | 기본 활성; 별도 맵 키 없음 |
 | 달리기·기력 | Shift 달리기로 기력 소모, 정지·보행 중 회복 | `rules/simulation/player-stamina.js`, `ui/game/stamina-ring.js` | 기본 활성; 벙커는 `player.tireless` 적용 |

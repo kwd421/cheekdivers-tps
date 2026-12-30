@@ -78,16 +78,15 @@ export class WeaponEquipmentView {
       for (const player of combat.ai.players ?? [combat.player]) player.view.items = this;
     }
   }
-  // The local mirror has the active cast and the actual grenade kind.
-  // Party rows share only the healing flag, never a guessed throw.
+  // Both carriers use the authoritative kind, including a held beacon.
   syncItems(view) {
     const { combat } = this, { player, model } = view, local = player === combat.player;
-    const held = local && combat.grenades?.held, cast = combat.vitals.treatment;
+    const held = local ? combat.grenades?.held : player.partyCharge, cast = combat.vitals.treatment;
     const healing = local ? cast && cast.kind === this.care : player.healing;
     if (!held && !healing && !view.charge && !view.bite) return;
     const busy = local ? combat.fists || combat.offhand || combat.channel || combat.melee?.land > 0 ||
       combat.active && (combat.drawRemaining > 0 || combat.active.runtime?.reloading) :
-      player.partyStrike || player.partyMelee?.melee;
+      player.partyMelee?.melee || player.partyOffhand;
     const free = !busy && !player.dead && !player.rolling && !player.vehicle && !view.handwheel &&
       !player.extracted && !player.forced && !player.remoteForced && !model.ragdolled();
     const grip = free && held && handSeats[throwableOf(held)];

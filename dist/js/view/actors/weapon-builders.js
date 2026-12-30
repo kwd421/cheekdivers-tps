@@ -286,7 +286,7 @@ function buildSmg({ root, slide, magazine }) {
 // Grip_L) once the slot fills, and the model's origin until then; the stock
 // (butt end) likewise from the data or the Stock socket. Its muzzle:
 // weaponMuzzle; attachment mounts the pistol's or the long guns'.
-export function buildModelGun({ root, pump }, { id, at, scale = 1, grip, support, stock, mounts, shield }) {
+export function buildModelGun({ root, pump, reloadPose }, { id, at, scale = 1, grip, support, stock, mounts, shield }) {
   const slot = new THREE.Group(), gripPoint = new THREE.Vector3(...(grip ?? at)), supportPoint = new THREE.Vector3(...(support ?? at)),
     // The butt's end on a long gun (against the shoulder); NaN without one.
     stockPoint = new THREE.Vector3(...(stock ?? [NaN, NaN, NaN]));
@@ -294,6 +294,7 @@ export function buildModelGun({ root, pump }, { id, at, scale = 1, grip, support
   slot.position.set(...at);
   slot.scale.setScalar(scale);
   slot.userData.modelSlot = { id, filled(sockets) {
+    reloadPose.insert = slot.getObjectByName("Magazine")?.position ?? null;
     if (!grip && sockets?.Grip_R) place(gripPoint, sockets.Grip_R);
     if (!support && sockets?.Grip_L) place(supportPoint, sockets.Grip_L);
     if (!stock && sockets?.Stock) place(stockPoint, sockets.Stock);

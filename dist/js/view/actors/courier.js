@@ -220,7 +220,7 @@ export function createCourier({
   function invert(out, matrix) { invert4(out, 0, flat(world, matrix), 0); return out; }
   function setPose(name = "idle", phase = 0, motion = EMPTY_MOTION, fired = null, held = null) {
     // A firing snap resamples the resolved pose. Don't add its sway twice.
-    if (motion !== poseMotion) motion = animator.pose(motion, mount.current);
+    if (motion !== poseMotion) motion = animator.pose(motion, mount.current, mount.offhand);
     if (motion.clip !== endedHandClip) endedHandClip = null;
     if (endedHandClip) {
       motion = copyPoseMotion(endedMotion, motion);
@@ -277,7 +277,7 @@ export function createCourier({
         motion = poseMotion;
       } else transition?.reset();
       if (handItem) {
-        poseMotion.handItem = true;
+        poseMotion.handItem = handItem;
         motion = poseMotion;
       }
       appearance.setPose(name, phase, motion, mount.current, mount.offhand);

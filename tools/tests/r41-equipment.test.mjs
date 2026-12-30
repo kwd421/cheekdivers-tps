@@ -146,7 +146,8 @@ test("each R41 model fires at the rules socket, recoils and keeps the Aegis hand
     same(plate.worldToLocal(wrist()), grip, "shield windup");
     sample(200);
     const approach = point(plate).z;
-    same(sample(20), fire, "a left-hand shove never moves the launcher");
+    const tucked = sample(20);
+    assert.ok(tucked.y < fire.y - .1 && tucked.z < fire.z - .06, "the launcher clears the advancing chin");
     assert.ok(point(plate).z - approach > .08, "accelerates into contact");
     assert.ok(wrist().z > rest.z + .27 && point(plate).z > center.z + .4);
     same(plate.worldToLocal(wrist()), grip, "shield impact");

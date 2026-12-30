@@ -83,7 +83,7 @@ export class PlayerController {
     return this.lastMovement > 0.01;
   }
   get stride() {
-    return this.forced?.stride ?? (this.crouched ? .16 : this.sprinting ? .28 : .22);
+    return this.forced?.stride ?? (this.crouched ? .12 : this.sprinting ? .28 : .22);
   }
   readCombatInput() {
     const { input } = this;

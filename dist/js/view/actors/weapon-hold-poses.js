@@ -77,7 +77,7 @@ export function createHoldTransition(actor) {
       shotTime = now;
     }
     const phase = reload.active ? reload.phase : 0;
-    const stop = previous > 0 && !phase && previous < .98 && next.reloadSeat;
+    const stop = previous > 0 && !phase && previous < .96 && !reload.perShell;
     if (weapon && (stop || crouched !== crouch)) {
       start.copy(last); rotation.copy(turn);
       began = now; seconds = stop ? HOLD_EASE.recover : HOLD_EASE.lower;
@@ -176,6 +176,7 @@ export function carryHold(weapon, h, x, y, z, pitch = 0, yaw = 0, roll = 0) {
 // full-body clip (the roll) whose pose owns it. The next hold starts afresh.
 export function releaseHoldPose(weapon) {
   if (!weapon?.hold) return;
+  weapon.reloadPose?.insert?.setScalar(0);
   weapon.holdNode?.release();
   weapon.hold = null;
   const slot = weapon.modelSlot;

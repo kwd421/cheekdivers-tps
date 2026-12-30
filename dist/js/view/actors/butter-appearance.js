@@ -10,7 +10,8 @@ import { createClipSet } from "../../engine/anim/clip-set.js";
 import { createRigOps } from "../../engine/anim/rig-ops.js";
 import { createTwoBoneIK } from "../../engine/anim/ik.js";
 import { createOutputFade } from "../../engine/anim/output-fade.js";
-import { emoteFor, SIDES, BLEND_SECONDS, FOOTING, LOWER_BODY, HELD_REACTIONS, STRIKE } from "../../content/anim/chibi-humanoid.js";
+import { punchContact } from "./chibi-actions.js";
+import { emoteFor, SIDES, BLEND_SECONDS, FOOTING, LOWER_BODY, HELD_REACTIONS } from "../../content/anim/chibi-humanoid.js";
 import { createChibiPoseKind, createChibiPose } from "./chibi-pose.js";
 import { attachOutlines, ownOutline } from "../../engine/render/actors/outline.js";
 import { installProjectedLods } from "../../engine/render/model-lod.js";
@@ -183,10 +184,11 @@ export function createChibiAppearance({ root, animator, context, options }, look
         // Keep both hands on an equipped weapon. Bare hands use the punch
         // found on every common rig, timed to the same impact.
         if (cue.toss) motion.tossPhase = cue.phase;
-        else motion.drive = cue.drive;
+        else { motion.drive = cue.drive; motion.strikePhase = cue.phase; }
         if (!heldWeapon && !cue.toss) {
+          motion.strikePhase = null;
           motion.action = "punch"; motion.clipUpper = true; motion.clip = BUTTER_ACTION_CLIPS.punch;
-          const hit = STRIKE.contact.punch;
+          const hit = punchContact;
           motion.clipTime = (cue.phase < 1 ? hit * cue.phase : hit + (1 - hit) * (cue.phase - 1))
             * (clipSet.get(motion.clip)?.duration || 0);
         }
@@ -221,7 +223,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
       heldClip.hold(pose, heldWeapon);
       profiler.lapDetail(S.fade);
     }
-    ragdoll?.blend(pose);
+    const rise = ragdoll?.blend(pose);
     profiler.exitDetail();
     // Akimbo: the clip is one pistol's; the other hand keeps its own, past the crossfade too.
     if (motion.clip && motion.hand && offhand && heldWeapon) {
@@ -239,7 +241,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
       profiler.lapDetail(S.ik);
       const atWindow = motion.rider?.seat.role === "window" && motion.gunPose?.sighted;
       if (motion.rider) chibi.ride(motion.rider, atWindow);
-      else if (floor) support = chibi.footing.ground(floor, now, motion.handwheel?.bend);
+      else if (floor) support = chibi.footing.ground(floor, now, rise || motion.handwheel?.bend);
       if (motion.handwheel) chibi.grip(motion.handwheel);
       // A walk/idle crossfade moves the shoulders even on flat ground.
       // Keep the grip through it, leaving carried clips to the hand layer.
@@ -254,17 +256,19 @@ export function createChibiAppearance({ root, animator, context, options }, look
         heldWeapon.posed && heldWeapon.hold?.drawGrip > 0;
       if (heldWeapon && (!heldWeapon.posed || drawing) && !key && name !== "roll" && (motion.rider || carry || brace || fade.active || Math.abs(support) > FOOTING.still))
         contact = chibi.replant(pose, heldWeapon, offhand, brace, carry, atWindow, drawing);
-      if ((motion.signalWindup || motion.tossPhase != null) && !offhand && !key) chibi.signal(motion);
+      if (!offhand && !key && !dancing && !motion.rider && !motion.handwheel) chibi.signal();
       // The item clip keeps the weapon in the right hand. Guide only the
       // free wrist up from its sampled position, following the moving head.
       if (motion.bitePhase != null && !offhand && !motion.handwheel && !motion.rider) {
         const { ops, rig, chains } = chibi.kind, goal = akimboGoal, t = motion.bitePhase;
-        const reach = THREE.MathUtils.smoothstep(t, 0, .46) * (1 - THREE.MathUtils.smoothstep(t, .74, 1));
+        const { smoothstep } = THREE.MathUtils;
+        const reach = smoothstep(t,.07,.32)*(1-smoothstep(t,.76,.98));
+        const bite = smoothstep(t,.32,.39) - smoothstep(t,.4,.47) + smoothstep(t,.51,.58) - smoothstep(t,.59,.67);
         ops.modelPosition(pose, chains.L.end, goal, 0);
         ops.modelPosition(pose, rig.index("Head"), goal, 3);
-        goal[0] += (goal[3] + .117 - goal[0]) * reach;
-        goal[1] += (goal[4] - .086 - goal[1]) * reach;
-        goal[2] += (goal[5] + .265 - goal[2]) * reach;
+        goal[0] += (goal[3] + .108 - goal[0]) * reach;
+        goal[1] += (goal[4] - .181 + .025*bite - goal[1]) * reach;
+        goal[2] += (goal[5] + .334 - .045*bite - goal[2]) * reach;
         if (reach > 0) chibi.reachSide("L", goal);
       }
       profiler.lapDetail(S.rest);

@@ -243,7 +243,7 @@ export const traversalViewMethods = {
       vision: dt => this.vision.update(dt),
       vehicles: (dt, partySynced = false) => {
         if (this.thirdPerson && !this.worker) this.query.displayVehicles();
-        if (!partySynced) this.player.view.sync(dt);
+        if (!partySynced) for (const member of this.players) member.view.sync(dt);
         animateVehicles(dt, this.vision.daylight ?? 1, this.vehicleGround ||= {
           marks: this.tyreMarks,
           height: (x, z) => this.query.floorHeightAt(x, z),
@@ -344,6 +344,10 @@ export const traversalViewMethods = {
       if (player.partyModel) {
         player.model.setWeapon(null);
         this.combat.weaponView.release(player.partyModel);
+      }
+      if (player.partyOffhand) {
+        player.model.setOffhand(null);
+        this.combat.weaponView.release(player.partyOffhand);
       }
     }
     this.combat?.dispose();

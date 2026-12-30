@@ -6,6 +6,7 @@ import { PlayerInput } from "../../dist/js/rules/simulation/player-input.js";
 import { CoopSnapshot } from "../../dist/js/rules/simulation/coop-snapshot.js";
 import { CoopFrames } from "../../dist/js/rules/simulation/coop-frames.js";
 import { CoopWire } from "../../dist/js/rules/simulation/coop-wire.js";
+import { poseView } from "../../dist/js/rules/simulation/view-events.js";
 import { createSimulation } from "../../dist/js/rules/simulation/create-simulation.js";
 import { WorldQueryRules } from "../../dist/js/rules/game/world-query-rules.js";
 import { EMOTES } from "../../dist/js/content/anim/chibi-humanoid.js";
@@ -36,28 +37,34 @@ test("three guests share one field update while their private vitals and queues 
   t.after(() => sim.dispose());
   await sim.ready;
   const frames = new CoopFrames(sim), wires = frames.guests.map(g => g && new CoopWire());
-  const seen = [];
+  const seen = [], hands = [];
   const post = ({ index, buffer, size }) => {
     const bytes = new Uint8Array(buffer,0,size);
     if (bytes[0] === 1) {
       const state = wires[index].decode(bytes,size).state;
       seen[index] = [state.vitals.health, state.actors[0].yaw];
+      const pose = state.players[0].hands;
+      hands[index] = [pose.action, pose.clipTime, pose.gunPose?.shot];
     }
     frames.release(index,buffer);
   };
   for (const p of sim.playerStates) p.combat.vitals.health = 50+p.index;
   sim.players[0].yaw = 1;
+  poseView(sim.players[0], "ready", 0, { action: "reloadTwoHands", clipUpper: true, clipTime: .42, gunPose: { shot: .065 } });
   frames.tick(0,0,[],post);
   assert.deepEqual(seen.slice(1), [[51,1],[52,1],[53,1]]);
+  for (const pose of hands.slice(1)) assert.deepEqual(pose, ["reloadTwoHands", .42, .065]);
   const [_,a,b,c]=frames.guests;
   assert.equal(b.display.state.resources,c.display.state.resources);
   assert.equal(a.display.state.actors,b.display.state.actors);
   sim.players[0].yaw = 2;
+  poseView(sim.players[0], "ready", 0, { action: "punch", clipTime: .14 });
   sim.playerStates[2].combat.vitals.health = 34;
   frames.tick(1,.05,[0,null,1,1],post);
   assert.deepEqual(seen.slice(1), [[51,1],[34,2],[53,2]]);
   frames.tick(2,.05,[0,2,2,2],post);
   assert.deepEqual(seen.slice(1), [[51,2],[34,2],[53,2]]);
+  for (const pose of hands.slice(1)) assert.deepEqual(pose, [undefined, undefined, undefined]);
 });
 
 test("a queued guest keeps fresh positions and acks without missing one-off actions or slowing peers", async t => {

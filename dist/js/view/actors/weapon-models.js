@@ -1,3 +1,4 @@
+import { meleeStrike } from "../../rules/simulation/melee.js";
 import { contentText } from "../../content/pack.js";
 import { compatiblePart, MOD_RULES } from "../../rules/combat/weapon-mods.js";
 import { weaponAttachments } from "./weapon-model-rules.js";
@@ -24,6 +25,7 @@ export const WEAPON_VISUALS = Object.fromEntries(BASE_WEAPON_KINDS.map((kind) =>
 export function createMeleeModel(kind) {
   const root = new THREE.Group(), slot = new THREE.Group();
   root.name = MELEE_WEAPONS[kind].item.name;
+  root.userData.strike = meleeStrike(kind);
   slot.userData.modelSlot = { id: MELEE_WEAPONS[kind].visual.model };
   root.add(slot);
   fillModelSlots(slot);
@@ -74,7 +76,8 @@ export function createWeaponModel(kind = "pistol", parts = [], reserve = false, 
   // Crew equipment may have its own shape on the same gameplay weapon.
   const kit = ENEMY_GUNS[options?.weaponLook], visual = kit ?? WEAPONS[kind]?.visual;
   const style = kit ? `${kind}:${options.weaponLook}` : kind;
-  const groups = { root, slide, pump, magazine }, source = kit ?? visual?.model;
+  const reloadPose = { active: false, phase: 0, perShell: false, returning: 0, from: 0, insert: null };
+  const groups = { root, slide, pump, magazine, reloadPose }, source = kit ?? visual?.model;
   // Scale the display before computing sockets and simplifying its outline.
   const glb = options?.rack && source?.rackScale ? { ...source, scale: source.rackScale } : source;
   const { supportPoint, gripPoint = [0, -0.04, 0], stockPoint = null, mounts = LONG_GUN_MOUNTS, slot = null, shove = null } = glb
@@ -101,7 +104,7 @@ export function createWeaponModel(kind = "pistol", parts = [], reserve = false, 
     size: mounted,
     baseMuzzle: muzzleAnchor.position.clone(),
     attachmentGroup,
-    magazineParts,
+    magazineParts, reloadPose,
     muzzle: muzzleAnchor,
     slide,
     pump, shove,
@@ -131,7 +134,6 @@ export function createWeaponModel(kind = "pistol", parts = [], reserve = false, 
   // The hold's record and the shot kick's, made now so holding and firing make nothing (weapon-hold-poses.js, clip-layer.js).
   prepareHold(model);
   prepareHandKick(model);
-  model.reloadPose = { active: false, phase: 0, perShell: false, returning: 0, from: 0 };
   // From the gun's data (content/weapons.js visual): the moving part the off hand rides, the shot kick the arm plays, the part a shot works.
   model.supportFollow = shove ?? groups[visual?.support?.follow] ?? null;
   model.kick = visual?.kick ?? null;

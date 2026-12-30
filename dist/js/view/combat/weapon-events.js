@@ -1,3 +1,4 @@
+import { magTravel } from "../actors/actor-animator.js";
 import { bindRuntime } from "./view-events.js";
 const STROKE_BACK = 0.39; // the stroke's rearmost (its sine's top, below)
 export function applyWeaponEvent(combat, record) {
@@ -65,7 +66,7 @@ export function applyWeaponEvent(combat, record) {
         ? -Math.sin(((e.age - 0.12) / 0.54) * Math.PI) * 0.095 : 0;
       if (m.wrapperDue && e.age >= STROKE_BACK) view.ejectWrapper(m); // the stroke back: its wrapper out
       m.magazine.position.copy(r.magHome);
-      if (e.reloading && !e.perShell) m.magazine.position.y -= Math.sin(Math.PI * e.phase) * 0.27;
+      if (e.reloading && !e.perShell) m.magazine.position.y -= magTravel(e.phase) * .197;
       m.root.updateMatrix(); break;
     }
     default: return false;

@@ -1,4 +1,6 @@
+import { CROUCH_DROP } from "../../content/combat/drawn-body.js";
 import { packedArray } from "../../engine/lib/object-shape.js";
+import { rollPhase } from "./roll.js";
 import { ROLL_LIFT } from "./roll-lift.js";
 
 // Hit pose as numbers (sim-worker-plan W1): where the hit volumes' anchors
@@ -55,7 +57,7 @@ export function poseBody(pose, name, phase, motion) {
   if (motion.gunYaw !== undefined) pose.gunYaw = motion.gunYaw;
   const crouch = name === "crouch" || name === "roll";
   const duck = Math.max(crouch ? 1 : 0, Math.min(1, Math.max(0, motion.duck || 0)));
-  pose.torsoY = 0.54 - duck * DUCK.drop;
+  pose.torsoY = 0.54 - (name === "crouch" ? CROUCH_DROP : duck * DUCK.drop);
   pose.torsoZ = 0;
   pose.torsoSide = 0;
   pose.torsoX = duck * DUCK.tip;
@@ -79,7 +81,7 @@ export function poseBody(pose, name, phase, motion) {
 // her right; torsoSide).
 export const PRONE_PIVOT = 0.88;
 function proneBody(pose, motion) {
-  const dive = motion.dive, lie = dive ? Math.min(1, Math.max(0, motion.lie || 0)) : 0;
+  const dive = motion.prone ?? motion.dive, lie = dive ? Math.min(1, Math.max(0, motion.lie || 0)) : 0;
   pose.lean = lie * (dive?.lean ?? 0);
   pose.sink = lie * (dive?.sink ?? 0);
   if (lie === 0) return;
@@ -102,7 +104,7 @@ const LIE_HEAD = 0.9;
 // The roll lifts the logical body by the baked table (roll-lift.js), the same
 // for every start, gun and frame rate.
 export function rollLift(t) {
-  const x = Math.min(1, Math.max(0, t)) * (ROLL_LIFT.length - 1), i = Math.min(ROLL_LIFT.length - 2, Math.floor(x));
+  const x = rollPhase(Math.min(1, Math.max(0, t))) * (ROLL_LIFT.length - 1), i = Math.min(ROLL_LIFT.length - 2, Math.floor(x));
   return ROLL_LIFT[i] + (ROLL_LIFT[i + 1] - ROLL_LIFT[i]) * (x - i);
 }
 

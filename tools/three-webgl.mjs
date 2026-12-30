@@ -42,8 +42,22 @@ function setValueV3f( gl, v ) {
     if (start < 0 || end < 0) throw new Error("Missing Three matrix uniform setter");
     const array = "mat" + dimension + "array";
     const old = source.slice(start, end);
-    const updated = replace(old, array + ".set( elements );",
-      `for ( let i = 0; i < ${count}; i++ ) ${array}[ i ] = elements[ i ];`);
+    // Comparing elements through Three's generic arraysEqual can turn
+    // every Matrix4 into a HOLEY array on V8 (see headless/perf-pose).
+    // Keep the full-precision cache separate from the Float32 upload.
+    const update = `let dirty = false;
+		for ( let i = 0; i < ${count}; i++ ) {
+			const v = elements[ i ];
+			if ( cache[ i ] !== v ) {
+				dirty = true;
+				cache[ i ] = v;
+			}
+			${array}[ i ] = v;
+		}
+		if ( ! dirty ) return;`;
+    let updated = replace(old, "if ( arraysEqual( cache, elements ) ) return;", update);
+    updated = replace(updated, array + ".set( elements );", "");
+    updated = replace(updated, "copyArray( cache, elements );", "");
     source = source.slice(0, start) + updated + source.slice(end);
   }
   return source;

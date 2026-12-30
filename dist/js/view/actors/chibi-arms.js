@@ -154,7 +154,7 @@ export function createChibiArms(skin) {
       const { side } = LIMBS[i];
       const shoulder = shoulders[i];
       if (shoulder) for (let k = 0; k < 4; k++) shoulder.rest[k] = pose.q[shoulder.pivot * 4 + k];
-      const free = offhand ? 0 : side === "L" ? 1 - held.support : drawing ? 1 - held.drawGrip : 0;
+      const free = offhand ? 0 : side === "L" ? (1 - held.support)*(1-f.exchange) : drawing ? 1 - held.drawGrip : 0;
       if (free > 0) {
         procedural.hangArm(pose, i, f);
         if (free >= 0.999) continue;
@@ -182,24 +182,22 @@ export function createChibiArms(skin) {
           point[1] += p.x*m[1] + p.y*m[5] + p.z*m[9];
           point[2] += p.x*m[2] + p.y*m[6] + p.z*m[10];
         }
-        const reload = heldWeapon.reloadPose;
-        if ((reload?.active || reload?.returning) && heldWeapon.reloadSeat) {
-          // A single-piece model has no detached magazine to follow. Cup
-          // the base, pull away, tap it home, then slide back to support.
-          const phase = Math.max(0, Math.min(1, reload.returning ? reload.from : reload.phase));
-          const a = Math.min(1, phase * 4, (1 - phase) * 6), mix = a * a * (3 - 2 * a) * (reload.returning || 1);
-          const pull = Math.sin(Math.PI * Math.max(0, Math.min(1, (phase - .25) / .54))) ** 2;
-          const g = held.grip;
-          point[0] += (g.x - point[0] + .055 * pull) * mix;
-          point[1] += (g.y - point[1] - .046 * pull) * mix;
-          point[2] += (g.z - point[2] - .045 * pull) * mix;
-          offset(point, heldWeapon.reloadSeat, false, mix, held);
-        } else if (reload?.active) {
-          const at = reload.perShell ? RELOAD_HAND.shell : RELOAD_HAND.magazine;
-          const mx = at[0], my = reload.perShell ? at[1] : at[1] + (heldWeapon.magazine?.position.y || 0), mz = at[2];
-          const a = Math.sin(Math.PI * Math.max(0, Math.min(1, reload.phase || 0)));
-          away = a;
-          point[0] += (mx - point[0]) * a; point[1] += (my - point[1]) * a; point[2] += (mz - point[2]) * a;
+        if (f.exchange) {
+          // Follow the real magazine base in the tilted gun frame. Once
+          // free of the well, describe an arc down towards the belt.
+          const seat = heldWeapon.reloadPose.perShell ? RELOAD_HAND.shell :
+            heldWeapon.reloadSeat ?? (motion.action === "reloadOneHand" ? RELOAD_HAND.pistol : RELOAD_HAND.magazine);
+          const g = held.grip, mix = f.exchange;
+          const part = heldWeapon.reloadPose.insert, belt = part ? 0 : f.pull;
+          away = mix;
+          point[0] += (g.x - point[0]) * mix + .129*belt;
+          point[1] += (g.y - point[1]) * mix - .197*belt + .078*f.rack;
+          point[2] += (g.z - point[2]) * mix - .128*belt - .063*f.rack;
+          offset(point, seat, false, mix, held);
+          if (part) {
+            part.toArray(goal);
+            offset(point, goal, false, mix, held);
+          }
         }
       }
       // A gun fitted to hands with fingers (its hands, hold-hands.js): the wrist stands off the point (palm).

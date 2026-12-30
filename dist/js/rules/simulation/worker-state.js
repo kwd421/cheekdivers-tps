@@ -12,6 +12,7 @@ const WEAPON_VALUES = ['instance', 'handling'];
 const WEAPON_STATUS = ['reloading', 'reloadShown', 'reloadRemaining', 'reloadDuration', 'dry', 'shotAge', 'reloadCast'];
 const ACTOR_SETUP = ['route', 'profile', 'gear', 'bodyProfile'];
 const ACTOR_POSE = ['pose'];
+const PARTY_POSE = ['action', 'clipTime', 'clipUpper', 'hand', 'holdInHand', 'gunPose'];
 // The seat travels with its rider's vehicleIndex on the same reliable update.
 // The authority keeps the reverse references and pending door reservations.
 const PARTY_ACTOR = ['facingCamera', 'healing', 'inventoryOpen', 'operating', 'painTime', 'phase', 'pinX', 'pinZ', 'sprintToggle', 'stamina', 'exhausted', 'vehicleSeat'];
@@ -143,8 +144,22 @@ export class WorkerViewState {
       frame.extracted = Boolean(state.player.extracted);
       if (frame.extracted) frame.launchSeat = state.player.launchSeat;
       frame.disconnected = Boolean(state.disconnected);
-      if (this.coop) frame.weapon = (state.combat.fists
-        ? state.session.equipment[MELEE_SLOT]?.kind : state.combat.active?.instance.kind) ?? null;
+      if (this.coop) {
+        const { combat, player } = state;
+        frame.weapon = (combat.fists ? state.session.equipment[MELEE_SLOT]?.kind : combat.active?.instance.kind) ?? null;
+        frame.offhand = combat.offhand?.instance.kind ?? null;
+        frame.charge = combat.grenades.held || null;
+        const hands = frame.hands ||= {};
+        // Reuse the authority's action clock, including hold/cancel. Only
+        // players need it, so the enemy transform packet stays unchanged.
+        const upper = player.snapshotPose?.upper;
+        // A strike is sent once as actor.animation. A late pose sample
+        // must not restart the swing after impact or a weapon change.
+        const strike = upper?.action && upper.action === combat.meleeStrike().action;
+        values(hands, strike ? {} : upper ?? {}, PARTY_POSE);
+        if (hands.gunPose?.shot > 1) hands.gunPose.shot = 1;
+        if (hands.gunPose?.offShot > 1) hands.gunPose.offShot = 1;
+      }
       // Guests receive their own visibility in CoopSnapshot's actor rows.
       if (!this.playerIndex && state.visibleEnemies) {
         const visible = frame.visible ||= [];

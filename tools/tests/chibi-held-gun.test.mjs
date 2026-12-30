@@ -71,7 +71,7 @@ const { createChibiAppearance, BUTTER_ACTOR_PROFILE, COMMON } = await import("..
   assert.ok(Math.abs(n[0] / n[2] + .15) < 1e-6 && Math.abs(n[1] / n[2] - .15) < 1e-6);
   assert.ok(Math.abs(Math.hypot(...n.slice(0, 3)) - 1) < 1e-6);
 }
-const { createWeaponModel, prepareWeaponSight } = await import("../../dist/js/view/actors/weapon-models.js");
+const { createWeaponModel, createMeleeModel, prepareWeaponSight } = await import("../../dist/js/view/actors/weapon-models.js");
 const { swayHold } = await import("../../dist/js/rules/simulation/weapon-pose.js");
 const { shotPose } = await import("../../dist/js/rules/combat/combat-actions.js");
 const { WEAPONS, weaponTraits } = await import("../../dist/js/content/weapons.js");
@@ -132,12 +132,15 @@ const common = () => createCourier({ appearanceFactory: ctx => createChibiAppear
     assert.ok(head.quaternion.angleTo(before) < .01);
   }
   const reload = { ...upper, action: "reloadTwoHands" };
+  gun.reloadPose.insert = new THREE.Vector3();
   gun.reloadPose.active = true; gun.reloadPose.phase = .5;
   model.setPose("ready", 0, reload);
+  assert.ok(gun.reloadPose.insert.y < -.15, "magazine clears the well with the support hand");
   assert.ok(!gun.posed && gun.root.visible && head.quaternion.angleTo(before) > .04);
   assert.ok(gun.hold.grip.z < gun.gripPoint.z - .02, "tuck the rifle in");
   gun.reloadPose.active = false;
   model.setPose("ready", 0, { gunPose: aim });
+  assert.equal(gun.reloadPose.insert.lengthSq(), 0, "cancel reseats the magazine");
   assert.ok(gun.hold.grip.distanceTo(gun.gripPoint) < 1e-9, "cancel goes back to its aim hold");
   model.setPose("ready", 0, reload);
   assert.ok(gun.posed, "a clip preview without a running reload still uses hand carry");
@@ -234,9 +237,9 @@ async function checkMelee(look, tick) {
   const { BUTTER_ACTION_DURATIONS } = await import("../../dist/js/content/actors/butter-profile.js");
   const { MELEE_WEAPONS } = await import("../../dist/js/content/weapons.js");
   const at = (model, name) => model.root.getObjectByName(name).getWorldPosition(new THREE.Vector3());
-  for (const kind of ["fist", "chopiAxe"]) {
+  for (const kind of ["fist", ...Object.keys(MELEE_WEAPONS)]) {
     const model = createCourier({ appearanceFactory: ctx => createChibiAppearance(ctx, look), bodyProfile: BUTTER_ACTOR_PROFILE });
-    const strike = meleeStrike(kind), hand = MELEE_WEAPONS[kind]?.visual.hand, axe = new THREE.Group();
+    const strike = meleeStrike(kind), hand = MELEE_WEAPONS[kind]?.visual.hand, axe = hand && createMeleeModel(kind);
     if (hand) model.setHandItem(axe, hand);
     const edge = () => hand ? axe.localToWorld(new THREE.Vector3(0, .45, .15)) : at(model, "Middle1_R");
     const sample = seconds => {
@@ -288,6 +291,22 @@ async function checkMelee(look, tick) {
     simClock.time = clock;
     model.dispose();
   }
+}
+
+// With two pistols only the hand exchanging the magazine should turn.
+{
+  const model = common(), right = createWeaponModel("pistol"), left = createWeaponModel("pistol");
+  model.setWeapon(right);
+  model.setOffhand(left);
+  const gunPose = { ...shotPose(9), offShot: 9, sighted: true };
+  model.setPose("ready", 0, { gunPose });
+  const barrel = gun => new THREE.Vector3().setFromMatrixColumn(gun.hold.matrix, 2).normalize();
+  const still = barrel(right), ready = barrel(left);
+  Object.assign(left.reloadPose, { active: true, phase: .48 });
+  model.setPose("ready", 0, { gunPose, action: "reloadOffhand", hand: "L", clipUpper: true, holdInHand: true });
+  assert.ok(still.angleTo(barrel(right)) < .04, "main hand stays ready");
+  assert.ok(ready.angleTo(barrel(left)) > .55, "offhand turns its magazine well out");
+  model.dispose();
 }
 
 // A gun with hold poses: standing lets go of the off hand, a shot brings the model to its aim hold.

@@ -12,7 +12,12 @@ const SHOT_KICK = 0.25;
 // The body layer of a held gun (butter-appearance motion.gunPose): lean into
 // the sights (ads 0..1), a shoulder kick (1 at the shot, easing out over
 // SHOT_KICK s) and seconds since the shot. The hold preview plays it too.
-export const shotPose = (shotAge = Infinity, ads = 0) => ({ ads, kick: Math.max(0, 1 - shotAge / SHOT_KICK) ** 2, shot: shotAge });
+export function shotPose(shotAge = Infinity, ads = 0, out = {}) {
+  out.ads = ads;
+  out.kick = Math.max(0, 1 - shotAge / SHOT_KICK) ** 2;
+  out.shot = shotAge;
+  return out;
+}
 
 export const combatActionMethods = {
   // Body clips for actions (Butter's retargeted KayKit/UAL clips): a one-off

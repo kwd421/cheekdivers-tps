@@ -56,6 +56,9 @@ export function yawView(owner, yaw) {
 export function poseView(owner, name, phase, motion) {
   const pose = owner.snapshotPose ||= {};
   pose.name = name; pose.phase = phase;
+  // The packed transform has no upper body. Keep the last player sample
+  // available for the party row even when several ticks precede a send.
+  if (owner.dodge) pose.upper = motion;
   pose.duck = motion?.duck ?? 0; pose.flinch = motion?.flinch ?? 0;
   pose.stride = motion?.stride ?? 0.22;
   pose.dx = motion?.direction?.x ?? 0; pose.dz = motion?.direction?.z ?? 0;

@@ -71,7 +71,11 @@ function airborneArms(kind, rig, ops) {
     scratch[4] = tune.share * MathUtils.smoothstep(age, 0, tune.start) * MathUtils.smoothstep(gap, tune.clear, tune.full);
     for (let i = 0; i < joints.length; i++) {
       const { at, local, rate, phase, centre, range } = joints[i];
-      local[3] = centre + range * Math.sin(rate * age + phase);
+      // Whip the hand past the elbow, linger open at the top, lose
+      // amplitude after the first frantic swings while gravity takes over.
+      const angle = rate * (age + .057 * (1-Math.exp(-7*age))) + phase;
+      const wave = Math.sin(angle + .42*Math.cos(angle));
+      local[3] = centre + range * wave * (.68+.32*Math.exp(-2.8*age));
       qFromAxisAngle(scratch, 0, local, 0);
       qMultiply(scratch, 0, rig.rest.q, at, scratch, 0);
       qSlerp(pose.q, at, scratch, 0, scratch, 4);
@@ -116,7 +120,8 @@ export function createChibiRagdoll({ look, kind, rig, ops, root, wrapper, redraw
   const fade = createOutputFade(rig.count, CHIBI_RAGDOLL.riseSeconds), clock = new Float64Array(1);
   // The walk: the root's last place and time, and the velocity between the last two.
   const walk = new Float64Array(5);
-  let state = "off", heldReady = false;
+  let state = "off", heldReady = false, risingAt = 0;
+  const torso = rig.index("Spine"), neck = rig.index("Neck"), riseTurn = new Float64Array([1,0,0,0]);
   function apply(pose, frames) {
     wrapper.updateWorldMatrix(true, false);
     invert4(matrix, 0, wrapper.matrixWorld.elements, 0);
@@ -189,6 +194,7 @@ export function createChibiRagdoll({ look, kind, rig, ops, root, wrapper, redraw
     rise() {
       state = "off";
       clock[0] = performance.now() / 1000;
+      risingAt = clock[0];
       fade.source(clock, 0, DOWN);
       fade.source(clock, 0, UP);
     },
@@ -198,8 +204,19 @@ export function createChibiRagdoll({ look, kind, rig, ops, root, wrapper, redraw
     blend(pose) {
       if (!fade.active) return;
       clock[0] = performance.now() / 1000;
+      // Fold over bent knees before extending. The head catches up a
+      // beat after the chest. The existing physics handoff owns root travel.
+      const u = MathUtils.clamp((clock[0]-risingAt)/CHIBI_RAGDOLL.riseSeconds,0,1);
+      const fold = Math.sin(Math.PI*u)**2 - .16*Math.sin(2*Math.PI*u)**2*u;
+      riseTurn[3] = .83*fold;
+      if (torso >= 0) ops.rotate(pose,torso,riseTurn,0);
+      riseTurn[3] = -.44*fold + .15*Math.sin(2*Math.PI*u);
+      if (neck >= 0) ops.rotate(pose,neck,riseTurn,0);
       fade.apply(pose, clock, 0);
       bounds?.(fade.active ? pose : null);
+      // When the feet take the weight, absorb it before the final push.
+      // Reuse the terrain contact solve instead of rotating knees in air.
+      return .176 * MathUtils.smoothstep(u,.32,.64) * (1-MathUtils.smoothstep(u,.64,1));
     },
     reset() {
       if (state === "live") ragdollStage.current?.stop(entry);

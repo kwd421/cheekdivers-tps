@@ -21,16 +21,9 @@ export const EMOTES = [
 export const emoteFor = new Map(EMOTES.map(e => [e.id, e]));
 // Standing-still loop (retargeted KayKit Idle_A).
 export const IDLE_CLIP = "Idle_A";
-// Fractions of the original upper clips at which the knuckles / blade reach
-// the target. The legs keep their gait while the hips load the front foot.
+// The armed lunge lifts the front arm. A shield has its own travel.
 export const STRIKE = Object.freeze({
-  contact: { punch: .44, chop: .57 }, hips: .132, lower: .04,
-  // Chop corrections on the short rig. Lead with the shoulder, then turn
-  // the cutting edge down as the forearm passes the face.
-  chop: { swing: [.405, .565, .63, .94], cut: [.38, .60, .73, .94], load: [.34, .51],
-    turn: .86, raise: -.54, elbow: .93, wrist: .78, open: -.18, out: .66 },
-  thrust: .155, lift: .052, lean: .24, turn: -.27,
-  shield: { reach: .34, lift: .06, lean: .36, turn: -.56 },
+  thrust: .235, lift: .092, shield: { reach: .481, lift: .088 },
 });
 // Locomotion clips (KayKit) by gait and direction; blended by the travel
 // direction in the body's frame and played at the gait phase.
@@ -110,7 +103,7 @@ export const HELD_TURN = Object.freeze({ 2: -0.49 });
 // Aiming down the sights bends the waist forward AIM_BEND (rad, 15 deg) and
 // pushes the head out on the neck (AIM_NECK), the face kept level; a shot
 // rocks the chest back SHOT_LEAN (rad) at its peak.
-export const AIM_BEND = (15 * Math.PI) / 180, AIM_NECK = 0.2, SHOT_LEAN = 0.05;
+export const AIM_BEND = (15 * Math.PI) / 180, AIM_NECK = 0.2, SHOT_LEAN = .088;
 // Look along a raised barrel. Split the turn over the trunk, neck and
 // skull so the high collar clears the jaw. The arms reach the gun after it.
 export const SIGHT_TURN = Object.freeze({ spine: .104, chest: .081, neck: .145, head: .25, aside: .104 });
@@ -119,8 +112,8 @@ export const SIGHT_TURN = Object.freeze({ spine: .104, chest: .081, neck: .145, 
 // has lately been (eased over settle s) carries the gun by share, at most
 // `most` m. Steps bob and sway it; a stance held still leaves the hold as
 // authored. The sights damp the stride. The firing sample is exact.
-export const CARRY = Object.freeze({ share: .86, settle: .3, most: .064, runLower: .045, shoulderLag: .024,
-  side: .023, rise: .014, roll: .046, yaw: .043, nod: .038, lift: .088, recoil: .062 });
+export const CARRY = Object.freeze({ share: .86, settle: .3, most: .064, shoulderLag: .024,
+  side: .024, rise: .018, roll: .07, yaw: .064, nod: .063, lift: .124, recoil: .086 });
 // The output crossfade when the pose's source changes (s).
 export const BLEND_SECONDS = 0.15;
 
@@ -158,13 +151,15 @@ export const SWAY = Object.freeze({ spine: 0.45, chest: 0.55, head: 1, arm: 0.8 
 // An armed reaction plays on the sway layer before the hands solve.
 // Sway coefficients (rad). The chest takes a body hit, the head lags.
 export const HELD_REACTIONS = Object.freeze({
-  hitBody: Object.freeze({ pitch: .116, lean: .029, twist: .043, nod: -.089, tilt: -.019 }),
-  hitHead: Object.freeze({ pitch: .047, lean: -.022, twist: -.026, nod: .124, tilt: -.063 }),
+  hitBody: Object.freeze({ pitch: .212, lean: .089, twist: .205, nod: -.135, tilt: -.055 }),
+  hitHead: Object.freeze({ pitch: .098, lean: -.055, twist: -.123, nod: .233, tilt: -.136 }),
+  reloadOneHand: Object.freeze({ reload: true }),
+  reloadOffhand: Object.freeze({ reload: true }),
   reloadTwoHands: Object.freeze({ reload: true }),
 });
 // Where the off hand goes while reloading (gun node space): a magazine dip
 // (its y follows the magazine) or a shell (perShell).
-export const RELOAD_HAND = Object.freeze({ magazine: Object.freeze([0, -0.09, 0.08]), shell: Object.freeze([-0.03, -0.1, 0.02]) });
+export const RELOAD_HAND = Object.freeze({ magazine: Object.freeze([0, -.064, .095]), pistol: Object.freeze([0, -.067, -.014]), shell: Object.freeze([.021, -.047, .107]) });
 // The roll's hands: reaching past the head, planted on the ground ahead,
 // wrapped round the shins (model space offsets, metres).
 export const ROLL_HANDS = Object.freeze({
@@ -265,6 +260,17 @@ export const HELD_FIT = Object.freeze({
 // Horizontal travel is in strides, sole clearance and pelvis in metres.
 // On the support arc the boot travels half a stride per key, against travel.
 export const STEPS = {
+  // Low steps never get a flight phase. The knee stays open to the side
+  // so the forward boot can pass under the fore-end without crossing.
+  crouch: {
+    reach: [0,-.5,-1,-1.5,-1.96,-2.05,-1.58,-.75,.3,1.32,1.99,2.12,1.98,1.5,1,.5],
+    lift: [0,0,0,0,0,.008,.035,.054,.058,.05,.029,.008,0,0,0,0],
+    ankle: [0,0,.01,.05,.13,.23,.32,.31,.14,-.06,-.14,-.11,-.04,0,0,0],
+    height: [-.009,-.001,.004,-.004,-.019,-.035,-.032,-.024],
+    bow: [.011,-.004,-.017,-.021,-.006,.022,.031,.026],
+    carry: [.12,.7,1,.83,.21,-.53,-.87,-.6],
+    arm: [.14,.57,.88,1,.89,.74,.54,.32,-.14,-.57,-.88,-1,-.89,-.74,-.54,-.32],
+  },
   walk: {
     reach: [0,-.5,-1,-1.48,-1.78,-1.69,-1.4,-.94,-.22,.65,1.38,1.78,1.81,1.49,1,.5],
     lift: [0,0,0,0,0,.017,.065,.105,.12,.099,.069,.035,0,0,0,0],

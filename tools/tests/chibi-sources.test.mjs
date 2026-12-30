@@ -248,8 +248,7 @@ test("TPS alternates arms and legs, keeps both grips through gait changes and re
   const mount = selected.bodyProfile.weaponMount;
   const home = new THREE.Vector3(...mount.position), turn = new THREE.Vector3(...mount.rotation);
   const gun = createWeaponModel("carbine");
-  // Below the movement origin, grounding shifts the shoulders down.
-  // A free hand follows that shift. A closed grip must stay on the gun.
+  // On lower ground only free hands follow the shoulders.
   view.model.setFloor(() => -.075);
   view.model.setStowed([{ model: gun, place: "back" }]);
   for (let i = 0; i < 20; i++) { tick(); view.pose("walk", i * .16, { stride: .22 }); }
@@ -268,6 +267,7 @@ test("TPS alternates arms and legs, keeps both grips through gait changes and re
       direction: { x: Math.sin(heading), z: Math.cos(heading) }, stride: i >= 42 && i < 85 ? .28 : .22,
       gunPose: { ...shotPose(9, 0), pitch: 0, brace: running.brace, sighted: true } });
     view.root.updateMatrixWorld(true);
+    if (i === 72) assert.ok(gun.hold.matrix.elements[8] > .7 && gun.hold.matrix.elements[9] < -.1, "sprint across the chest, muzzle down");
     if (gun.hold.support < 1) continue;
     joined ||= gun.posed;
     const inverse = gun.root.matrixWorld.clone().multiply(gun.hold.matrix).invert();

@@ -74,6 +74,52 @@ model.dispose();
   players[0].vehicle = null; players[2].viewFrame.name = "death"; players[1].remoteForced = false;
   renderPartyFrame(mode, .1);
   assert.deepEqual(players.map(p => p.networkPose.action), [undefined, undefined, "fall", undefined]);
+
+  // Render several frames between two host samples. The hand and magazine
+  // must move together, then release immediately if the host cancels.
+  const mate = players[0], reloadPose = { active: true };
+  mate.partyModel = { model: { reloadPose } };
+  mate.viewFrame.alive = true;
+  mate.partyHands = { action: "reloadTwoHands", clipUpper: true, clipTime: .3 };
+  mate.partyAge = 0;
+  renderPartyFrame(mode, .016);
+  mate.partyAge = 0; mate.partyGap = .05;
+  mate.partyHands.clipTime = .35;
+  renderPartyFrame(mode, .02);
+  assert.ok(Math.abs(mate.networkPose.clipTime - .32) < .0001);
+  assert.equal(reloadPose.phase, mate.networkPose.clipTime / BUTTER_ACTION_DURATIONS.reloadTwoHands);
+  mate.partyAge = 0; mate.partyHands = { gunPose: { ads: 1, shot: 0 } };
+  renderPartyFrame(mode, .016);
+  assert.equal(mate.networkPose.action, undefined);
+  assert.equal(mate.networkPose.gunPose.kick, 1);
+  renderPartyFrame(mode, .016);
+  assert.ok(mate.networkPose.gunPose.kick < 1);
+  assert.equal(mate.partyHands.gunPose.shot, 0);
+}
+
+// A left magazine must survive an ordinary state refresh, but leave
+// the hand (and the pool) when the partner puts the second pistol away.
+{
+  const weapons = new Set(), actor = {
+    view: { hide() {} },
+    model: { setWeapon(gun) { this.right = gun; }, setOffhand(gun) { this.left = gun; } },
+  };
+  const visuals = {
+    buildWeaponVisual() { const item = { model: { reloadPose: {} } }; weapons.add(item); return item; },
+    release(item) { assert.ok(weapons.delete(item)); },
+  };
+  const hands = { hand: "L", action: "reloadOffhand", clipTime: BUTTER_ACTION_DURATIONS.reloadOffhand / 2 };
+  const state = { weapon: "pistol", offhand: "pistol", hands };
+  syncPartyActor(actor, state, visuals);
+  const left = actor.model.left;
+  assert.equal(left.reloadPose.phase, .5);
+  assert.equal(actor.model.right.reloadPose.active, false);
+  syncPartyActor(actor, { ...state, hands: {} }, visuals);
+  assert.equal(actor.model.left, left);
+  assert.equal(left.reloadPose.active, false);
+  syncPartyActor(actor, { weapon: "pistol" }, visuals);
+  assert.equal(actor.model.left, null);
+  assert.equal(weapons.size, 1);
 }
 
 // At 120 Hz the two creation phases alternate. Skipped frames retain the

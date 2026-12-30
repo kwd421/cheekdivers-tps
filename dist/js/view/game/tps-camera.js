@@ -222,10 +222,13 @@ export class TpsCamera {
       (this.fall.active && player.snapshot ? actorFrame(player).transform.position :
         this.ride && player.snapshot ? actorFrame(player).position : player.root.position);
     ride.feet = feet;
+    // Leave the head lower in the frame. Closing on the sights gradually
+    // rejoins the same reference height that the firing line uses.
+    const low = player.crouched ? n.crouchDrop - (n.crouchFrame ?? 0) * (1 - this.zoom.value) : 0;
     const goalY = passenger ? feet.y + (passenger.role === "gunner" ? 0 : n.pivot)
       : v ? v.y + v.spec.height * n.vehicle.look
       : fallen ? feet.y + n.pivot
-      : feet.y + n.pivot - (player.crouched ? n.crouchDrop : 0) - (player.lying ?? 0) * (n.proneDrop ?? 0);
+      : feet.y + n.pivot - low - (player.lying ?? 0) * (n.proneDrop ?? 0);
     const snap = !this.placed || this.body.set(feet.x, goalY, feet.z).distanceToSquared(a) > (2 * n.distance) ** 2;
     if (v && v === this.ride && passenger === ride.passenger && !snap) {
       this.eye.x += feet.x - ride.x; this.eye.z += feet.z - ride.z;

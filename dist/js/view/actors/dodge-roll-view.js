@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { rollProgress, diveLie, diveHold, FLIP_FROM, DIVE_DISTANCE } from "../../rules/simulation/roll.js";
+import { rollPhase, rollProgress, diveLie, diveHold, FLIP_FROM, DIVE_DISTANCE } from "../../rules/simulation/roll.js";
 import { PRONE_PIVOT } from "../../rules/simulation/hit-pose.js";
 // Retargeted Quaternius UAL "Roll": its dive-to-crouch part (seconds) is
 // played over the roll's duration; the stand-up after it is left out.
@@ -70,7 +70,8 @@ export class DodgeRollView {
       this.pivot.rotation.set(0, 0, 0);
       this.pivot.position.y = 0.88;
       this.toss.s = (t - TOSS.from) / (TOSS.to - TOSS.from);
-      this.player.model.setPose("roll", 0, { action: "roll", clipTime: t * ROLL_CLIP_END, carryWeapon: true,
+      const phase = rollPhase(t);
+      this.player.model.setPose("roll", 0, { action: "roll", clipTime: phase * ROLL_CLIP_END, rollPhase: phase, carryWeapon: true,
         toss: this.toss.active ? this.toss : null });
       this.player.root.updateMatrixWorld(true);
       // The big head would sink through the floor at the clip's hip height:
@@ -131,12 +132,14 @@ export class DodgeRollView {
     this.pivot.position.y = PRONE_PIVOT;
     this.player.root.updateMatrixWorld(true);
     const at = this.player.root.position, motion = this.diveMotion ||= { ground: {} };
-    motion.reach = 1 - up; motion.plant = up; motion.tuck = 0;
+    const palms = THREE.MathUtils.smoothstep(up, 0, .24);
+    motion.reach = 1 - palms; motion.plant = palms * (1-THREE.MathUtils.smoothstep(up,.62,1));
+    motion.tuck = .42 * Math.sin(Math.PI*up);
     // The ground ahead of her as she faces now (she may have turned lying, DodgeRoll).
     const yaw = this.player.root.rotation.y;
     Object.assign(motion.ground, { x: at.x, y: at.y, z: at.z, fx: Math.sin(yaw), fz: Math.cos(yaw) });
     this.player.lying = lie;
-    motion.lie = lie; motion.dive = rules.dive; motion.gunUp = diveHold(elapsed, rules);
+    motion.lie = lie; motion.prone = rules.dive; motion.gunUp = diveHold(elapsed, rules);
     motion.mount = this.mount ?? null; motion.gunPose = this.gunPose ?? null;
     this.player.model.setPose("roll", 0, motion);
     this.player.root.updateMatrixWorld(true);
