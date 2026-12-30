@@ -933,10 +933,19 @@ Reuse the uniform objects in scene material hooks so a switch reaches the
 current meshes, their shadow casters, the rig and the sky together. Keep
 the program key independent of their live values.
 
-Gouache samples the same world-space colours for the ground and the roots
-of the grass. The tree shader shades foliage in four bands. Only the near
-colour pass shifts the leaf UVs with `shaderTime`. Keep the shadow cutout
-stationary so the cached sun view remains valid. See the
+Gouache uses the same world-space colours and sunlight for the meadow
+and the grass growing there. On non-face toon surfaces, `toonSunVisibility`
+holds the first directional light's shadow after cloud attenuation. Read it
+after lighting, before `<opaque_fragment>`. It defaults to 1 without shadows.
+`MEADOW_LIGHT` blends by daylight and grass coverage so roads, stone and
+water keep their own lighting. Grass biases the existing shadow coordinate
+towards its roots. No second shadow lookup is needed.
+
+`applyWorldDetails` enables canopy shadows on placed, cuttable trunks in
+gouache. The crown's colour and depth passes share the same branch shape
+and filled leaf centres. Only the near colour pass shifts the leaf UVs with
+`shaderTime`. Keep the shadow cutout stationary for the cached sun view.
+See the
 [field comparisons](level-design/tps-field-reference.md#과슈로-그린-들판-2026-12-31).
 
 In anime mode a material with `userData.toonFoliage` takes

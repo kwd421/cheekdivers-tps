@@ -8,8 +8,9 @@ import { applyGrassInk } from "../../dist/js/engine/render/grass-ink.js";
 import { cloudField } from "../../dist/js/engine/render/cloud-field.js";
 import { registerSurfaceTextures } from "../../dist/js/engine/world/surface-slots.js";
 import { addGroundCover, animateGroundCover } from "../../dist/js/view/world/ground-cover.js";
+import { SPROUT_TURN } from "../../dist/js/view/world/meadow-blades.js";
 import { groundPaint, meadowCover } from "../../dist/js/view/world/ground-paint.js";
-import { MEADOW_PAINT } from "../../dist/js/view/world/gouache.js";
+import { MEADOW_LIGHT, MEADOW_PAINT } from "../../dist/js/view/world/gouache.js";
 import { animeRealism, gouache } from "../../dist/js/engine/core/scene-look.js";
 import { RenderSystem } from "../../dist/js/view/core/renderer.js";
 
@@ -114,6 +115,20 @@ function compileMeadow(material) {
   }
 }
 
+function checkMeadowLight(shader) {
+  const f = shader.fragmentShader;
+  assert.ok(f.includes(MEADOW_LIGHT));
+  // A later fill light cannot put a sunlit streak back under the tree.
+  const clouds = f.indexOf("niloShadow *= cloudShade();");
+  const sun = f.indexOf("toonSunVisibility = niloShadow;");
+  assert.ok(clouds > 0 && sun > clouds);
+  assert.match(f.slice(clouds,sun), /UNROLLED_LOOP_INDEX == 0/);
+  assert.doesNotMatch(MEADOW_LIGHT, /getShadow\(|texture(2D|Lod)?\(/);
+  const output = f.indexOf("vec3 outgoingLight =");
+  const paint = f.indexOf(MEADOW_LIGHT);
+  assert.ok(output >= 0 && output < paint && paint < f.indexOf("#include <opaque_fragment>"));
+}
+
 test("meadow shade follows the planted grid without locking terrain detail or touching gate marks", () => {
   const grid = new THREE.PlaneGeometry(6, 4, 6, 2).rotateX(-Math.PI / 2);
   const texture = new THREE.Texture();
@@ -133,6 +148,7 @@ test("meadow shade follows the planted grid without locking terrain detail or to
   assert.equal(shader.uniforms.gouache, gouache);
   assert.equal(shader.uniforms.groundNoise.value, cloudField().texture);
   assert.ok(shader.fragmentShader.includes(MEADOW_PAINT));
+  checkMeadowLight(shader);
   const { fieldGrass, fieldContact } = grid.attributes;
   const gate = fieldContact.array.slice();
   const tuft = { x: -1.5, z: 1, scale: 1 };
@@ -204,16 +220,19 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
     gouache.value = painted;
   }
   const shader = compileMeadow(root.children[0].material);
+  assert.ok(shader.vertexShader.includes(`float angle = ${SPROUT_TURN} * (grassSpray.z - 1.)`));
   assert.equal(shader.uniforms.animeRealism, animeRealism);
   assert.equal(shader.uniforms.gouache, gouache);
   assert.equal(shader.uniforms.meadowNoise.value, cloudField().texture);
   assert.ok(shader.vertexShader.includes(MEADOW_PAINT));
+  checkMeadowLight(shader);
+  assert.match(shader.vertexShader, /cross\(instanceMatrix\[2\].xyz,instanceMatrix\[0\].xyz\)/);
   const sheet = shader.uniforms.meadowSheet.value;
   assert.ok(sheet.userData.shared && sheet.generateMipmaps);
   assert.equal(sheet.colorSpace, THREE.NoColorSpace);
   const { image } = sheet, context = image.getContext("2d");
-  assert.equal(image.width, 6 * image.height);
-  for (let i = 0; i < 6; i++) {
+  assert.equal(image.width, 14 * image.height);
+  for (let i = 0; i < 14; i++) {
     const pixels = context.getImageData(i*image.height, 0, image.height, image.height).data;
     let petals = 0, leaves = 0, holes = 0, pollen = 0;
     const cover = [0, 0, 0, 0]; // horizontal bands from tip to root
@@ -231,10 +250,18 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
       const coverage = leaves / (image.height ** 2);
       assert.ok(coverage > .24 && coverage < .35, "preserve gaps between blades at the alpha cutoff");
     }
+    if (i >= 6 && i < 12) {
+      assert.ok(cover[0] < .25 * cover[1] && cover[1] < cover[2], "long, distinct tips");
+      assert.ok(cover[2] > cover[3], "irregular heels break up the straight base");
+      assert.ok(leaves > .26 * image.height ** 2 && holes > .46 * image.height ** 2);
+      if (i >= 8) assert.ok(i >= 10 ? petals < 55 : petals > 72, "small seeds and larger wildflowers");
+    }
+    if (i >= 12) assert.ok(cover[1] > cover[0] && cover[2] > cover[3], "rounded leaf clusters");
+    const blooms = (i >= 2 && i < 6) || (i >= 8 && i < 12);
     assert.ok(holes > 0);
-    assert.equal(leaves > 0, i < 4);
-    assert.equal(petals > 0, i >= 2);
-    assert.equal(pollen > 0, i >= 2);
+    assert.equal(leaves > 0, i < 4 || i >= 6);
+    assert.equal(petals > 0, blooms);
+    assert.equal(pollen > 0, blooms);
   }
   const reshape = shader.vertexShader.indexOf("transformed.y = grassSpray.y");
   assert.ok(reshape >= 0 && reshape < shader.vertexShader.indexOf("grassActorCount > 0"));
@@ -269,9 +296,22 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
         assert.equal(positions.size, 4);
       }
     } else {
-      let sectors = 0, stems = 0;
+      let sectors = 0, stems = 0, leaves = 0;
       for (let i = 0; i < anchors.count; i += 3) {
-        if (grassSpray.getW(i) === 0) continue;
+        if (grassSpray.getW(i) === 0) {
+          if (grassSpray.getZ(i) > 0) {
+            // All four faces of a painted leaf meet at the same UV centre.
+            const centre = [i, i + 1, i + 2].filter(j =>
+              grassSpray.getX(j) === 0 && grassSpray.getY(j) === 0);
+            assert.equal(centre.length, 1);
+            const j = centre[0], p = mesh.geometry.attributes.position;
+            const angle = SPROUT_TURN * (grassSpray.getZ(j) - 1);
+            const dot = p.getX(j) * Math.cos(angle) + p.getZ(j) * Math.sin(angle);
+            assert.ok(dot > 0 && Math.abs(dot - Math.hypot(p.getX(j), p.getZ(j))) < 1e-6);
+            leaves++;
+          }
+          continue;
+        }
         if (grassSpray.getW(i) < 0) { stems++; continue; }
         // Each daisy fan meets one stem and closes at a unit radius.
         const stem = i - 12 - sectors % 12 * 3;
@@ -292,6 +332,7 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
       }
       assert.equal(sectors, mesh === root.children[2] ? 5 * 12 : 0);
       assert.equal(stems, mesh === root.children[2] ? 5 * 4 : 0);
+      assert.equal(leaves, mesh === root.children[1] ? 7 * 4 : 0);
     }
     for (let i = 0; i < anchors.count; i += 3) {
       for (const j of [i + 1, i + 2]) {

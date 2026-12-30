@@ -155,6 +155,8 @@ export class RenderSystem extends Renderer {
         o.visible = !animeRealism.value && !gouache.value;
         return;
       }
+      // Only the field's shaped trunks take the canopy shadow in gouache.
+      if (o.userData.trunkCut && o.userData.placed) o.receiveShadow = gouache.value;
       if (!o.isInstancedMesh || !o.userData.grass) return;
       o.userData.fullCount ??= o.count;
       const count = Math.round(o.userData.fullCount * settings.graphics.grass);

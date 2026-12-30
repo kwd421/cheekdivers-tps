@@ -132,12 +132,13 @@ vec3 skyClouds( vec3 sky, vec3 dir ) {
       // Keep broad areas of paper white with cooler, broken lower edges.
       float bank = smoothstep(-.085,.018,side + .14 * fine.x);
       float rimLight = smoothstep(.042,.087,side) * .75 + silver * .25;
-      vec3 cloudBase = mix(vec3(.346,.523,.70), vec3(.764,.847,.881), bank);
-      light = mix(cloudBase,vec3(1.,.973,.866),rimLight) + .094 * fine.y;
+      vec3 cloudBase = mix(vec3(.362,.535,.858), vec3(.732,.826,.965), bank);
+      light = mix(cloudBase,vec3(1.,.986,.916),rimLight) + .058 * fine.y;
     }
     float day = skySunset.x, twilight = 4. * day * (1. - day);
     light *= mix(vec3(.009,.035,.153),vec3(1.),day);
     light += twilight * vec3(.45,.13,.008) * (volume * .68 + silver);
+    if (gouache) light += twilight * vec3(.128,.018,.065);
     cloud = smoothstep(-.010,.008,edge);
     air = (.56 + .43 * air) * smoothstep(.015,.12,dir.y) * (1. - .83 * smoothstep(.958,.998,facing));
   } else {

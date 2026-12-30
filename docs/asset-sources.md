@@ -194,6 +194,7 @@ CC0·라이선스 효과음 팩, KayKit 애니메이션, 폰트(Pretendard, Jua)
 | `js/content/world/tree-models.js` 들판 나무 꼭대기 모델(소나무·활엽수 각 3개, 생성 데이터) | 우리: `tools/props/trees.py`(블렌더 스크립트)로 생성, 2026-12-18 |
 | `js/view/world/geometry/tree-models.js`, `js/engine/render/leaf-cards.js` 들판 활엽수·침엽수 줄기와 잎 | 자체 절차 생성. 뿌리와 가지는 삼각형, 잎은 캔버스에 그린 실루엣을 사용한다. |
 | `js/view/world/ground-cover.js`, `ground-paint.js` 들꽃·고사리·나무껍질·바위 표면 | 자체 생성. 기존 지면 타일과 맵 팔레트, 공용 노이즈 텍스처를 쓴다. |
+| `js/view/world/meadow-blades.js`, `js/view/world/geometry/canopy-paint.js` 과슈의 풀잎·꽃·관목과 수관 | 풀과 꽃, 관목은 캔버스에 직접 그린다. 수관은 게임의 기존 잎 그림을 쓴다. [들판 비교 자료](level-design/tps-field-reference.md#과슈로-그린-들판-2026-12-31)는 실루엣과 명암을 관찰하는 데만 썼다. 외부 그림과 영상은 포함하지 않는다. |
 | `js/view/world/geometry/props.js`, `fortifications.js`, `factory-paint.js`, `far-hills.js` 암석층·망루·송신소·압력계·탈출 단말·도시와 냉각탑 | 자체 절차 생성. 사용자가 제공한 엘프 배경(2026-12-20, 특히 10·11·22·25·37번)의 형태와 표면색을 참고했다. 유리와 계기 무늬는 코드로 그렸다. |
 | `js/content/actors/grey-machine.js`의 `MACHINE_SKINS.carrier`, `js/view/world/vehicle-gait.js`의 움직이는 보기륜과 궤도 | 자체 제작. [쿠빈카 마우스 제원·사진, 포탑 번호와 식별띠 자료](level-design/tps-field-reference.md#9-마우스-전차의-외형과-접지)를 참고했다. 도장은 사용자 제공 아멜리아(R41) 장비의 색, 하부는 엘프 배경 3·10·35번을 참고했다. `41`과 띠는 코드로 그렸다. |
 | `props/monatium-flag.png` | 프로젝트에서 이미 쓰던 국기 도안(56b68edc)을 차량용 깃발 자료와 대조했다. 전차에는 흰 무늬만 자홍색 바탕에 남겨 전조등 사이에 한 번 붙였다. 참고용 원본은 포함하지 않았다. |

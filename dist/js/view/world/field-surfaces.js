@@ -12,6 +12,7 @@ uniform vec2 inverseField;
 float fieldGloss = 0.;
 #ifdef FIELD_PALETTE
 uniform bool gouache;
+float grassAmount = 0.;
 ${MEADOW_PAINT}
 uniform sampler2D turfSheet;
 uniform vec3 fieldMeadow, fieldSunlight, fieldStone, fieldEarth, fieldGrit;

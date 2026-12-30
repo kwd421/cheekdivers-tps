@@ -71,9 +71,17 @@ test("switching the field look restores the original sky and honours explicit bl
       assert.equal(sky.air.zenith.equals(scene.background), style === "classic");
       if (style === "gouache") {
         const noon = sky.air.zenith.clone();
+        assert.ok(noon.b > 2.5 * noon.g && noon.g > 2 * noon.r, "cobalt above the horizon");
+        assert.ok(sky.air.horizon.b > sky.air.horizon.g && sky.air.horizon.g > sky.air.horizon.r);
+        sky.update(.5, 18.77);
+        const { zenith, horizon } = sky.air;
+        assert.ok(zenith.b > 1.8 * Math.max(zenith.r, zenith.g), "violet above");
+        assert.ok(horizon.r > horizon.g && horizon.g > 1.7 * horizon.b, "apricot below");
         sky.update(0, 23);
         assert.ok(sky.air.zenith.b < .3 * noon.b);
         assert.equal(sky.air.haze, 0);
+        sky.update();
+        assert.ok(sky.air.zenith.equals(noon));
       }
     }
   } finally {

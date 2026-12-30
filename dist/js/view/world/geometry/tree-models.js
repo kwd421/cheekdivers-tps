@@ -122,7 +122,7 @@ function shapeCrown(material, kind, far = false) {
         vec3 bud = treeGrowth(crownFork.xyz, form);
         float lobe = sin(dot(crownFork.xz, vec2(.94,1.37) + form) + crownFork.y * .64);
         float outer = smoothstep(3.91,5.81,crownFork.y);
-        transformed = bud + (position - crownFork.xyz) * (1. - .14 * outer);
+        transformed = bud + (position - crownFork.xyz) * ((gouache ? .81 : 1.) - .14 * outer);
         transformed.xz += crownFork.xz * (.13 + .14 * lobe) * outer;
         transformed.y += .39 * lobe * outer;` : "transformed = mix(transformed, treeGrowth(transformed, form), .35);"}
         ${!oak && !far ? "transformed.xz *= 1. - .205 * smoothstep(6.25,12.8,dot(transformed.xz,transformed.xz));" : ""}
@@ -160,7 +160,7 @@ function shapeCrown(material, kind, far = false) {
           : `foliage = foliage * vec3(.93,.91,1.11) + vec3(.019,.067,.018);`}
         diffuseColor.rgb = foliage * (.56 + .78 * leaf);
       }`);
-    if (material.isMeshToonMaterial) paintCanopy(shader, oak, far);
+    paintCanopy(shader, oak, far, material.isMeshDepthMaterial);
   };
   material.customProgramCacheKey = () => key + "-crown" + (material.isMeshToonMaterial ? "-" + kind : "");
   allowInstanceShader(material);

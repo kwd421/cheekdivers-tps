@@ -349,6 +349,14 @@ const faceLights = (vertex) => LIGHTS_BEGIN.replace(SUN_SHADOW, (line, read) => 
 const FACE_LIGHTS = faceLights(false), VERTEX_FACE_LIGHTS = faceLights(true);
 // The sun's shadow line, which the cloud shadow multiplies (cloud-shadow.js).
 const SUN_SHADOW_LINE = LIGHTS_BEGIN.match(SUN_SHADOW)[0];
+// Share the first directional shadow with the terrain, cover and bark
+// before RE_Direct resets niloShadow for the next light. shadeWithClouds
+// inserts its attenuation immediately after SUN_SHADOW_LINE.
+const SURFACE_LIGHTS = "float toonSunVisibility = 1.0;\n" + LIGHTS_BEGIN.replace(SUN_SHADOW_LINE,
+  `${SUN_SHADOW_LINE}
+    #if UNROLLED_LOOP_INDEX == 0
+      toonSunVisibility = niloShadow;
+    #endif`);
 
 // Shades a MeshToonMaterial so, after its own shader hook. `source`: the PBR
 // material it was made from, whose metalness and roughness (and their maps)
@@ -376,7 +384,7 @@ export function niloToon(material, source = null) {
     prior.call(material, shader, renderer);
     let fragment = shader.fragmentShader
       .replace("#include <lights_toon_pars_fragment>", ground ? GROUND_PARS : face === "vface" ? VERTEX_FACE_PARS : face ? FACE_PARS : PARS)
-      .replace("#include <lights_fragment_begin>", face === "vface" ? VERTEX_FACE_LIGHTS : face ? FACE_LIGHTS : LIGHTS_BEGIN)
+      .replace("#include <lights_fragment_begin>", face === "vface" ? VERTEX_FACE_LIGHTS : face ? FACE_LIGHTS : SURFACE_LIGHTS)
       .replace("vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
         fixed ? face ? OUTGOING_FIXED_FACE : OUTGOING_FIXED : shaded ? SURFACE_LIGHT : OUTGOING);
     if (!ground) {

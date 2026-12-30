@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { gouache } from "../../engine/core/scene-look.js";
 import { FIELD_SURFACES } from "./field-surfaces.js";
+import { MEADOW_LIGHT, PAINTED_BARK } from "./gouache.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { allowInstanceShader } from "../../engine/render/instance-shader.js";
 import { niloToon } from "../../engine/render/actors/nilo-toon.js";
@@ -212,6 +213,16 @@ function fieldBlend(ground, width, depth, tiles) {
     shader.fragmentShader = flags + shader.fragmentShader
       .replace("void main() {", RELIEF_NORMAL + "\n" + FIELD_SURFACES + "\nvoid main() {")
       .replace("#include <map_fragment>", "diffuseColor.rgb *= fieldAlbedo();")
+      .replace("#include <color_fragment>", `
+        // Keep the terrain's concave shading, but soften its moisture
+        // tint only where blades already carry the meadow's colour.
+        #if defined(FIELD_PALETTE) && defined(USE_COLOR)
+          if (gouache) diffuseColor.rgb *= mix(vColor.rgb, vec3(vColor.g), .88 * grassAmount);
+          else
+        #endif
+        {
+          #include <color_fragment>
+        }`)
       .replace("#include <normal_fragment_begin>", `
         #include <normal_fragment_begin>
         #ifdef FIELD_PALETTE
@@ -221,6 +232,7 @@ function fieldBlend(ground, width, depth, tiles) {
         #endif
       `)
       .replace("#include <opaque_fragment>", `
+        ${tiles.palette ? MEADOW_LIGHT : ""}
         #if NUM_DIR_LIGHTS > 0
           if (animeRealism) {
             vec3 ray = reflect(-geometryViewDir, normal);
@@ -297,17 +309,7 @@ export function fieldBark(middle) {
       vec3 wood = mix(vec3(.82,.85,1.04), vec3(1.44,1.28,1.11), flake);
       wood *= (1.0 - .24 * line) * (1.03 + grain.y * .31 + ridge.y * .2);
       diffuseColor.rgb *= mix(wood, vec3(.68, 1.12, .67) * (1.13 + grain.y), lichen * .84);
-      if (gouache) {
-        // Run the dry edge of the brush lengthwise along the trunk.
-        float reed = grain.x - .48 * grain.y + .79 * ridge.x;
-        float strip = smoothstep(.046,.091,reed) - .71 * smoothstep(.14,.22,-reed);
-        float foot = 1. - smoothstep(.08,1.03,vBark.y + .37 * ridge.y + .57 * grain.y);
-        vec3 clay = diffuseColor.rgb * vec3(.69,.77,.89) * (1. + .248 * strip);
-        // Green bounce in the shaded forks as the bark meets its canopy.
-        float crown = smoothstep(2.56,4.27,vBark.y + .23 * ridge.y);
-        clay = mix(clay, vec3(.032,.064,.042) * (1. + .51 * strip), .77 * crown);
-        diffuseColor.rgb = mix(clay,vec3(.055,.102,.039) * (1. + .84 * grain.y),.75 * foot);
-      }
+      ${PAINTED_BARK}
       if (animeRealism) {
         vec4 splitGrain = texture2D(barkNoise, split * vec2(3.1, .36) + .16 * grain) - .5;
         float n = splitGrain.r + .62 * splitGrain.g + .27 * sampleWood.b;
@@ -317,6 +319,16 @@ export function fieldBark(middle) {
         diffuseColor.rgb *= (1. + .21 * flake - .22 * line - .37 * fissure + .25 * n);
         diffuseColor.rgb *= .49 + .51 * smoothstep(.00, .57, vBark.y + .14 * n);
       }
+    `).replace("#include <opaque_fragment>", `
+      #if NUM_DIR_LIGHTS > 0
+        if (gouache) {
+          float day = smoothstep(.64,2.36,directionalLights[0].color.r);
+          float shade = 1. - smoothstep(.26,.73,toonSunVisibility);
+          vec3 umber = outgoingLight * vec3(.214,.263,.54) + vec3(.012,.006,.019);
+          outgoingLight = mix(outgoingLight, umber, shade * day);
+        }
+      #endif
+      #include <opaque_fragment>
     `);
   };
   mat.customProgramCacheKey = () => "field-bark";

@@ -1,4 +1,4 @@
-import { meadowBlades } from "./meadow-blades.js";
+import { meadowBlades, SPROUT_TURN } from "./meadow-blades.js";
 import { GRASS, groundCoverPlacements } from "../../content/maps/ground-cover-rules.js";
 import * as THREE from "three";
 import { random } from "../../engine/lib/math/scalar.js";
@@ -47,7 +47,7 @@ function fieldTuft(rng) {
     for (let i = 0; i < 3; i++) roots.push(root[0], root[2]);
   }
   for (let i = 0; i < 4; i++) {
-    const a = 2.4 * i + .37 * rng(), radius = .16 + .25 * rng();
+    const a = SPROUT_TURN * i + .37 * rng(), radius = .16 + .25 * rng();
     const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
     const h = .21 + rng() * .197, w = .016 + .011 * rng(), lean = h * (.31 + .34 * rng());
     const u = Math.cos(a + .57), v = Math.sin(a + .57);
@@ -163,19 +163,31 @@ function rosette(rng, bloom) {
   const polar = (a, r, h) => [Math.cos(a) * r, h, Math.sin(a) * r];
   const base = [0, -.059, 0], dark = "#456b4b";
   function leaf(i, short) {
-    const a = i * 2.4, length = (.52 + .28 * rng()) * (bloom ? .58 : short ? .66 : 1);
+    const first = sprays.length;
+    const a = i * SPROUT_TURN, length = (.52 + .28 * rng()) * (bloom ? .58 : short ? .66 : 1);
     const h = (.34 + .27 * rng()) * (bloom ? .57 : short ? 1.12 : .71);
     const mid = polar(a, length * .6, h), end = polar(a, length, h * (.68 + rng() * .43));
     const left = polar(a - .34, length * .64, h * .74), right = polar(a + .34, length * .64, h * .78);
     const top = i % 3 === 0 ? LIME : short ? BRIGHT : LIGHT;
     triangle(base, right, mid, dark, FRESH); triangle(base, left, mid, SHADE, top);
     triangle(right, mid, end, FRESH, LIGHT); triangle(left, mid, end, top, short ? SUN : BRIGHT);
+    if (!bloom) {
+      // Each broad leaf can carry a rounded cluster on its four faces.
+      // Keep the original positions, root and LOD for all three styles.
+      const uv = [[-1,1],[1,1],[0,0],[-1,-1],[1,-1]];
+      let k = first;
+      for (const corner of [0,1,2, 0,3,2, 1,2,4, 3,2,4]) {
+        sprays[k] = uv[corner][0]; sprays[k+1] = uv[corner][1];
+        sprays[k+2] = i + 1;
+        k += 4;
+      }
+    }
   }
   // Three arched fronds above the larger leaves. Each opposing pair of
   // leaflets meets its own part of the curved spine. The whole plant bends
   // around one point, including at the reduced detail level.
   function frond(i) {
-    const a = .57 + i * 2.4, length = .59 + rng() * .27, h = .42 + rng() * .20;
+    const a = .57 + i * SPROUT_TURN, length = .59 + rng() * .27, h = .42 + rng() * .20;
     const u = Math.cos(a), v = Math.sin(a);
     const p = (t, side, lift = 0) =>
       [u * t * length - v * side, h * t * (2.58 - 1.67 * t) + lift - .045, v * t * length + u * side];
@@ -197,7 +209,7 @@ function rosette(rng, bloom) {
     frond(2);
   }
   if (bloom) for (let i = 0; i < 5; i++) {
-    const a = i * 2.4, radius = .11 + .25 * rng(), rise = .34 + rng() * .31;
+    const a = i * SPROUT_TURN, radius = .11 + .25 * rng(), rise = .34 + rng() * .31;
     const [x, y, z] = polar(a, radius, rise), w = .074 + .048 * rng();
     const foot = polar(a, radius * .52, -.046), centre = [x, y, z];
     triangle(foot, [foot[0] + .015, 0, foot[2] + .008], centre, dark, LIGHT, foot, -1, y, w);

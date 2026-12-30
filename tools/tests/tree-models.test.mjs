@@ -5,6 +5,7 @@ import { animeRealism, gouache } from "../../dist/js/engine/core/scene-look.js";
 import { shaderTime } from "../../dist/js/engine/render/shader-basics.js";
 import { attachOutlines } from "../../dist/js/engine/render/actors/outline.js";
 import { WorldVisibility } from "../../dist/js/view/game/visibility.js";
+import { RenderSystem } from "../../dist/js/view/core/renderer.js";
 import { treeBatch } from "../../dist/js/view/world/geometry/landscape.js";
 import { fieldContact, meadowLight } from "../../dist/js/view/world/ground-paint.js";
 import { fieldTrunk, treeModelVariants, crownMaterial, treeImpostors } from "../../dist/js/view/world/geometry/tree-models.js";
@@ -24,6 +25,7 @@ test("tree crowns share their live shape with their distant cards and shadow cas
       assert.match(shader.vertexShader, /if \(animeRealism \|\| gouache\)/);
       assert.equal(shader.uniforms.foliageTime, material === near.fill ? shaderTime : undefined);
       assert.equal(shader.fragmentShader.includes("sprayUv.x +="), material === near.fill);
+      assert.equal(shader.fragmentShader.includes("dot(core,core)"), kind === "oak" && (material === near.fill || material === near.depth));
       assert.equal(shader.fragmentShader.includes("vBough.xyz"), !material.isMeshDepthMaterial);
       assert.equal(shader.vertexShader.match(/uniform bool animeRealism;/g)?.length, 1);
       assert.ok(shader.vertexShader.includes("instanceMatrix[0].xz"));
@@ -84,6 +86,18 @@ test("oak forks, bark, depth and cut outlines share a live shape without moving 
   assert.deepEqual(trunk.instanceMatrix.array, plain.instanceMatrix.array);
   assert.equal(trunk.customDepthMaterial, sibling.customDepthMaterial);
   assert.equal(plain.userData.placed, undefined);
+  const previous = gouache.value;
+  try {
+    for (const enabled of [false, true, false]) {
+      gouache.value = enabled;
+      RenderSystem.prototype.applyWorldDetails(root);
+      assert.equal(trunk.receiveShadow, gouache.value);
+      assert.equal(plain.receiveShadow, false);
+      assert.ok(trunk.castShadow);
+    }
+  } finally {
+    gouache.value = previous;
+  }
   const view = new WorldVisibility({ root });
   attachOutlines(root, o => o.userData.foliage);
   view.cutOutlines(root);
