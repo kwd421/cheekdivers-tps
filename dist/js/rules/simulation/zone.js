@@ -16,10 +16,7 @@ export function simulationZone(mode, state) {
       setInputActive: active => { input.active = active; },
       blurInput: () => input.blur(),
       consume: code => input.consume(code),
-      isDown: (...codes) => input.isDown(...codes),
       isHeld: code => input.active && input.keys.has(code),
-      clicked: button => input.clicks.some(c => c.button === button),
-      buttonDown: button => input.buttons.has(button),
       get workCursor() { return input.active && input.uiBlocked ? input.pointer : null; },
       setInventoryState: (opened, weight, limit) => {
         player.inventoryOpen = opened;
@@ -32,7 +29,6 @@ export function simulationZone(mode, state) {
       syncEquipment: () => combat.syncEquipment(),
       playAction: (...args) => combat.playAction(...args),
       heldAction: name => combat.action?.name === name && combat.action.hold,
-      lastDamage: () => combat.vitals.lastDamage,
       floorAt: (...args) => mode.query.floorAt(...args),
       vehicles: mode.query.vehicles,
       dynamic: mode.query.dynamic,

@@ -9,6 +9,8 @@ import { hashStr, lerp, makeNoise, smoothstep } from "./hd2/util.js";
 import { waterRadius } from "./hd2/detour.js";
 import { COVER_HP } from "../../../rules/combat/cover.js";
 import { STAMP_CELL, FLOOR, visitParts } from "./hd2/stamps.js";
+import { barrackOpening } from "../geometry/props-rules.js";
+import { paveSite } from "./hd2/site-pads.js";
 
 // The field position (centred x, z) of a generator point.
 export const at = (x, y) => [round(x - CX), round(y - CX)];
@@ -18,14 +20,14 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const CELL = 40;
 
 // Stamp characters that stand as blocks: [w, d, height, look, colour] (view3d defs).
-const quarters=[2,2,4.05,"barracks"], workshop=[2,2,4.9,"service"];
+const quarters=h=>[2,2,h,"barracks"];
 const ROOMS={Q:"kit",m:"mess",M:"galley",R:"radio"};
 const STAMP_BLOCKS = {
-  q: quarters, Q: quarters, m: quarters, M: quarters, p: [2, 2, 3.32, "booth"],
-  w: workshop, R: workshop, l: [2, 2, 2.17, "skid"],
+  q: quarters(4.05), Q: quarters(4.45), m: quarters(4.29), M: quarters(4.65), p: [2, 2, 3.32, "booth"],
+  w: [2, 2, 5.6, "service"], R: [2, 2, 4.9, "service"], l: [2, 2, 2.17, "skid"],
   C: [2, 2, 8.14, "command"], E: [2, 2, 11.28, "forkRelay"],
   N: [2, 2, 16.2, "inspection"],
-  V: [2, 2, 6.28, "guardDeck"], A: [2, 2, 1.23, "barrier"],
+  V: [2, 2, 9.6, "guardDeck"], A: [2, 2, 1.23, "barrier"],
   J: [2, 2, 2.8, "revetment"], S: [2, 2, 1.05, "revetment"],
   U: [2, 2, 3.97, "transfer"], K: [2, 2, 5.04, "derrick"],
   "=": [2, 2, 1.78, "rampart", "#d8c8b1"],
@@ -44,16 +46,13 @@ export function fieldStructure(f, look, x, z, w, d, height, rotation=0) {
   const hp=COVER_HP*(SECTIONS[part.look] ?? 0);
   if (!hp) return part;
   if (part.look==="barrier") {
-    part.breakable={id:part.id, hp, by:["ram","blast"], ram:true, collapse:"arm", cue:"gate:shear"};
+    part.breakable={id:part.id, hp, by:["ram","blast"], ram:true, shear:1.85, collapse:"arm", cue:"gate:shear"};
     return part;
   }
   const ruin=part.breakable={ id:part.id, hp, by:"blast", collapse:"building", cue:"plant:collapse" };
   if (part.look === "barracks") {
-    const count=part.w>11 ? 3 : 2;
     ruin.door={u:part.w/2-1.355,v:part.d/2};
-    // Open lights between the parked sash, its jamb and the lintel.
-    ruin.opening={ left:-part.w/2+.471, pitch:(part.w-2.774)/count, count,
-      sill:1.104, top:2.49, depth:.72 };
+    ruin.opening=barrackOpening(part.w);
   }
   return part;
 }
@@ -76,7 +75,7 @@ export function stampParts(f, map) {
           const span = f.add("block", ...at(...cell(i + (vertical ? 0 : mid), j + (vertical ? mid : 0))),
             { look: "fence", wire: true, height: 2.35, d: .19,
               w: STAMP_CELL * count, rotation: vertical ? Math.PI / 2 : 0 });
-          span.breakable = { id: span.id, hp: COVER_HP/4, by: ["ram", "blast"], ram: true,
+          span.breakable = { id: span.id, hp: COVER_HP/4, by: ["ram", "blast"], ram: true, shear:1.4,
             collapse: "wire", cue: "wire:shear" };
         }
         return;
@@ -286,7 +285,9 @@ export function dirt(f, map, tasks=[]) {
   // Worn sand is local to gate openings and never links two sites.
   for (const s of map.stamps) {
     if (!s.floor || s.role === "drop") continue;
-    const paving=[], grid=workFloor(s,tasks.find(([stamp])=>stamp===s)?.[1].site);
+    const site=tasks.find(([stamp])=>stamp===s)?.[1].site;
+    const paving=[], grid=workFloor(s,site);
+    paveSite(f,s,grid,site);
     for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
       const ch = grid[j][i];
       if ((!FLOOR.has(ch) && ch!=="A") || (s.grade && ch===".")) continue;
@@ -311,7 +312,7 @@ export function dirt(f, map, tasks=[]) {
       const p = at(s.x0 + i * STAMP_CELL + 1, s.y0 + j * STAMP_CELL + 1);
       f.tile(...p, ch==="A"?2.09:1.4, ch === "g" || ch === ":" || ch==="A" ? layers.trail : layers.yard);
       if (ch==="+") {
-        // Exposed edges, clockwise from north. The visual lip is 5 cm.
+        // Exposed edges, clockwise from north.
         let mask=0;
         if(grid[j-1]?.[i]!=="+") mask|=1;
         if(grid[j][i+1]!=="+") mask|=2;

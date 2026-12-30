@@ -89,7 +89,7 @@ export class PlayerController {
     const { input } = this;
     // A gunner's raw buttons still belong to the turret. Pass neither a
     // held trigger nor a buffered tap to a personal weapon in that seat.
-    const allowed = canUsePersonalGun(this);
+    const allowed = !this.operating && canUsePersonalGun(this);
     const buttons = allowed && !input.uiBlocked;
     const equipment = [], quick = [];
     for (const [key, slot] of this.equipmentKeys) {
@@ -191,16 +191,17 @@ export class PlayerController {
     this.paced = false;
     this.dodge.tick(dt);
     // Space during a roll or its cooldown rolls as soon as it can.
-    this.rollBuffer.update(dt, this.input.consume("Space"));
+    if (this.operating) this.rollBuffer.clear();
+    else this.rollBuffer.update(dt, this.input.consume("Space"));
     if (this.dead) this.dodge.cancel();
     if (this.dead) this.forced = null;
-    if (this.forced || this.rolling || this.dead || this.inventoryOpen) this.sprintToggle = false;
+    if (this.forced || this.rolling || this.dead || this.inventoryOpen || this.operating) this.sprintToggle = false;
     if (this.forced) return this.updateForced(dt);
     if (!this.dead && this.rolling) {
       this.resetPathProgress();
       return this.dodge.update(dt);
     }
-    if (this.dead || this.inventoryOpen) {
+    if (this.dead || this.inventoryOpen || this.operating) {
       this.resetPathProgress();
       this.lastMovement = 0;
       this.sprinting = false;
@@ -334,7 +335,8 @@ export class PlayerController {
   }
   // mx, mz: the way she went (the legs' way); hx, hz: the way she heads (the body's).
   finishMovement(dt, moved, mx, mz, hx = mx, hz = mz) {
-    if (!this.forced) this.look(dt, moved > 0.001 ? Math.atan2(hx, hz) : null);
+    // Being moved out of an overlap after a handoff is not a new heading.
+    if (!this.forced) this.look(dt, moved > 0.001 && (hx || hz) ? Math.atan2(hx, hz) : null);
     const moving = this.moving;
     const stride = this.stride;
     // Step cadence follows the actual ground distance (so it stops while

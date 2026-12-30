@@ -334,6 +334,15 @@ test("a 144 Hz guest walks every draw but only submits 40 inputs a second", () =
   guest.sendInput(dt);
   assert.equal(prediction.position.x, parked);
   input.working = false;
+  // Automatic handoffs do not open the wheel but the host has taken
+  // ownership of the stance. Never predict a step off the loading point.
+  mode.player.operating = true;
+  for (let j = 0; j < 100; j++) {
+    if (j%7===0) guest.snapshot.ack=guest.sequence;
+    guest.sendInput(dt);
+  }
+  assert.equal(prediction.position.x, parked);
+  mode.player.operating = false;
   guest.sendInput(dt);
   assert.ok(prediction.position.x > parked);
 });

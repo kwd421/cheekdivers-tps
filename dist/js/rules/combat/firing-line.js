@@ -14,6 +14,8 @@ import { Vec3 } from "../../engine/lib/math/vec3.js";
 // from eye height over it, whatever that line meets, or not at all (block).
 // Only straight up, and only where the body and the lifted gun are in the open
 // themselves: over the top of a wall, never through it or round its corner.
+// A terrain ridge is always hit on the muzzle line, even if the camera
+// can see a target beyond it.
 
 // A line that ends this close (m) to the aim point has reached it: the point
 // is on the solid it met.
@@ -38,6 +40,7 @@ export class FiringLine {
     this.over = new Vec3();
     this.gunEnd = new Vec3();
     this.block = null; // what stands between the body and the gun: no shot leaves
+    this.obstacle = null;
     this.lift = 0;     // m the origin is above the gun
     this.short = false; // something takes the shot before the aim point: at end
   }
@@ -47,7 +50,12 @@ export class FiringLine {
     const { origin, over, end, gunEnd } = this;
     this.lift = 0; this.short = false;
     this.block = this.query(chest, origin.copy(muzzle));
+    if (this.block?.record?.kind === "terrain") {
+      end.copy(chest).lerp(muzzle, this.block.t);
+      return this;
+    }
     if (!this.block && !this.stops(origin, aim)) return this;
+    if (!this.block && this.obstacle?.kind === "terrain") { this.short = true; return this; }
     gunEnd.copy(end);
     const lift = eyeY - muzzle.y;
     over.copy(chest).y = origin.y = eyeY;
@@ -66,6 +74,7 @@ export class FiringLine {
   // Whether a solid ends the line short of the aim point; end: where.
   stops(from, aim) {
     const hit = this.query(from, aim);
+    this.obstacle = hit?.record;
     if (!hit) return false;
     this.end.copy(from).lerp(aim, hit.t);
     return this.end.distanceToSquared(aim) > REACHED * REACHED;

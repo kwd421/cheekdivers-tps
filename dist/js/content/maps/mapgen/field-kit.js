@@ -10,7 +10,7 @@ import { gridSize, gridHeight } from "../../../engine/world/height-grid.js";
 import { readPaint, packPaint, brushPaint, paintSize } from "../../../engine/world/paint-grid.js";
 import { footprintGap, localPoint } from "../../../engine/lib/geometry/rotated-rect.js";
 import { wallKit, wallRuns, wallStretch } from "../../../rules/world/wall-runs.js";
-import { fieldDeepWater, fieldWater, levelled, stoneBoxes, trunkBoxes } from "../map-field-rules.js";
+import { fieldDeepWater, fieldGridHeight, fieldWater, levelled, stoneBoxes, trunkBoxes } from "../map-field-rules.js";
 
 export function random(seed) {
   return () => {
@@ -67,6 +67,7 @@ export class Field {
     const { cols, rows } = gridSize(width, depth, this.step);
     this.cols = cols; this.rows = rows;
     this.heights = new Float32Array(cols * rows);
+    this.vertex = i => this.heights[i];
     this.paint = readPaint(null, width, depth);
     this.entities = []; this.counts = {};
     this.settings = { schemaVersion: 1, id, name, subtitle, description, aiPolicy: "scheduled", investigateGunfire: true, width, depth, floorHeight: 0,
@@ -107,7 +108,11 @@ export class Field {
       this.paint.cells.set(row, (j + offset) * grown.cols + offset);
     }
   }
-  h(x, z) { return gridHeight({ step: this.step, values: this.heights }, this.width, this.depth, x, z); }
+  h(x, z) {
+    const { resolution, outskirts } = this.settings.terrain ?? this.terrain;
+    return fieldGridHeight({ step: this.step, values: this.heights }, this.width, this.depth,
+      outskirts ? 0 : resolution, this.vertex, x, z);
+  }
   slope(x, z, reach = 0.5) { return Math.hypot(this.h(x + reach, z) - this.h(x - reach, z), this.h(x, z + reach) - this.h(x, z - reach)) / reach / 2; }
   // Whether a body stops anywhere in the 1 m cell about (x, z): the game's own
   // slope limit underfoot (rules/game/world-query-rules.js canStand). A height

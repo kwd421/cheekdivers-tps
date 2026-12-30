@@ -148,10 +148,12 @@ export class ShotResolution {
     if (shot.fromSeat) ignore = shooter.vehicle.collider;
     shot.ignore = ignore;
     shot.marker = marker;
-    const line = this.eyes && aim ? this.lineOf(shooter, chest, muzzle, aim, ignore) : null,
+    // A turret cannot lift its barrel to its operator's eye. Some infantry
+    // also use fixed sockets, but can still raise their guns over sandbags.
+    const line = this.eyes && aim && !shooter.bodyProfile?.turret && !breechAt ? this.lineOf(shooter, chest, muzzle, aim, ignore) : null,
       muzzleBlock = line ? line.block : this.queryMuzzleObstruction(chest, origin, !this.eyes, ignore);
-    // How far over the gun the bullet leaves; it is drawn from the gun, on the
-    // straight line from the gun to where its path ends (liftReach m along it).
+    // Height of the raised weapon. Exact tracers use the firing origin
+    // throughout. A blended tracer joins its line at liftReach metres.
     shot.lift = line ? line.lift : 0;
     if (line) origin.copy(line.origin);
     shot.liftReach = shot.lift ? origin.distanceTo(line.short ? line.end : aim) : 0;

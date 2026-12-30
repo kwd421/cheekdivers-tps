@@ -2,6 +2,10 @@
 // Bits latch finished controls. Runs are automatic machine passes: "after" is
 // the required set of bits, "stage" the number of passes that must already be done.
 // Normalized flow for rated shaft speed as each feeder picks up its load.
+export const STORE_ROOF = [
+  ...[-1,1].map(s=>["fixture",7.45*s,-4.75,10.2,17.5,.32,6.28]),
+  ["fixture",0,-9.89,4.7,7.22,.32,6.28], ["fixture",0,3.71,4.7,.62,.32,6.28],
+];
 export const MILL_DIAL = { x: -7.58, loads: [.23,.51,.82], circuits: ["발전소 조명","수문 조명","모노레일"], width: .22 };
 export const TOOL_HINT = {
   wheel: "마우스로 시계 방향 두 바퀴",
@@ -111,7 +115,8 @@ export const FIELD_JOBS = [
     steps: ["취수문 들어 올리기", "밭을 한 곳 골라 물길 열기", "터빈을 돌리고 부하에 맞춰 발전기 출력 조절"],
     site: { offsetZ: 2, panelZ: -2.5, armorLane: [[0, -19.25], [0, -14.25]],
       stock: [["penstocks",6,-12,6,2.4,2.45,1],lights(7.5,-3.85,2)],
-      blocks: [["waterworks", -10.3, -8, 5.6, 5, 5], ["fixture",0,-5.375,4,2.33,3.75],
+      blocks: [["waterworks", -10.3, -8, 5.6, 5, 5], ["fixture",-12.206,-7.3,1.68,2.531,1.378,5],
+        ["fixture",0,-5.375,4,2.33,3.75],
         ["fixture",-4.92,-6.2,13.72,.94,.68,5.38], ["fixture",-5.04,-6.15,6.5,.54,.54,2.82],
         ["fixture",0,-6.2,.52,.48,1.9,3.48], ["fixture",-10.3,-6.6,.52,1.26,.83,4.55],
         ["fixture",-9,4.5,4,.59,2.67], ["fixture",9,4.5,4,.59,2.67]] },
@@ -153,7 +158,11 @@ export const FIELD_JOBS = [
     brief: "간식 18개를 싣고 화물 워프까지 운전한 뒤, 짐칸에서 꺼낸 가방을 빵주로 던져 보내십시오.",
     steps: ["진열대를 훑어 간식 담기 · 경보 차단은 선택", "매장 앞 트럭 짐칸에 던져 싣기", "화물 워프로 운전 · 가방 세 개 던져 넣기"],
     site: { panelZ: 6, branch: 125, blocks: [
-      ["market",0,-13,25,1,6.6], ["fixture",0,-4.75,25,17.5,.32,6.28],
+      ["market",0,-13,25,1,6.6], ...STORE_ROOF,
+      ...[-1,1].flatMap(s=>[["fixture",3.242*s,-1.05,.78,11.2,1.791,6.6],
+        ["fixture",2.398*s,-1.05,.917,11.2,.733,8.189]]),
+      ["fixture",0,-1.05,3.906,11.2,.514,8.938],["fixture",0,-1.05,2.453,11.2,.307,9.452],
+      ...[-1,1].map(s=>["fixture",s*6.64,s<0?5.27:5.07,5.31,s<0?2.9:2.5,.521,3.422]),
       ["fixture",0,3.75,25,.55,2.05,4.24], ["fixture",-12.25,-4.25,.5,16.5,6.6], ["fixture",12.25,-4.25,.5,16.5,6.6],
       ["fixture",0,3.75,8,.5,6.6], ...[-1,1].map(s=>["fixture",10.9*s,3.75,3.2,.5,6.6]),
       ...AISLES.map(x=>["fixture",x,-5,1.22,9.36,1.8]),

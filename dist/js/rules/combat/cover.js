@@ -2,7 +2,7 @@ import { combatEvent, combatId, wreckEvent } from "../simulation/combat-events.j
 import { intersectVolumeSegmentT } from "../../engine/lib/geometry/volume-query.js";
 import { contains, localPoint } from "../../engine/lib/geometry/rotated-rect.js";
 import { barracks } from "../ai/barracks.js";
-import { BALL, GRAVITY, blastDamage, blastPushScale } from "../simulation/grenade-rules.js";
+import { BALL, GRAVITY, blastDamage, blastPressure } from "../simulation/grenade-rules.js";
 
 // Cover, as in Escape from Duckov (user, 2026-11-02). Within COVER_NEAR of a
 // sandbag wall (collider kind "cover") the player is behind it: the wall rims
@@ -62,7 +62,7 @@ export class CoverSystem {
   update(dt) { this.deploy?.(dt); }
   // A point in the record's frame: u along its width, v across its depth.
   local(r, p) {
-    const dx = p.x - r.x, dz = p.z - r.z, c = Math.cos(r.angle), s = Math.sin(r.angle);
+    const dx = p.x - r.x, dz = p.z - r.z, c = Math.cos(r.angle ?? r.rotation ?? 0), s = Math.sin(r.angle ?? r.rotation ?? 0);
     return { u: c * dx - s * dz, v: s * dx + c * dz };
   }
   // Distance from a point to the record's footprint (0 inside it).
@@ -154,12 +154,12 @@ export class CoverSystem {
     point.y=Math.max(floor,point.y-p.speed*dt);
     if (point.y===floor) p.speed=0;
   }
-  // Scale the debris front by both blast reach and pressure at the wall.
-  // Replicate that one value with the break, independent of frame rate.
+  // Only fittings with a shear limit can fail in the pressure-only fringe.
   blast(r, center, shell, distance, reach) {
-    const pressure = r.breakable?.collapse === "building" ?
-      Math.sqrt(reach * (shell.pushSpeed ?? reach)) * blastPushScale(distance, shell, this.combat.damage.staggerRule?.blast) : undefined;
-    return this.damage(r, blastDamage(distance, shell), "blast", shell, center, pressure);
+    const { collapse, shear } = r.breakable ?? {};
+    const pressure = collapse ? blastPressure(distance, shell, this.combat.damage.staggerRule?.blast, reach) : 0;
+    const damage = shear && pressure >= shear ? r.hp : distance < shell.radius ? blastDamage(distance, shell) : 0;
+    return this.damage(r, damage, "blast", shell, center, collapse === "building" ? pressure : undefined);
   }
   // Returns true when this damage brought the cover down.
   damage(r, amount, how = "shot", shell, from, impactSpeed) {
@@ -175,10 +175,12 @@ export class CoverSystem {
     }
     r.hp -= amount;
     if (r.hp > 0) return false;
-    // Send one local side with the authoritative break. A moving driver
-    // is already through the frame when another screen receives the event.
-    const side = from && r.breakable?.collapse ? (this.local(r, from).v > 0 ? -1 : 1) : undefined;
-    this.disable(r, side, false, impactSpeed);
+    // One authoritative contact. Debris transforms stay client-side.
+    const hit = from && r.breakable?.collapse && this.local(r, from);
+    const impact = hit && r.breakable.collapse === "building" ?
+      { u:hit.u, v:hit.v, height:from.y-r.minY, pressure:impactSpeed ?? 0, vertical:!!shell?.vertical } : impactSpeed;
+    if (impact?.vertical && from.drop) impact.drop=from.drop;
+    this.disable(r, hit ? (hit.v > 0 ? -1 : 1) : undefined, false, impact);
     if (r.breakable) {
       if (r.breakable.cue) this.combat?.ai?.audio?.cue?.(r.breakable.cue, { at: { x:r.x, y:r.minY + 1, z:r.z } });
       // An expired or empty sentry goes straight to disable(), silently.
@@ -189,10 +191,10 @@ export class CoverSystem {
     }
     return true;
   }
-  disable(r, side, spent = false, impactSpeed) {
+  disable(r, side, spent = false, impact) {
     r.disabled = true;
     // Cached projectile traces re-read the static world.
     this.world.staticRevision++;
-    combatEvent(this.combat, "cover.hide", combatId(this.combat, r), side, spent, impactSpeed);
+    combatEvent(this.combat, "cover.hide", combatId(this.combat, r), side, spent, impact);
   }
 }

@@ -360,7 +360,7 @@ test("a hand grenade clears the open sash, keeps its fuse, and bursts inside a r
     bursts.push(...types(frame,"grenade.explode").map(e=>e.c.look));
   }
   assert.equal(collapses.length,1);
-  assert.ok(collapses[0]>0,"a blast carries its pressure onto the break event");
+  assert.ok(collapses[0].pressure>0 && Math.abs(collapses[0].u+2.58)<.05 && collapses[0].height<1.4,"a blast carries its pressure onto the break event");
   assert.ok(!bursts.includes("wreck"));
   assert.ok(r.disabled && sim.query.canStand(r.x,r.z,.5));
 });
@@ -394,14 +394,52 @@ test("a supply pod retains its roof strike and leaves both packs on the open gro
   const cargo=support.casts.at(-1).cargo;
   assert.ok(Math.hypot(cargo.at.x-r.x,cargo.at.z-r.z)<.02);
   assert.ok(!r.disabled);
-  for(let i=0;i<380 && !r.disabled;i++) sim.step(dt);
-  assert.ok(r.disabled);
+  let impact;
+  for(let i=0;i<380 && !r.disabled;i++) impact=sim.step(dt);
+  assert.ok(r.disabled && cargo.descent>0);
+  const contact=types(impact,"cover.hide")[0].d;
+  assert.ok(contact.vertical && Math.abs(contact.height-r.height)<.01);
+  assert.ok(Math.abs(contact.drop-(r.maxY-cargo.at.y))<.002);
+  assert.equal(types(impact,"grenade.explode").length,0,"never double the landing damage");
+  let hits=0;
+  let ticks=0;
+  for(;ticks<60 && cargo.descent;ticks++) {
+    const before=cargo.descent;
+    hits+=types(sim.step(dt),"grenade.explode").length;
+    assert.ok(cargo.descent<=before && cargo.descent>=0);
+  }
+  assert.ok(ticks>=12 && ticks<30,"the second impact follows a visible penetration");
+  assert.equal(hits,1);
+  assert.ok(!cargo.breach);
   assert.equal(cargo.packs.length,2);
   for(const p of [cargo.at,...cargo.packs]) {
     assert.ok(sim.query.canStand(p.x,p.z,.25));
     assert.equal(p.y,sim.query.floorAt(p.x,p.z).y);
     assert.ok(Math.abs(p.z-r.z)<.02);
   }
+});
+
+test("a diagonal dive outside a roof does not demolish it until the feet reach the wall",async t=>{
+  const f=new Field({width:100,depth:100});
+  stampParts(f,{stamps:[{w:2,h:2,x0:295,y0:335,cx:300,cy:360,wire:true,grid:[["N","N"],["N","N"]]}]});
+  const site=f.of("block")[0];
+  const sim=await raid(t,{id:"shoulder-random",players:[{},{}],colliders:[{...site,kind:site.look}]});
+  const r=sim.combat.cover.breakables.find(b=>b.height>16);
+  const support=sim.combat.supportCalls;
+  const target={x:r.x,z:r.z-r.d/2+1};
+  sim.playerStates[1].combat.vitals.health=0;
+  sim.step(dt);
+  assert.ok(support.cast("reinforce",target,{x:target.x,z:r.z+10}));
+  const cargo=sim.deliveries.active.find(c=>c.call.reinforce);
+  assert.ok(cargo.call.reinforce.dive && cargo.roof===r);
+  let hit;
+  for(let i=0;i<480&&!r.disabled;i++) {
+    hit=sim.step(dt);
+    if(cargo.descent>=.1/3) assert.ok(!r.disabled);
+  }
+  const at=types(hit,"cover.hide")[0].d;
+  assert.ok(at.vertical && at.height<10 && at.height>4);
+  assert.ok(at.v>=-r.d/2-.01 && at.v< -r.d/2+.6);
 });
 
 test("the fridge opens a path for the rider at impact, a near miss leaves the wall intact", async t => {
@@ -421,4 +459,27 @@ test("the fridge opens a path for the rider at impact, a near miss leaves the wa
   assert.equal(pod.at.y,sim.query.floorAt(r.x,r.z).y);
   for(let i=0;i<180 && player.dead;i++) sim.step(dt);
   assert.ok(!player.dead && sim.query.canStand(player.position.x,player.position.z,.45));
+});
+
+test("the pressure-only edge can shear wire and a gate arm, never a bunkhouse",async t=>{
+  const defs=[["wire",1.4],["arm",1.85],["building",undefined]];
+  const colliders=defs.map(([collapse,shear],i)=>({
+    kind:"wall",x:(i-1)*16,z:31,w:4,d:.3,height:2,
+    breakable:{id:"test-"+i,by:"blast",hp:700,collapse,shear}
+  }));
+  const sim=await raid(t,{id:"shoulder-random",colliders});
+  const breakables=sim.combat.cover.breakables.filter(b=>b.breakable?.id?.startsWith('test-'));
+  const blast=(radius,pushSpeed)=>sim.step(dt,undefined,[],()=>{
+    for(const {x} of colliders) sim.combat.grenades.explode({x,y:.8,z:26.25},
+      {radius,damage:1000,pushSpeed,falloff:false,tier:4});
+  });
+  blast(3,18);
+  assert.equal(breakables.length,3);
+  assert.ok(breakables.every(b=>b.hp===700));
+  blast(4,2);
+  assert.ok(breakables.every(b=>b.hp===700));
+  blast(4,11);
+  assert.deepEqual(breakables.map(b=>b.hp),[0,700,700]);
+  blast(4.4,10);
+  assert.deepEqual(breakables.map(b=>b.hp),[0,0,700]);
 });

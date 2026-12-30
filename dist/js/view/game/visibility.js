@@ -82,6 +82,23 @@ const overheadCut=`${cutKeep("vReedWorld")}
 float reedOverheadNoise=reedHash(floor(gl_FragCoord.xy));
 if(vReedWorld.y>reedPlayer.y+2.2 && (reedCanopyKeep<.001 || reedOverheadNoise>reedCanopyKeep))discard;`;
 
+// Loose sheets are client-side debris. Keep the path between the shoulder
+// camera and the local avatar readable, including when a sheet meets the
+// lens. Preserve the complete silhouette from outside that short segment.
+const debrisCut=`vec3 rd=reedPlayer-cameraPosition, rp=vReedWorld-cameraPosition;
+float rd2=dot(rd,rd);
+float rt=clamp(dot(rd,rp)/max(rd2,.001),0.,1.);
+float rg=length(rp-rd*rt);
+float rk=smoothstep(.17,.47,length(rp));
+if(rd2<64.)rk=min(rk,smoothstep(.21+.32*rt,.48+.41*rt,rg));
+if(reedUse.w>.0 && rd2<64.){
+ vec3 toUse=reedUse.xyz-cameraPosition;
+ float t=clamp(dot(toUse,rp)/max(dot(toUse,toUse),.001),0.,1.);
+ float g=length(rp-t*toUse);
+ rk=min(rk,mix(1.,smoothstep(.32+.52*t,.58+.64*t,g),reedUse.w));
+}
+if(rk<.001 || (rk<1. && reedHash(floor(gl_FragCoord.xy))>rk))discard;`;
+
 function touchesRoof(box, point, radius) {
   return Math.hypot(Math.max(box.min.x - point.x, 0, point.x - box.max.x),
     Math.max(box.min.z - point.z, 0, point.z - box.max.z)) <= radius;
@@ -97,6 +114,7 @@ export class WorldVisibility {
     this.local = new THREE.Vector3();
     this.cursor = {};
     this.uniforms = {
+      reedUse: { value: new THREE.Vector4(0,0,0,0) },
       reedPlayer: { value: new THREE.Vector3() },
       reedAim: { value: new THREE.Vector3() },
       reedAimEnabled: { value: 0 },
@@ -175,13 +193,14 @@ export class WorldVisibility {
         trunkCut=object.userData.trunkCut,
         isTrunk=Boolean(trunkCut),
         isOverhead=Boolean(object.userData.overhead),
+        loose=Boolean(object.userData.loosePanels),
         isWall=Boolean(object.userData.occluder) || doorMeshes.has(object) ||
           object.userData.playerOcclusionKind==="building-facade",
         eligible=isRoof || isWall || isFoliage || isOverhead || Boolean(object.userData.collisionInstances) ||
           object.userData.playerOcclusionKind==="shipping-container";
       const apply = original => {
         if (!original) return original;
-        const key=`${original.uuid}:${owner?.building.uuid || "outside"}:${isRoof}:${isFoliage}:${isTrunk}:${isOverhead}:${isWall}:${eligible}`;
+        const key=`${original.uuid}:${owner?.building.uuid || "outside"}:${isRoof}:${isFoliage}:${isTrunk}:${isOverhead}:${loose}:${isWall}:${eligible}`;
         if (this.clones.has(key)) return this.clones.get(key);
         const material=cloneSharingUniforms(original), priorCompile=original.onBeforeCompile,
           priorKey=original.customProgramCacheKey.bind(original);
@@ -194,13 +213,14 @@ export class WorldVisibility {
         // only change stencil and userData), so equal shaders share one program.
         const trunkKey=isTrunk ? `${trunkCut.originAboveBase.toFixed(3)}:${trunkCut.height.toFixed(3)}` : "";
         if (isFoliage) this.canopyFocus ??= new THREE.Vector4(0, 0, 0, 0);
-        material.customProgramCacheKey=()=>priorKey()+`-reedline-rooms-v23-${isFoliage}-${isOverhead}-${trunkKey}`;
+        material.customProgramCacheKey=()=>priorKey()+`-reedline-rooms-v23-${isFoliage}-${isOverhead}-${loose}-${trunkKey}`;
         material.onBeforeCompile=(shader, renderer)=> {
           priorCompile.call(original, shader, renderer);
           // Other props use only the stencil. Their custom shaders may use
           // project_vertex without Three's common declarations.
-          if (!isTrunk && !isFoliage && !isOverhead) return;
+          if (!isTrunk && !isFoliage && !isOverhead && !loose) return;
           Object.assign(shader.uniforms, this.uniforms);
+          if (loose) shader.fragmentShader="uniform vec4 reedUse;\n"+shader.fragmentShader;
           if (isFoliage) {
             shader.uniforms.reedCanopyFocus = { value: this.canopyFocus };
             // Reuse the clump atlas read before the tree tint is applied.
@@ -235,7 +255,7 @@ if(reedCanopyKeep<.5 && !gl_FrontFacing){
   gl_FragDepth=reedTopClip.z/reedTopClip.w*.5+.5;
  }
 }
-` : isFoliage ? foliageCut : isOverhead ? overheadCut : ""}`);
+` : isFoliage ? foliageCut : isOverhead ? overheadCut : loose ? debrisCut : ""}`);
         };
         if (supportsInstanceShader(original)) allowInstanceShader(material);
         this.clones.set(key,material);
@@ -353,6 +373,14 @@ ${trunkCutAt(cut)}` : overheadCut}`);
       enemy.model?.setVisualActive(false);
     }
     this.uniforms.reedPlayer.value.copy(player).y+=1;
+    const use=this.uniforms.reedUse.value, focus=this.interaction;
+    const nearUse=focus && (player.x-focus.x)**2+(player.z-focus.z)**2<12;
+    if(nearUse || use.w>0) {
+      const now=performance.now(), step=Math.min(1,(now-(this.cutAt??now))/115);
+      this.cutAt=now;
+      if(nearUse) use.set(focus.x,focus.y,focus.z,Math.min(1,use.w+step));
+      else use.w=Math.max(0,use.w-step);
+    }
     this.uniforms.reedViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.uniforms.reedNear.value=near;
     this.uniforms.reedAimEnabled.value=aim?1:0;

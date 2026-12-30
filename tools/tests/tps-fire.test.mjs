@@ -64,7 +64,10 @@ test("a bullet that passes beside a body misses it: hit no fatter than drawn", a
   // The trooper's drawn trunk is .2 m to each side at .62 m up.
   for (const [id, gap, hit] of [["shoulder-random", .05, false], ["shoulder-random", .02, true], ["fixture", .05, true]]) {
     const sim = await raid(t, { id });
-    const trooper = still(sim, unit(machine.trooper), 0, 10), y = .62 + trooper.position.y, x = .2 + gap;
+    // The field's guard archetype equips a cannoneer. Use the actual
+    // trooper archetype so the .20 m trunk belongs to the body under test.
+    const trooper = still(sim, { role: "scav", profile: machine.trooper }, 0, 10), y = .62 + trooper.position.y, x = .2 + gap;
+    assert.equal(trooper.profile.unit, "trooper");
     const struck = await shoot(sim, { x, y, z: 1 }, { x, y, z: 10 });
     assert.equal(struck?.target === trooper, hit, `${id}: ${gap} m past the side`);
   }

@@ -64,17 +64,24 @@ function scaled(J, shape, x, y, z) {
   return made;
 }
 
-// The convex hull of points (x, y, z, ...) as a held shape, null if degenerate.
-export function convexHull(J, points, radius) {
+// Reuse the same point stream for baked hulls and movable body plans.
+export function hullSettings(J, points, radius) {
   const settings = new J.ConvexHullShapeSettings(), v = new J.Vec3();
   for (let i = 0; i < points.length; i += 3) {
     v.Set(points[i], points[i + 1], points[i + 2]);
     settings.mPoints.push_back(v);
   }
   settings.mMaxConvexRadius = radius;
+  J.destroy(v);
+  return settings;
+}
+
+// The convex hull of points (x, y, z, ...) as a held shape, null if degenerate.
+export function convexHull(J, points, radius) {
+  const settings=hullSettings(J,points,radius);
   const result = settings.Create(), shape = result.HasError() ? null : result.Get();
   shape?.AddRef();
-  J.destroy(result); J.destroy(settings); J.destroy(v);
+  J.destroy(result); J.destroy(settings);
   return shape;
 }
 
@@ -120,28 +127,32 @@ export function roofBody(J, bi, roof, layer, batchAdd) {
 }
 
 export function terrainBody(J, bi, map, step, layer, batchAdd) {
-  // Jolt requires a square sample grid (mSampleCount) that is a multiple of mBlockSize (2).
-  const cells = Math.max(2, Math.ceil(Math.max(map.width, map.depth) / step));
-  let n = cells + 1;
-  if (n % 2 !== 0) n++;
+  // Jolt needs an even, square sample count. Pad at the edge, keeping
+  // every vertex of the visible grid at its original metre mark.
+  const cols = Math.max(1, Math.round(map.width / step)), rows = Math.max(1, Math.round(map.depth / step));
+  const n = Math.ceil((Math.max(cols, rows) + 3) / 2) * 2;
+  const dx = map.width / cols, dz = map.depth / rows;
   const hf = new J.HeightFieldShapeSettings();
-  hf.mOffset.Set(-map.width / 2, 0, -map.depth / 2);
-  hf.mScale.Set(map.width / (n - 1), 1, map.depth / (n - 1));
+  // Jolt splits each cell on (0,0)-(1,1). A quarter turn puts this on
+  // (0,1)-(1,0), the diagonal of groundSurfaceHeight and the ground mesh.
+  // Local +u goes toward world -z, local +v toward world +x.
+  hf.mOffset.Set(-map.depth / 2 - dz, 0, -map.width / 2 - dx);
+  hf.mScale.Set(dz, 1, dx);
   hf.mSampleCount = n;
   hf.mBlockSize = 2;
   hf.mBitsPerSample = 16;
   hf.mHeightSamples.resize(n * n);
   const base = J.getPointer(hf.mHeightSamples.data()) >> 2;
-  for (let z = 0; z < n; z++) {
-    const wz = -map.depth / 2 + z * map.depth / (n - 1);
-    for (let x = 0; x < n; x++) {
-      const wx = -map.width / 2 + x * map.width / (n - 1);
-      J.HEAPF32[base + z * n + x] = map.height(wx, wz);
+  for (let v = 0; v < n; v++) {
+    const wx = -map.width / 2 + Math.min(cols, Math.max(0, v - 1)) * dx;
+    for (let u = 0; u < n; u++) {
+      const wz = map.depth / 2 - Math.min(rows, Math.max(0, u - 1)) * dz;
+      J.HEAPF32[base + v * n + u] = map.height(wx, wz);
     }
   }
   const shapeResult = hf.Create();
   const shape = shapeResult.Get();
-  const at = new J.RVec3(0, 0, 0), q = new J.Quat(0, 0, 0, 1);
+  const at = new J.RVec3(0, 0, 0), q = new J.Quat(0, Math.SQRT1_2, 0, Math.SQRT1_2);
   const bcs = new J.BodyCreationSettings(shape, at, q, J.EMotionType_Static, layer);
   bcs.mFriction = 0.8;
   bcs.mRestitution = 0;

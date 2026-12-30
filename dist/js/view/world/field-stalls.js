@@ -7,6 +7,8 @@ import { print as plate, reflector } from "./geometry/fortifications.js";
 import { PLATE, INSET, COIL, STEEL, EDGE, SIGNAL, DEEP, LAMP, IVORY, WARN, GLASS } from "./geometry/factory-paint.js";
 import { assembly, panel, fortification, workGrip } from "./geometry/props.js";
 import elfriday from "../../../assets/ui-art/elfriday.webp";
+import { targetMast, receiverLeads, meterRim } from "./geometry/relay-housing.js";
+import { indicator, publicBay } from "./geometry/pressroom.js";
 import { pressRoof, canopy } from "./geometry/shop-fronts.js";
 import { receiverBed, relayBackplane, breakerBox, dispatchConsole } from "./geometry/workshop-tools.js";
 import { movingPress, pressFront, plateUV, PRESS_CROPS, marquee } from "./newspaper-press.js";
@@ -84,8 +86,8 @@ function front(parent, map, trim, { w, d, height:h }) {
   const block = (x,y,z,a,b,c,color) => box(p,x,y,z,a,b,c,color,0);
   block(0,1.77,(rear+1.22)/2,w,3.94,1.22-rear,IVORY);
   block(0,.22,mid-.54,w+.06,.72,d-1.05,trim);
-  block(0,.27,1.63,10,.74,1.48,trim);
-  block(0,1.91,1.41,9.48,2.87,.42,INSET);
+  block(0,.27,1.151,10,.74,.935,trim);
+  block(0,1.91,1.301,9.48,2.87,.231,INSET);
   block(0,(h+3.74)/2,mid,w,h-3.74,d,EDGE);
   block(0,h-.82,mid,w+.23,1,d+.18,trim);
   pressRoof(p,w,d,h,rear);
@@ -94,8 +96,7 @@ function front(parent, map, trim, { w, d, height:h }) {
   const nw = 4;
   // Service bay, louvres and a continuous upper gallery on all four faces.
   block(0,1.65,rear-.04,4.48,3.41,.13,INSET);
-  for (let i=0;i<10;i++) block(0,.19+i*.31,rear-.117,4.1,.301,.06,STEEL);
-  block(0,3.31,rear-.23,4.9,.26,.94,trim);
+  // The jointed shutter and its fabric hood are seated against this recess.
   for (let j=0;j<nw;j++) {
     const x = (j+.5)*w/nw-w/2;
     block(x,2.07,rear-.089,.25,4.14,.21,trim);
@@ -104,20 +105,11 @@ function front(parent, map, trim, { w, d, height:h }) {
   }
   for (const side of [-1,1]) {
     const x = side*(5+wing/2);
-    block(x,1.79,1.81,wing,3.9,1.18,trim);
-    block(x,1.98,2.405,wing-.44,2.93,.035,INSET);
-    const bays = Math.round(wing/1.68);
-    for (let j=0;j<bays;j++) {
-      const bx = x+(j+.5-bays*.5)*(wing-.55)/bays;
-      block(bx,1.98,2.45,(wing-.55)/bays-.10,2.69,.065,GLASS);
-      block(bx,2.78,2.504,(wing-.55)/bays,.082,.053,EDGE);
-      block(bx,1.33,2.51,(wing-.55)/bays,.17,.046,LAMP);
-    }
+    publicBay(p,x,wing,side);
     for (const edge of [-1,1]) {
       block(x+edge*(wing/2-.17),1.9,2.41,.33,3.93,.39,trim);
       block(x+edge*(wing/2-.17),.39,2.43,.4,.84,.48,STEEL);
     }
-    block(x,4.085,2.617,wing-.34,.23,.046,WHITE);
     const span = h-5.95;
     for (let j=0;j<nw;j++) {
       const px = (j+.5)*w/nw-w/2;
@@ -138,7 +130,7 @@ function front(parent, map, trim, { w, d, height:h }) {
     box(p,side*3.82,1.92,1.691,1.46,2.64,.132,GLASS);
     for (const x of [3,3.53,4.06,4.59]) box(p,side*x,2,1.78,.083,2.76,.071,WHITE,0);
     box(p,side*3.8,2.18,1.81,1.62,.102,.062,WHITE,0);
-    cylinder(p,side*4.76,2.62,2.405,.15,.185,LAMP,12).rotation.x = HALF;
+    indicator(p,side*4.76);
   }
   box(p,0,4.11,2.55,10.1,.83,.47,trim,.059);
   box(p,0,3.56,2.36,10.37,.19,.79,INSET,.048);
@@ -170,17 +162,7 @@ export function handWheel(live,x) {
 function receiver(fixed, live, point, handles) {
   const { x, mast:m }=point, head=new THREE.Group(), reply=new THREE.Group(), blink=new THREE.Group();
   const side=Math.sign(x), z=m.z;
-  box(fixed,m.x,.6,z,1.8,1.42,1.8,INSET,.08);
-  box(fixed,m.x,1.18,z,1.82,.19,1.82,SIGNAL,0);
-  plate(fixed,PLATE.louvre,m.x,.68,z+.904,1.29,.58);
-  cylinder(fixed,m.x,(1.22+m.y)/2,z,.61,m.y-1.22,COIL,10,.32);
-  for (const s of [-1,1]) {
-    beam(fixed,[m.x+s*.73,1.23,z],[m.x+s*.36,m.y-.69,z],.103,EDGE);
-    box(fixed,m.x+s*.81,m.y-.2725,z,.14,1.075,.17,CHERRY,0);
-    box(fixed,m.x+s*.81,m.y+.4,z,.16,.27,.19,IVORY,0);
-  }
-  for (let k=0;k<3;k++) cylinder(fixed,m.x,m.y-1.04-k*.37,z,.53,.168,k===1?IVORY:CHERRY,12);
-  box(fixed,m.x,m.y-.61,z,1.78,.19,.66,STEEL,0);
+  targetMast(fixed,m,-point.targetX,CHERRY);
   const face=(parts,r,d,paint)=>{
     const disc=cylinder(parts,m.x,m.y,z,r,d,paint,20);
     disc.rotation.set(HALF+DISH.rest-point.targetY*DISH.pitch,-point.targetX,0,"YXZ");
@@ -194,16 +176,13 @@ function receiver(fixed, live, point, handles) {
   for (const s of [-1,1]) box(reply,x+s*.575,1.05,.775,.088,.67,.059,LAMP,0);
   const answer=assembly(live,reply,m.y);
 
-  receiverBed(fixed,head,x);
+  receiverBed(fixed,head,x,DISH.y);
+  receiverLeads(fixed,x);
   box(fixed,x,.98,.728,.38,.67,.061,INSET,0);
   for (const s of [-1,1]) {
     box(fixed,x+s*.575,1.03,.69,.15,.87,.135,SIGNAL,.024);
     box(fixed,x+s*.146,.98,.752,.042,.59,.049,EDGE,0);
   }
-  cylinder(fixed,x,1.54,0,.64,.18,STEEL,16);
-  cylinder(fixed,x,2.12,.13,.23,1.18,COIL,12,.17);
-  cylinder(fixed,x,1.84,.13,.256,.114,SIGNAL,12);
-  cylinder(fixed,x,DISH.y,.11,.22,.43,STEEL,12).rotation.x=HALF;
   const profile=[[.001,-.08],[.38,-.025],[.73,.134],[1,.348],[1,.433],[.73,.216],[.38,.055],[.001,0]];
   mesh(new THREE.LatheGeometry(profile.map(v=>new THREE.Vector2(...v)),20),material(IVORY),head);
   mesh(new THREE.TorusGeometry(1,.052,6,24),material(SIGNAL),head,[0,.42,0]).rotation.x=HALF;
@@ -266,6 +245,7 @@ export function radioDesk(root, r, y, paired) {
   const meters=LINKS.map(({x})=>{
     const s=Math.sign(x), dial=new THREE.Group();
     plate(fixed,PLATE.dial,s*.949,3.504,2.086,.822,.822);
+    meterRim(fixed,s*.949);
     box(dial,0,.146,0,.045,.331,.02,WARN,0);
     cylinder(dial,0,0,.017,.061,.05,CHERRY,10).rotation.x=HALF;
     const needle=assembly(live,dial);

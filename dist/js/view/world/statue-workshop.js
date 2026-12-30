@@ -7,10 +7,12 @@ import { MeshEffectBatch } from "../../engine/render/effect-batch.js";
 import { glowing } from "../../engine/core/bloom-pipeline.js";
 import { niloToon } from "../../engine/render/actors/nilo-toon.js";
 import { LATHE } from "../../content/campaign/field-jobs.js";
-import { gantry, gildingBed } from "./geometry/workshop-tools.js";
+import { panel } from "./geometry/citadel.js";
+import { gantry, gildingBed, foilJaw } from "./geometry/workshop-tools.js";
 import { timber, timberSupply } from "./statue-feed.js";
 import { toolLever } from "../../rules/campaign/mission-rules.js";
 import { assembly, workGrip } from "./geometry/props.js";
+import { joineryMill } from "./geometry/joinery-mill.js";
 import { INSET, BLUE, COIL, EDGE, STEEL, DEEP, TIP, LAMP, SIGNAL, IVORY, PLATE }
   from "./geometry/factory-paint.js";
 
@@ -30,9 +32,11 @@ function press(parent) {
   box(p, 0,.13,0, 4.8,.38,3.8, INSET,.14);
   box(p, 0,.466,0, 4.62,.475,3.58, COIL,.13);
   box(p, 0,.703,0, 4.73,.16,3.69, STEEL,.075);
-  // The turntable sits 22 mm above the fixed rim.
-  cylinder(p, 0,bed-.07,0, 1.686,.096, INSET,32);
+  // The deck floats on the bearing, clear of the fixed rim at full load.
+  cylinder(p, 0,bed-.091,0, 1.686,.096, INSET,32);
+  cylinder(p, 0,bed-.049,0, .635,.043, STEEL,16);
   gantry(p);
+  joineryMill(p);
   for (const s of [-1,1]) {
     // Fluted guide rails, with brass shoes at both ends of the travel.
     const x = s*2;
@@ -40,16 +44,16 @@ function press(parent) {
     box(p, x,2.69,.272, .324,3.84,.075, INSET,0);
     cylinder(p, x,2.71,.32, .082,3.74, EDGE,12);
     box(p, x,2.69,-.372, .08,3.65,.05, SIGNAL,0);
-    box(p, s*1.69,3.896,.243, .308,.081,.084, SIGNAL,.018);
-    for (const y of [.87,4.65]) {
-      box(p, x,y,0, .725,.45,.916, BLUE,.09);
-      box(p, x,y+.085,0, .754,.102,.954, SIGNAL,.016);
-      cylinder(p, x,y-.085,.461, .076,.058, EDGE,6).rotation.x = Math.PI/2;
+    box(p, s*1.778,3.896,-.36, .203,.081,.084, SIGNAL,.018);
+    for (const y of [.788,4.856]) {
+      box(p, x,y,0, .725,.157,.916, BLUE,.041);
+      box(p, x,y+.041,0, .754,.049,.954, SIGNAL,.012);
+      cylinder(p, x,y-.008,.461, .054,.058, EDGE,6).rotation.x = Math.PI/2;
     }
     box(p, x,4.914,0, .49,.093,.612, LAMP,.045);
-    box(p, s*1.28,.701,1.55, 1.01,.855,.60, BLUE,.115);
+    panel(p,s*1.302,.273,1.603,.984,.484,.855,.219,BLUE);
     box(p, s*1.28,.766,1.84, .854,.664,.09, INSET,.038);
-    box(p, s*1.28,1.125,1.54, .914,.09,.55, EDGE,.022);
+    panel(p,s*1.302,1.08,1.603,1.006,.497,.09,.222,EDGE,.015);
     for (let k = 0; k < 4; k++)
       box(p, s*(1.95 + k*.079),.481,1.787, .036,.36,.039, SIGNAL,0).rotation.z = -.31;
     roller(p,s*4.8);
@@ -104,9 +108,11 @@ function controls(live) {
 function cutter(live) {
   const p = new THREE.Group();
   for (const s of [-1,1]) {
-    box(p, s*1.75,0,0, .565,.168,.385, INSET,.027);
-    box(p, s*2,0,0, .664,.274,.858, TIP,.053);
-    box(p, s*2,0,.445, .408,.087,.036, LAMP,0);
+    // Two side bearings joined ahead of the cold rail. The oil line runs behind it.
+    box(p, s*1.605,0,0, .234,.168,.385, INSET,.027);
+    for(const u of [-.322,.322]) box(p,s*2+u,0,.091,.113,.274,.789,TIP,.027);
+    box(p, s*2,0,.475, .682,.269,.096, TIP,.026);
+    box(p, s*2,0,.528, .408,.087,.036, LAMP,0);
   }
   const slide = assembly(live,p);
   const wheel = new THREE.Group();
@@ -252,7 +258,9 @@ function rollers(live) {
     const ropes=new THREE.Group();
     for(const s of [-1,1]) cylinder(ropes,s*.329,.5,0,.026,1,STEEL,6);
     const lift=assembly(live,ropes,1);
-    const bar=box(live,0,0,0,.932,.075,.079,SIGNAL,.018);
+    const jaw=new THREE.Group();
+    foilJaw(jaw);
+    const bar=assembly(live,jaw);
     sheet.userData.noOutline = drape.userData.noOutline = true;
     const p = new THREE.Group();
     // Pivot at the grip. A cranked handle keeps the top pass within reach.
@@ -320,7 +328,7 @@ export function statueWorkshop(root,r,y,cargo) {
   group.userData.workLive = live;
   group.add(live);
   const feed=timberSupply(group,cargo,wood,bark);
-  const lamp=box(live,-2,2.77,.432,.117,1,.018,LAMP,0);
+  const lamp=box(live,-2,2.77,.412,.117,1,.011,LAMP,0);
   const gauge=new THREE.Group();
   box(gauge,0,.066,.015,.031,.186,.026,TIP,.005);
   cylinder(gauge,0,0,.027,.032,.036,DEEP,10).rotation.x=Math.PI/2;
@@ -405,10 +413,13 @@ export function statueWorkshop(root,r,y,cargo) {
     // as it pares away the stock and park it above the belt for indexing.
     const rise=.56*smooth(LATHE.seated/(2*LATHE.pass),.5,cut)+.44*smooth(.5,.955,cut);
     const home=1.025+.94*(1-smooth(.81,1,heat))+2.27*Math.sin(Math.PI*heat);
-    const level=home+3.734*(rise-smooth(.955,1,cut))+shake+.154*knock;
-    slide.position.x=ring.position.x=.76*shake;
-    slide.rotation.z=ring.rotation.z=shake*.35;
-    table.position.y=shake*.4;
+    // Cushion both end stops. The head keeps pace through the middle of the cut.
+    const travel=home+3.734*(rise-smooth(.955,1,cut))+shake+.154*knock;
+    const level=travel<1.164 ? 1.034+.13*Math.exp((travel-1.164)/.13)
+      : travel>4.515 ? 4.645-.13*Math.exp((4.515-travel)/.13) : travel;
+    slide.position.x=ring.position.x=.094*shake;
+    slide.rotation.z=ring.rotation.z=shake*.057;
+    table.position.y=shake*.028;
     slide.position.y=ring.position.y=level;
     ring.rotation.y=TAU*(68*cut+heat*heat*9);
     stock.visible = rise < loaded;

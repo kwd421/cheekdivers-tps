@@ -169,10 +169,21 @@ export const fieldDeepWater = recipe("field-deep-water", (deepLevelAt, height, w
   };
 });
 
+// On a matching metre grid the drawn diagonal is also a tyre contact,
+// a foot plant and the ballistic surface. Keep the old sampler for fields
+// that resample their source grid or have terrain beyond their edges.
+export function fieldGridHeight(grid,width,depth,resolution,sample,x,z) {
+  if (resolution === 1 && grid.step === 1 && Number.isInteger(width) && Number.isInteger(depth) &&
+      Math.abs(x)<width/2 && Math.abs(z)<depth/2)
+    return groundSurfaceHeight(x,z,width,depth,width,depth,sample);
+  return gridHeight(grid,width,depth,x,z);
+}
+
 // The document's height grid (heights, may be absent), with the water's bed
 // (fieldWater's bed) cut into it.
-export const fieldHeight = recipe("field-height", (heights, width, depth, bed, outskirts) => {
-  const height = (x, z) => (heights ? gridHeight(heights, width, depth, x, z) : 0) + bed(x, z);
+export const fieldHeight = recipe("field-height", (heights, width, depth, bed, outskirts, resolution) => {
+  const sample = i => heights.values[i];
+  const height = (x, z) => (heights ? fieldGridHeight(heights,width,depth,outskirts?0:resolution,sample,x,z) : 0) + bed(x, z);
   if (!outskirts) return height;
   return (x, z) => {
     const cx = Math.max(-width / 2, Math.min(width / 2, x));

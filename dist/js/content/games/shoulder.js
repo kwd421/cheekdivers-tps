@@ -159,8 +159,8 @@ export const SHOULDER_GAME = {
     // aimHeight: enemies aim at the middle of the drawn trunk (combat/drawn-body.js).
     // eyes: how high over her feet she looks from, m, standing and crouched:
     // the camera's own height (camera/tps.js pivot + shoulderUp + armLength,
-    // crouchDrop less while she crouches), so that what the picture looks over
-    // is shot over too (rules/combat/firing-line.js).
+    // crouchDrop less while she crouches). This lets a handheld weapon
+    // clear low cover. Terrain always uses the muzzle line (firing-line.js).
     // weakPointDamage: times the damage of the player's bullet that touches a
     // weak point (hit volumes' weakPoint), for every gun: 1, the weak point is
     // weak by its own armour tier and health (shoulder-balance.js partHealth).

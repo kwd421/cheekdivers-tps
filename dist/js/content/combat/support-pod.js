@@ -1,3 +1,5 @@
+import { smooth } from "../../engine/lib/math/scalar.js";
+
 // When a landed support pod (rules/combat/support-deliveries.js, its look
 // view/combat/support-deliveries-view.js) opens and hands out its packs,
 // seconds after landing. A pack can be taken once it has come out and landed:
@@ -31,3 +33,29 @@ export const APOSTLE_DIVE = {
 // Metres above the ordinary arc and seconds before impact. The camera
 // changes pace on the same beats as the air, rumble and ground dust.
 export const REINFORCE_DROP = { extraHeight: 68, rumble: 1.45, rush: .42, gust: .12 };
+
+// Keep the ordinary supply arc. The extra height of a reinforcement
+// starts with some downward speed, then dives steeply through the last trees.
+export function dropHeight(descent, extraHeight = 0) {
+  const u = 1 - descent, u2 = u * u;
+  const u4 = u2 * u2;
+  return 32 * (1 - u2) + extraHeight * (.45 * descent + .55 * (1 - u4 * u4));
+}
+
+// A thin section yields at first contact, then the drop gains speed
+// again. The landing and the rigid body in the rubble share this clock.
+export const breachSeconds = rise => Math.min(.44,.14+.033*rise);
+export function breachHeight(rise,elapsed) {
+  const t=Math.min(1,elapsed/breachSeconds(rise));
+  return rise*(.062*(1-t)**12+.938*(1-t*t));
+}
+
+export const APOSTLE_FALL = { entry: 84, acceleration: 24, forward: 30 };
+export function diveHeight(remaining, seconds) {
+  return remaining * (APOSTLE_FALL.entry + APOSTLE_FALL.acceleration * (seconds - .5 * remaining));
+}
+// The flight curves into a vertical landing over the last ten metres.
+// This horizontal offset belongs to the descending feet, including at a roof.
+export function diveOffset(remaining, height) {
+  return -APOSTLE_FALL.forward * remaining * smooth(0, 10, height);
+}

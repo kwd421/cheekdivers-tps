@@ -14,7 +14,22 @@ import { finalizeStaticMatrices } from '../../dist/js/engine/core/static-world.j
 import { CoverView } from '../../dist/js/view/combat/cover-view.js';
 import { applyCombatEvent } from '../../dist/js/view/combat/view-events.js';
 
-test("a barracks sheds the open door, buckles under load and lands in two distinct blows", () => {
+import { loadPhysics } from '../../dist/js/engine/physics.js';
+import { stationShell } from "../../dist/js/view/world/geometry/station-roofs.js";
+import { intersectVolumeSegmentT } from "../../dist/js/engine/lib/geometry/volume-query.js";
+import { breachHeight } from "../../dist/js/content/combat/support-pod.js";
+import { Ragdolls } from '../../dist/js/view/actors/ragdolls.js';
+
+async function prepare(t,scene,floor){
+  await loadPhysics();
+  const stage=new Ragdolls({records:[],dynamic:[]},{root:scene,width:80,depth:80,height:floor});
+  stage.prepare();
+  assert.ok(stage.physics);
+  t.after(()=>stage.onDestroy());
+  return stage;
+}
+
+test("the moving door and actual sheets enter Jolt, impacts shake and dust the floor", async t => {
   const scene=new THREE.Group(), view=new CoverView(scene), sounds=[], dust=[], plumes=[];
   const breakable={id:"bed",collapse:"building",door:{u:3.645,v:3}};
   const spec={kind:"barracks",w:10,d:6,x:8,z:12,height:4.05,breakable};
@@ -33,9 +48,9 @@ test("a barracks sheds the open door, buckles under load and lands in two distin
     assert.equal(at,eye);
     kicks.push([p.clone(),hit.cameraPower]);
   }};
-  const send=(type,b)=>applyCombatEvent(combat,{type,values:{a:7,b}});
+  const send=(type,b,d)=>applyCombatEvent(combat,{type,values:{a:7,b,d}});
   const before=model.children.length, meshes=model.children.filter(o=>o.visible);
-  const warmed = new Set(model.children.filter(o=>o.isMesh).map(o=>o.geometry));
+  const stage=await prepare(t,scene,floor), f=model.fracture;
   assert.equal(meshes.length,2);
   const [whole,door]=meshes, shut=door.matrixWorld.clone();
   const glass=door.geometry.attributes.uv;
@@ -51,87 +66,171 @@ test("a barracks sheds the open door, buckles under load and lands in two distin
   assert.ok(shut.equals(door.matrixWorld));
   send("cover.open",3);
   view.animate(.22);
-  send("cover.hide",-1);
+  const open=door.matrixWorld.clone();
+  assert.ok(!open.equals(shut));
+  const impact={u:3.25,v:2.55,height:1.4,pressure:9};
+  assert.equal(f.batch.visible,false);
+  send("cover.hide",-1,impact);
   send("cover.open",3);
-  view.animate(.133);
-  const bays=model.children.filter(o=>o.visible && o.isMesh && o.geometry.attributes.position===wall.geometry.attributes.position);
-  assert.equal(bays.length,5); // four walls, one roof
-  let pane,base;
-  model.traverseVisible(o=>{
-    if(o.geometry?.attributes.position.array.buffer!==wall.geometry.attributes.position.array.buffer || bays.includes(o)) return;
-    if(o.parent===model) base=o;
-    else pane=o;
-  });
-  assert.ok(pane && pane.parent.position.y>1.6);
-  const slab=base.geometry.attributes.position, level=new THREE.Box3().setFromBufferAttribute(slab).max.y;
-  assert.ok(level>0 && base.matrix.equals(new THREE.Matrix4()));
-  const corners=pane.geometry.attributes.position.count;
-  assert.ok(corners>0 && corners<256);
-  assert.equal(bays.reduce((count,o)=>count+o.geometry.drawRange.count,corners+slab.count),wall.geometry.attributes.position.count);
   assert.equal(view.opening.size,0);
-  assert.equal(dust.length,0);
-  assert.ok(plumes.length>0 && plumes.every(c=>c.stage===0));
-  const standing=wall.geometry.attributes.position;
-  const roof=bays[2].geometry.drawRange.count;
-  // The roof peels into several sheets without losing or replacing the
-  // standing skin. Their last pose survives in the single rubble batch.
-  view.animate(.48);
-  assert.ok(bays.every(p=>p.visible) && !kicks.length);
-  assert.equal(sounds.at(-1)[0],"plant:strain");
-  view.animate(.64);
-  assert.ok(!kicks.length);
-  assert.equal(dust.length,1);
-  assert.ok(dust[0][0].y>2,"the first powder leaks through a high joint");
-  assert.notEqual(bays[0].rotation.z,bays[1].rotation.z);
-  assert.notEqual(bays[3].rotation.x,bays[4].rotation.x);
-  for(let i=0;i<35 && !kicks.length;i++) view.animate(1/60);
-  assert.equal(kicks.length,1);
-  assert.ok(!bays[2].visible && plumes.every(p=>p.stage!==2));
-  assert.ok(base.visible && base.matrix.equals(new THREE.Matrix4()));
-  const moving=model.children.filter(o=>o.visible && o.isMesh && o!==base && o!==door && o.geometry.attributes.position!==standing);
-  const pile=moving.find(p=>p.scale.x>1), sheets=moving.filter(p=>p!==pile);
-  const fragments=sheets.reduce((n,o)=>n+o.geometry.attributes.position.count,0);
-  const lodged=pile.geometry.attributes.position.count;
-  assert.ok(sheets.length>1 && fragments>=roof);
-  for(let i=0;i<90;i++) view.animate(1/60);
-  send("cover.hide",1);
-  assert.deepEqual(sounds.map(([id])=>id),["plant:open","plant:open","plant:strain","plant:land","plant:settle"]);
-  assert.equal(kicks.length,2);
-  assert.ok(kicks[1][1]>0 && kicks[0][1]>kicks[1][1]);
-  assert.ok(kicks[1][0].distanceTo(kicks[0][0])>5);
-  for(let i=0;i<2;i++) assert.deepEqual(kicks[i][0],sounds[3+i][1]);
-  assert.equal(view.falling.size,0);
-  assert.ok(dust.length===4 && dust.slice(1).every(([p,n])=>p.y===floor(p.x) && n>0));
-  assert.ok(!whole.visible && door.visible && door.position.y<.3);
-  assert.ok(pane.parent.position.z>spec.d/2+1.9 && pane.parent.position.y<.3);
-  assert.ok(door.position.z>spec.d/2);
-  const settled = model.children.filter(o=>o.isMesh && o.visible && o!==door);
-  assert.equal(settled.length,1);
-  assert.ok(!pile.visible && warmed.has(settled[0].geometry));
-  const resting=settled[0].geometry.attributes.position;
-  assert.equal(resting.count,lodged+fragments+slab.count);
-  for(let i=lodged;i<lodged+fragments;i++) assert.ok(resting.getY(i)>=level-.0001,"roof cuts through slab");
-  assert.deepEqual(resting.array.subarray(-slab.count*3),slab.array);
-  assert.deepEqual([...new Set(plumes.map(p=>p.stage))],[0,1,2]);
-  for(const {p,x,z,power} of plumes) {
-    assert.equal(p.y,floor(p.x));
-    assert.ok(power>0 && (p.x-spec.x)*x+(p.z-spec.z)*z>0);
+  assert.equal(door.visible,false);
+  assert.equal(whole.visible,false);
+  const base=model.children.find(o=>o.isMesh&&o.visible);
+  assert.ok(base);
+  assert.equal(f.panels.filter(p=>p.node===door).length,1);
+  const leaf=f.panels.find(p=>p.node===door), mat=new THREE.Matrix4();
+  f.batch.getMatrixAt(leaf.index,mat);
+  assert.ok(mat.elements.every((x,i)=>Math.abs(x-open.elements[i])<1e-5),"no jump when an open door tears away");
+  assert.ok(f.panels.every(p=>p.handle && p.pinned && f.batch.getVisibleAt(p.index)));
+  // Each draw must keep the same vertices and pose up close. Shadow and
+  // distant passes discard complete fittings only, without a second batch.
+  const vertices=(z,camera)=>{
+    const ranges=f.panels.map(({index,geometry})=>({z,index,count:geometry.attributes.position.count}));
+    f.batch.customSort(ranges,camera);
+    assert.ok(ranges.every((d,i)=>d.count%3===0 && d.count<=f.panels[i].geometry.attributes.position.count));
+    return ranges.reduce((sum,d)=>sum+d.count,0);
+  };
+  const near=vertices(6,{zoom:1}), coarse=vertices(72,{zoom:1});
+  assert.ok(coarse>0 && coarse<near);
+  assert.equal(vertices(72,{zoom:2}),near);
+  assert.equal(vertices(2,{isOrthographicCamera:true}),coarse);
+  const count=scene.children.length;
+  assert.equal(view.falling.size,1);
+  view.animate(1/60);
+  assert.deepEqual(sounds.map(([id])=>id),["plant:open","plant:open","plant:strain"]);
+  const hit=new THREE.Vector3(impact.u,impact.height,impact.v).applyMatrix4(model.matrixWorld);
+  assert.ok(sounds.at(-1)[1].distanceTo(hit)<.001);
+  assert.ok(plumes.length && plumes.every(c=>c.stage===0));
+  assert.equal(kicks.length,0);
+  for(let i=0;i<480 && view.falling.size;i++) {
+    stage.fixedUpdate(1/60);
+    view.animate(1/60);
+    if(i===10) {
+      assert.ok(f.panels.some(p=>p.pinned)&&f.panels.some(p=>!p.pinned));
+      assert.equal(model.fallApart(-1,impact),false,"the same material cannot be released twice");
+    }
   }
+  assert.ok(kicks.length>0 && plumes.some(c=>c.stage===1));
+  assert.ok(dust.length>1 && dust.slice(1).every(([p,n])=>p.y===floor(p.x) && n>0));
+  assert.ok(kicks.every(([at,power])=>power>0 && sounds.some(([s,p])=>(s==="plant:land"||s==="plant:settle")&&at.equals(p))));
+  assert.ok(f.finished && f.panels.every(p=>!p.handle && f.batch.getVisibleAt(p.index)));
+  assert.equal(view.falling.size+stage.falling.size,0);
+  assert.equal(scene.children.length,count);
   assert.equal(model.children.length,before);
-  const camera=new THREE.PerspectiveCamera();
-  function remains(distance) {
-    camera.position.copy(model.position).x+=distance;
-    camera.updateMatrixWorld();
-    const visible=[];
-    model.traverseVisible(o=>{
-      if(o.isLOD) o.update(camera);
-      if(o.isMesh) visible.push(o);
-    });
-    return visible;
+  assert.ok(base.visible && base.matrix.equals(new THREE.Matrix4()));
+});
+
+test("breach side, pressure and second hits change the fall, render rate does not", async t=>{
+  async function run(u,pressure,rate,extra=false) {
+    const scene=new THREE.Group(),view=new CoverView(scene),floor=()=>0;
+    const breakable={collapse:"building",id:"frame"}, record={breakable};
+    const spec={kind:"barracks",w:12,d:6,x:3,z:5,height:4.65,breakable};
+    const model=fortification(scene,spec,0,floor);
+    model.userData.breakable=breakable.id;
+    view.bind([],[record]);finalizeStaticMatrices(scene);
+    const stage=await prepare(t,scene,floor);
+    view.hide(record,-1,false,{u,v:2.5,height:1.25,pressure});
+    const f=model.fracture, released=f.panels.find(p=>p.delay===0);
+    for(let i=0,draws=0;i<68;i++) {
+      if(extra&&i===20)view.pressure(new THREE.Vector3(0,1,7),{pushSpeed:16,radius:9});
+      stage.fixedUpdate(1/60);
+      while(draws<Math.floor((i+1)*rate/60)) {view.animate(1/rate);draws++}
+    }
+    return {side:Math.sign(released.center.x),poses:f.panels.flatMap(p=>[...p.current])};
   }
-  const near=remains(9), distant=remains(84);
-  assert.ok(distant.includes(door) && distant.length===2 && near.length>distant.length);
-  assert.deepEqual(remains(9),near);
+  const left=await run(-3.6,8,60), right=await run(3.6,8,60);
+  assert.deepEqual([left.side,right.side],[-1,1]);
+  assert.deepEqual((await run(-3.6,8,144)).poses,left.poses);
+  const moved=other=>Math.max(...other.poses.map((v,i)=>Math.abs(v-left.poses[i])));
+  assert.ok(moved(right)>.5);
+  assert.ok(moved(await run(-3.6,18,60))>.5);
+  assert.ok(moved(await run(-3.6,8,30,true))>.5);
+});
+
+test("roof rays hit the high arch or the cab only where each rises over the street",()=>{
+  for(const [kind,w,d,height,yTop] of [["command",14,8,8.14,11.98],["service",12,6,5.6,7.402]]) {
+    for(const angle of [0,Math.PI,.37]) {
+      const r={x:-39,z:15,angle,w,d,minY:-5,height};
+      stationShell(r,kind);
+      r.maxY=r.height+r.minY;
+      const pt=(u,y,v)=>({x:r.x+Math.cos(angle)*u+Math.sin(angle)*v,y:r.minY+y,z:r.z-Math.sin(angle)*u+Math.cos(angle)*v});
+      const top=(u,v)=>14*(1-intersectVolumeSegmentT(r,pt(u,14,v),pt(u,0,v),0));
+      const shoot=(u,y)=>intersectVolumeSegmentT(r,pt(u,y,-10),pt(u,y,10),0);
+      const high=kind==="command"?2.68:0,low=kind==="command"?-3:-5.87;
+      assert.ok(Math.abs(top(high,.57)-yTop)<.001);
+      assert.ok(Math.abs(top(low,.57)-(kind==="command"?height:5.701))<.001);
+      assert.equal(shoot(low,height+.35),null);
+      assert.ok(shoot(high,height+.35)>.25);
+      assert.ok(shoot(low,2)>.25);
+    }
+  }
+});
+
+test("a falling pod releases the garage header at first contact even if its columns still stand",async t=>{
+  const floor=()=>-2.585, scene=new THREE.Group(), view=new CoverView(scene);
+  const breakable={id:"bay",collapse:"building"}, record={breakable};
+  const spec={kind:"service",x:3,z:12,w:12,d:6,height:5.6,breakable};
+  const model=fortification(scene,spec,floor(),floor);
+  model.userData.breakable=breakable.id;
+  model.rotation.y=Math.PI;
+  view.bind([],[record]);
+  finalizeStaticMatrices(scene);
+  const stage=await prepare(t,scene,floor), f=model.fracture;
+  const impact={u:-1.3,v:2.81,height:5.6,vertical:true,drop:5.555,pressure:0};
+  view.hide(record,-1,false,impact);
+  const affected=f.panels.filter(p=>Math.abs(p.center.x-impact.u)<p.half[0]+.5 &&
+    Math.abs(p.center.z-impact.v)<p.half[2]+.5);
+  assert.ok(affected.some(p=>p.type==="front") && affected.some(p=>p.type==="roof"));
+  let touched=false;
+  for(let i=0;i<30;i++) {
+    stage.fixedUpdate(1/60);
+    const bottom=impact.height-impact.drop+breachHeight(impact.drop,f.age);
+    for(const p of affected) {
+      if(bottom<=p.center.y+p.half[1]) assert.equal(p.pinned,false,p.type);
+      touched ||= stage.physics.sys.WereBodiesInContact(f.drop.ids[0],p.handle.ids[0]);
+    }
+    view.animate(1/60);
+  }
+  assert.ok(touched);
+});
+
+test("tall platforms and the checkpoint lose their frame, keeping a static base", async t=>{
+  const scene=new THREE.Group(),floor=()=>0,view=new CoverView(scene),records=[];
+  for(const [kind,w,d,height,x,z] of [
+    ["guardDeck",4,4,9.6,-14,-14],["command",14,8,8.14,14,-14],
+    ["inspection",8,6,16.2,16,14],["forkRelay",4,4,11.28,-14,14],["booth",4,4,3.32,0,0]
+  ]){
+    const breakable={id:kind,collapse:"building"};
+    const model=fortification(scene,{kind,w,d,x,z,height,breakable},0,floor);
+    model.userData.breakable=kind;
+    records.push({breakable});
+  }
+  view.bind([],records);finalizeStaticMatrices(scene);
+  const stage=await prepare(t,scene,floor);
+  const batch=records[0].object.fracture.batch;
+  for(const record of records) {
+    const f=record.object.fracture;
+    assert.equal(f.batch,batch);
+    assert.ok(f.panels.length>=5);
+    view.hide(record,-1,false,{u:-1.55,v:1.8,height:1.35,pressure:11});
+  }
+  for(let i=0;i<480&&view.falling.size;i++){
+    stage.fixedUpdate(1/60);
+    if(i%5===0)view.animate(5/60);
+  }
+  assert.equal(view.falling.size,0);
+  for(const {object} of records) {
+    const f=object.fracture;
+    const top=f.panels.reduce((a,b)=>a.center.y>b.center.y?a:b);
+    assert.ok(top.current[1] < top.center.y*.8);
+    for(const p of f.panels) {
+      assert.ok(p.current[1]>=-.02, f.spec.kind+" "+p.type+" fell through the ground");
+      const matrix=new THREE.Matrix4();
+      batch.getMatrixAt(p.index,matrix);
+      assert.ok(matrix.elements.every(Number.isFinite));
+      assert.ok(!p.handle);
+    }
+  }
 });
 
 test("a failing frame vents only its own fresh smoke once, and leaves the next blast alone", async t => {
@@ -159,92 +258,6 @@ test("a failing frame vents only its own fresh smoke once, and leaves the next b
   hot(1);
   hot(2);
   assert.ok(fx.blasts.includes(near) && near.ventAt < 0, "reused smoke drifts normally");
-});
-
-test("tower load stays over a fixed pad, and the two strikes survive slow or skipped frames", () => {
-  for (const [kind,w,d,height] of [
-    ["guardDeck",4,4,6.28],["command",14,8,8.14],["inspection",8,6,16.2],["forkRelay",4,4,11.28]
-  ]) {
-    let resting;
-    for (const dt of [1/30,1/144,5]) {
-      const scene=new THREE.Group(), spec={kind,w,d,height,x:0,z:0,breakable:{collapse:"building"}};
-      const model=fortification(scene,spec,0,()=>0);
-      finalizeStaticMatrices(scene);
-      const source=model.children.find(p=>p.isLOD).levels[0].object.geometry.attributes.position;
-      const slab=model.children.find(p=>p.isMesh && p.geometry.attributes.position!==source &&
-        p.geometry.attributes.position.array.buffer===source.array.buffer);
-      assert.ok(slab && !slab.visible);
-      assert.ok(model.fallApart(-1,9));
-      let t=0;
-      const cues=[],plumes=[];
-      const events={
-        strain(){cues.push(["strain",t])},
-        land(){cues.push(["floor",t])},
-        settle(){cues.push(["top",t])},
-        collapse(o,w,d,sign,k,stage,half){plumes.push([stage,half])}
-      };
-      for(let i=0;i<600;i++){
-        t+=dt;
-        if(!model.advanceFall(dt,events)) break;
-        assert.ok(slab.visible && slab.matrix.equals(new THREE.Matrix4()),kind+" lifted its footing");
-      }
-      assert.equal(model.advanceFall(1,events),false);
-      assert.deepEqual(cues.map(c=>c[0]),["strain","floor","top"]);
-      assert.deepEqual(plumes,[[0,-1],[1,-1],[1,1],[2,undefined]]);
-      if(dt<1) {
-        assert.ok(cues[1][1]>1.37 && cues[2][1]-cues[1][1]>.5);
-        assert.ok(t>2.5 && t<4.4);
-      }
-      scene.updateMatrixWorld(true);
-      const bodies=[];
-      model.traverseVisible(o=>{if(o.isMesh) bodies.push(o.matrixWorld.toArray())});
-      assert.ok(bodies.length && bodies.flat().every(Number.isFinite));
-      if(resting) assert.deepEqual(resting,bodies);
-      resting=bodies;
-    }
-  }
-});
-
-test("the checkpoint door clears the rear wall before rolling under the falling eave", () => {
-  for (const side of [-1,1]) {
-    const scene=new THREE.Group(), floor=(x,z)=>side*(x*.05+z*.033);
-    const view=new CoverView(scene), breakable={id:"checkpoint",collapse:"building"},record={breakable};
-    const model=fortification(scene,{kind:"booth",x:0,z:0,w:4,d:4,height:3.32,rotation:0,breakable},0,floor);
-    model.userData.breakable=breakable.id;
-    view.bind([],[record]);
-    finalizeStaticMatrices(scene);
-    // From the threshold the closed leaf fills the opening. Once it
-    // leaves, both the lower and upper panels must reveal the interior.
-    const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,0,1));
-    function sightline(x,y) {
-      ray.ray.origin.set(x,y,-2.18);
-      const hits=[];
-      model.traverseVisible(m=>{ if(m.isMesh) ray.intersectObject(m,false,hits); });
-      return hits[0]?.distance;
-    }
-    assert.ok(sightline(.36,1.33)<.23);
-    view.hide(record,side);
-    let panel;
-    const bounds=new THREE.Box3();
-    for(let frame=1;frame<=160;frame++) {
-      view.animate(1/60);
-      scene.updateMatrixWorld(true);
-      if(frame<6) continue;
-      if(frame===14) {
-        for(const y of [.82,1.89]) {
-          assert.ok(sightline(.36,y)>3,"solid wall left behind the checkpoint door");
-          assert.ok(sightline(1.39,y)<.54,"rear wall fell away with the door");
-        }
-      }
-      if(!panel) model.traverseVisible(m=>{
-        if(m.isMesh && m.rotation.x===Math.PI/2) panel=m;
-      });
-      assert.ok(panel?.visible);
-      bounds.setFromObject(panel,true);
-      assert.ok(bounds.max.z < -2.14, "door swung back through the wall at frame "+frame);
-    }
-    assert.ok(bounds.max.y<.56 && bounds.max.x-bounds.min.x>1.95);
-  }
 });
 
 test("a broken load uses its own fittings through impact and in its single resting draw", () => {

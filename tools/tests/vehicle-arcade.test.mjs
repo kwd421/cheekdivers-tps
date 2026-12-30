@@ -122,20 +122,24 @@ for (const car of cars) {
   });
 
   test(`${car.body}: keep sliding on two or three wheels, no yaw assist in the air`, async () => {
-    const bumps = (x, z) => .18 * Math.sin(Math.max(0, z + 164) / 1.85) ** 2 * (1 + .4 * Math.sin(.8 * x));
-    const { v, frame, reach, dispose } = await rig(car, 60, bumps);
-    try {
-      reach(40 / 3.6);
-      const seen = new Set();
-      for (let i = 0; i < 110; i++) {
-        frame(-1, -1, true);
-        const count = v.body.springs.filter(({ wheel }) => wheel.HasContact()).length;
-        seen.add(count);
-        assert.equal(v.body.tyres === car.arcade.drift, count >= 2);
-        if (count < 2) assert.equal(v.body.yawRate, 0);
-      }
-      assert.ok(seen.has(2) && seen.has(3));
-    } finally { dispose(); }
+    // The aligned metre grid keeps the sedan on three or four wheels
+    // over mild bumps. Add a rough run so both chassis lose contact.
+    const seen = new Set();
+    for (const rise of [.18, .30]) {
+      const bumps = (x, z) => rise * Math.sin(Math.max(0, z + 164) / 1.85) ** 2 * (1 + .4 * Math.sin(.8 * x));
+      const { v, frame, reach, dispose } = await rig(car, 60, bumps);
+      try {
+        reach(40 / 3.6);
+        for (let i = 0; i < 110; i++) {
+          frame(-1, -1, true);
+          const count = v.body.springs.filter(({ wheel }) => wheel.HasContact()).length;
+          seen.add(count);
+          assert.equal(v.body.tyres === car.arcade.drift, count >= 2);
+          if (count < 2) assert.equal(v.body.yawRate, 0);
+        }
+      } finally { dispose(); }
+    }
+    for (const n of [1, 2, 3, 4]) assert.ok(seen.has(n), `no frame on ${n} wheels`);
   });
 
   test(`${car.body}: ordinary turns, short slides on both sides and a coasting slide are distinct`, async () => {

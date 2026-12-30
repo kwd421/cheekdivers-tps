@@ -2,12 +2,13 @@ import { random as simulationRandom } from "../simulation/context.js";
 import { direction as aimDirection, rotateDirection, offScreen } from "../simulation/combat-math.js";
 // EnemyFire methods: one enemy shot - the lane and aim it takes, friendly
 // fire checks, the holder's factors and the pellets it fires.
-import { intersectActor } from "../../engine/body-shapes.js";
+import { intersectPose } from "../../engine/body-shapes.js";
+import { segmentDistance } from "../../engine/lib/math/scalar.js";
 import { modStats } from "./weapon-mods.js";
 import { emitGunshot } from "./gunshot-sound.js";
-import { ballisticsOf, SHOT_HEIGHT } from "./ballistics.js";
+import { ballisticsOf, CHEST_HEIGHT, SHOT_HEIGHT } from "./ballistics.js";
 import { SHOT_POLICIES } from "./shot-resolution.js";
-import { pelletFanDegrees, pelletFanWidth, sampleScatterYaw, scatterInCone } from "./weapon-handling.js";
+import { coneSample, pelletFanDegrees, pelletFanWidth, sampleScatterYaw, scatterInCone } from "./weapon-handling.js";
 import { muzzlePoint, rootPoint, turretPoint } from "../simulation/weapon-pose.js";
 import { ANIMATION } from "../simulation/animation-signals.js";
 import { combatEvent } from "../simulation/combat-events.js";
@@ -25,13 +26,15 @@ const root = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }, point = [0, 0, 0];
 // The cone's lower half is turned up then.
 const OWN_COVER = 5;
 const ahead = { x: 0.5, y: 0.5, z: 0.5 };
-function stray(direction, degrees, shot, space) {
+function stray(direction, degrees, shot, space, sample) {
   const { y } = direction, from = shot.origin;
-  scatterInCone(direction, degrees);
+  if (sample) coneSample(direction, degrees, sample.radial, sample.turn);
+  else scatterInCone(direction, degrees);
   if (direction.y >= y) return direction;
   if (!shot.lift) {
     ahead.x = from.x + direction.x * OWN_COVER; ahead.y = from.y + direction.y * OWN_COVER; ahead.z = from.z + direction.z * OWN_COVER;
-    if (!space.traceSolid(from, ahead)) return direction;
+    const obstruction = space.traceSolid(from, ahead);
+    if (!obstruction || obstruction.record?.kind === "terrain") return direction;
   }
   direction.y = 2 * y - direction.y;
   return direction.normalize();
@@ -39,7 +42,9 @@ function stray(direction, degrees, shot, space) {
 
 export const enemyShotMethods = {
   // A fixed gun's `muzzle` or `breech` on its body now: turned with the turret it is on.
-  mounted({ enemy, fixedWeapon }, part) {
+  mounted({ enemy, fixedWeapon, rangeAttack }, part) {
+    const mount = rangeAttack?.gun?.mount;
+    if (mount) return mount[part];
     const point = fixedWeapon?.[part], { turret } = enemy.bodyProfile;
     return point && turret && enemy.viewYaw !== undefined
       ? turretPoint(turned[part], point, turret, enemy.viewYaw - enemy.yaw) : point;
@@ -81,7 +86,7 @@ export const enemyShotMethods = {
     const { enemy } = record;
     // Every enemy, bosses included (user 2026-11-04).
     if (!enemy.alive || enemy.state !== "combat") return null;
-    if (record.rangeAttack?.active) return "ranged";
+    if (record.rangeAttack?.active && !enemy.waitingForAlly) return "ranged";
     if (record.melee || enemy.weaponDry || (record.rangeAttack?.spec.melee || record.rangeAttack?.strike) && record.meleeCueStarted)
       return record.aimTime > 0 ? "melee" : null;
     return enemy.canSee && record.fireWindow &&
@@ -98,11 +103,42 @@ export const enemyShotMethods = {
     enemy.turningToTarget = false;
     if (wasPreparing) enemy.thinkDelay = 0;
   },
+  // Check the same raised muzzle and locked direction the next round
+  // will take, before spending a shot or playing its firing animation.
+  blockedBurst(record) {
+    const { enemy, rangeAttack: attack, friendlyChest: chest, pending } = record;
+    const resolver = this.combat.shotResolution;
+    pending.ready = false;
+    if (!resolver.flight.ballistics.friendlyFire || this.combat.ai.enemies.length < 2) return false;
+    const muzzle = this.muzzle(record, record.muzzleAt), breech = this.mounted(record, "breech");
+    if (breech) rootPoint(chest, enemy.motion.transform, breech);
+    else chest.copy(enemy.position).y += CHEST_HEIGHT;
+    const target = attack.spec.lockAim && attack.rounds
+      ? attack.aimPoint.copy(muzzle).addScaledVector(attack.lockedDirection, attack.lockedDistance)
+      : record.target;
+    const line = resolver.eyes && !enemy.bodyProfile.turret ? resolver.lineOf(enemy, chest, muzzle, target) : null;
+    const origin = line?.origin ?? muzzle;
+    if (this.friendlyInLine(record, origin, chest) || this.friendlyInLine(record, target, origin)) return true;
+    if (!attack.spread || !resolver.flight.ballistics.exact || record.rangeShotRules.pellets > 1) return false;
+    // Clearing the centre line isn't enough for a wide burst. Hold
+    // this particular round if its deviation would still clip a friend.
+    if (!pending.sampled) {
+      pending.radial = simulationRandom(); pending.turn = simulationRandom();
+      pending.sampled = true;
+    }
+    pending.origin = origin;
+    pending.lift = line?.lift ?? 0;
+    const way = pending.direction.subVectors(target, origin), distance = way.length();
+    stray(way.normalize(), 2 * attack.spread, pending, resolver.space, pending);
+    if (this.friendlyInLine(record, pending.end.copy(origin).addScaledVector(way, distance), origin)) return true;
+    pending.ready = true;
+    return false;
+  },
   friendlyInLine(record, target, from = null) {
     record.allyBlocker = null;
-    // Friendly fire changes what a round in flight can strike. It grants
-    // no extra foresight about an ally crossing this line.
-    if (!SHOT_POLICIES.npc.includeNpcs) return false;
+    if (this.combat.ai.enemies.length < 2) return false;
+    const { flight } = this.combat.shotResolution;
+    if (!flight.ballistics.friendlyFire && !SHOT_POLICIES.npc.includeNpcs) return false;
     const origin = record.friendlyOrigin;
     if (from) origin.copy(from);
     else this.muzzle(record, origin);
@@ -110,18 +146,17 @@ export const enemyShotMethods = {
       distance = delta.length();
     if (distance < 0.1) return false;
     delta.divideScalar(distance);
-    return this.combat.ai.enemies.some((other) => {
-      if (!other.alive || other === record.enemy) return false;
-      // A small intentional safety margin is separate from actual hit geometry
-      // (the body bullets hit).
-      const hit = intersectActor(other, origin, delta, {
-          maxDistance: distance,
-          padding: 0.08,
-          flight: true,
-        });
-      if (hit) record.allyBlocker = other;
-      return Boolean(hit);
-    });
+    // Current bodies only. The flight's moving-body trace still decides
+    // contact when someone steps into a round already in the air.
+    const lane = record.friendlyLane;
+    lane.maxDistance = distance;
+    for (const { actor: other, pose, reach } of flight.actors) {
+      if (!other.alive || other === record.enemy || other.combat || other === this.combat.player) continue;
+      const p = other.position;
+      if (segmentDistance(p.x, p.z, origin.x, origin.z, target.x, target.z) > reach + lane.padding) continue;
+      if (intersectPose(pose, origin, delta, lane)) { record.allyBlocker = other; return true; }
+    }
+    return false;
   },
   shotFactors(enemy, factors = {}) {
     // A Duckov-row enemy imports its holder stats (대미지 배율, 탄속 배율);
@@ -191,6 +226,10 @@ export const enemyShotMethods = {
     const { enemy } = record, { exact } = ballisticsOf(this.combat.ai.map);
     const attack = record.rangeAttack;
     if (attack) {
+      if (record.pending.ready) {
+        record.pending.sampled = record.pending.ready = false;
+        return this.combat.shotResolution.resolvePellet(shot, record.pending.direction, pellet);
+      }
       const direction = attack.spec.lockAim && !shot.lift ? attack.direction.copy(attack.lockedDirection)
         : attack.direction.copy(attack.spec.lockAim ? attack.aimPoint : record.target).sub(shot.origin).normalize();
       // Exact bullets: the same widths, as the round cone they fill.

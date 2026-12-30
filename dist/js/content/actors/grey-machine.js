@@ -132,6 +132,11 @@ export const MACHINE_GREY = {
 // are in the skin's metres, measured from the track soles. On bare terrain
 // the simulation origin sits FLOOR_LIFT above them.
 const ring = [0, -.833], scale = 1.08, size = n => n * scale;
+const hinge = [0, 1.4, .234];
+const suspension = {
+  offset: .511, wheels: Array.from({ length: 12 }, (_, i) => -1.408 + i*.231),
+  compression: .094, droop: .10, response: .058,
+};
 const point = ([x, y, z]) => [size(x), size(y) - FLOOR_LIFT, size(z)];
 const carrier = MACHINE_GREY.carrier, turret = ring.map(size);
 export const R41_CHASSIS = { w: size(1.548), d: size(3.814), offset: size(-.045), height: size(.99) };
@@ -143,7 +148,10 @@ const grille = (u, v, depth) => [ventX+u, 1.36+v*Math.cos(slope)+depth*Math.sin(
 export const R41_BODY = {
   modelScale: scale, radius: size(carrier.radius), height: size(carrier.height),
   eyeHeight: size(carrier.eye) - FLOOR_LIFT, aimHeight: size(.85) - FLOOR_LIFT, turret,
-  fixedWeapons: carrier.fixedWeapons.map(({ muzzle, breech }) => ({ muzzle: point(muzzle), breech: point(breech) })),
+  gunHinge: hinge.map(size),
+  trackBed: { ...suspension, offset: size(suspension.offset), wheels: suspension.wheels.map(size),
+    compression: size(suspension.compression), droop: size(suspension.droop) },
+  fixedWeapons: carrier.fixedWeapons.map(({ muzzle }) => ({ muzzle: point(muzzle), breech: point(hinge) })),
   // The hull, thin nose plate and both skirts use the existing ellipsoids.
   // Only the upper armour swings with the gun. The barrel stays clear.
   hitVolumes: [
@@ -200,9 +208,7 @@ function trackedCarrier(finishes) {
   }
   const hub = (x,r,length,color) => part("cylinder", [r,r,length], [x,0,0], color, [0,0,PI2]);
   const tracks = {
-    path: belt, offset: .511, links: 54,
-    wheels: Array.from({length:12}, (_,i) => -1.408 + i*.231),
-    wheelY: .193, radius: .114, compression: .094, droop: .10, response: .058,
+    ...suspension, path: belt, links: 54, wheelY: .193, radius: .114,
     // One visible row per side. Its centre and three holes rotate as a unit.
     wheel: [hub(.014,.114,.414,iron),hub(.222,.094,.025,tread),hub(.236,.047,.024,rim),
       ...Array.from({length:3}, (_,i) => {
@@ -294,6 +300,7 @@ function trackedCarrier(finishes) {
   number41((u,v,w,h,a=0) => paint([.354-k*u,1.38+k*v*Math.cos(rear),-1.741+k*v*Math.sin(rear)],
     [k*w,k*h],white,[rear,Math.PI,a]));
   // At zero yaw the tube ends at the original socket in local coordinates.
+  const mantlet = parts.length;
   section([-.092,1.4,0],[[.02,-.158],[.148,-.151],[.205,-.111],[.235,-.063],
     [.238,.062],[.21,.111],[.154,.147],[.026,.151]],.519,shade);
   drum([0,1.4,.234],[.114,.133,.151],hull,[PI2,0,0]);
@@ -308,6 +315,7 @@ function trackedCarrier(finishes) {
   drum([-.227,1.4,.858],[.024,.024,.006],iron,[PI2,0,0]);
   for(const x of [-.292,-.168,.129]) for(const y of [1.316,1.483])
     drum([x,y,.21],[.024,.025,.044],cast,[PI2,0,0]);
+  for (let i = mantlet; i < parts.length; i++) parts[i].barrel = true;
   for(const s of [-1,1]) {
     drum([s*.288,1.678,-1.064],[.158,.167,.014],shade);
     drum([s*.288,1.687,-1.064],[.136,.147,.012],cast);
@@ -338,7 +346,7 @@ function trackedCarrier(finishes) {
   // The hull settles on its suspension. The broken turret slips sideways
   // on the ring, leaving one cheek low and the gun resting on the deck.
   const wreck = { ring: 1.008, shift: -.13, roll: .245, pitch: .145, drop: .045, settle: .045 };
-  return { ink: iron, parts, tracks, turret: bearing, finishes, flag, wreck };
+  return { ink: iron, parts, tracks, turret: bearing, hinge, finishes, flag, wreck };
 }
 
 // Use the existing hips, head target and blade mounts for both cutter sizes.

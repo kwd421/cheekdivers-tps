@@ -8,7 +8,7 @@ import { createItem } from "../inventory/items.js";
 import { InventoryGrid } from "../inventory/grid.js";
 import { actionKey } from "../settings/settings.js";
 
-import { EXIT_ZONE, PROMPT_RADIUS, TRANSMIT_RADIUS, FLOOR_GAP, CHANNEL_DRIFT, CHANNEL_SOUND_GAP, PREP_VERBS, TRANSMIT, RADIO_ALARM, exitReady, exitRequirement, extractSeconds, extractTitle, extractSound, prepSeconds, prepSound, exitPrompt, fieldWorks, moveTool, activeWork, workStage, releaseTool } from "./mission-rules.js";
+import { EXIT_ZONE, PROMPT_RADIUS, TRANSMIT_RADIUS, FLOOR_GAP, CHANNEL_SOUND_GAP, PREP_VERBS, TRANSMIT, RADIO_ALARM, exitReady, exitRequirement, extractSeconds, extractTitle, extractSound, prepSeconds, prepSound, exitPrompt, fieldWorks, moveTool, activeWork, workStage, releaseTool } from "./mission-rules.js";
 import { rulesOf } from "../../content/games/rules-of.js";
 
 export class MissionRuntime {
@@ -78,7 +78,6 @@ export class MissionRuntime {
     return exitRequirement(exit, this.session.upgrades, (k) => this.session.count(k));
   }
   begin(title, duration, complete, { sound = 0, exit = null, passive = false } = {}) {
-    const p = this.mode.position(this.mode.playerIndex ?? 0);
     if (!passive) {
       this.mode.cancelPath();
       this.mode.cancelReload();
@@ -87,7 +86,6 @@ export class MissionRuntime {
       title,
       remaining: duration,
       duration,
-      start: { x: p.x, y: p.y, z: p.z },
       complete,
       exit,
       sound,
@@ -381,27 +379,16 @@ export class MissionRuntime {
           return "";
         }
       }
-      const moving = mode.isDown("KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight") ||
-        (mode.clickMovement && mode.clicked(0));
+      // Accept once. Release only on loss of the participant/receiver, or
+      // an explicit exit from a manual tool. A repeat cannot board the truck.
       const tool = ch.workPoint?.gesture;
-      if (tool && ch.workPoint.until & ch.work.mask) { this.cancel(); return ""; }
-      if (ch.handoff) mode.consume("KeyF"); // A repeat on the contact frame must not board the truck.
-      const firing = tool ? mode.consume("KeyF") || this.mapOpen : mode.buttonDown(0) || mode.clicked(0);
-      let drift = 0;
-      if (!ch.exit) {
-        const dx = p.x - ch.start.x, dy = p.y - ch.start.y, dz = p.z - ch.start.z;
-        drift = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      }
-      // Defended extraction keeps counting through the return window.
-      // Other exits cancel on leaving; other work breaks on moving, firing or damage.
-      if (ch.exit ? outside && !this.extraction : (
-        (ch.handoff && (this.mapOpen || mode.isDown("KeyX") || !canHandOff(ch.handoff,mode,p))) ||
-        (!ch.throwing && (moving || drift > CHANNEL_DRIFT)) ||
-        mode.lastDamage() > 0 ||
-        firing
-      )) {
+      const repeat = !ch.exit && mode.consume("KeyF");
+      const actor = mode.players[mode.playerIndex ?? 0];
+      if (ch.exit ? outside && !this.extraction :
+          actor?.downed || actor?.extracted || (tool && (repeat || !this.near(ch.workPoint.area) || ch.workPoint.until & ch.work.mask)) ||
+          (ch.handoff && !canHandOff(ch.handoff, mode, ch.releaseFrom ?? p, true))) {
         this.cancel();
-        return contentText("mission.cancelled");
+        return "";
       }
       if (ch.sound && this.clock > ch.nextSound) {
         ch.nextSound = this.clock + CHANNEL_SOUND_GAP;
@@ -412,7 +399,7 @@ export class MissionRuntime {
       // At 60 Hz, subtracting dt 7200 times otherwise leaves 5e-12 s and
       // the AI schedules one last drop on the landing tick.
       if (tool) {
-        const cue=moveTool(ch,mode.workCursor,dt,this.clock);
+        const cue=moveTool(ch,this.mapOpen ? null : mode.workCursor,dt,this.clock);
         const point = ch.workPoint;
         if (cue) this.machineSound(point,cue);
         if (point.reply && !ch.remaining) this.machineSound(point.reply,"tool:response");

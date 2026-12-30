@@ -14,7 +14,7 @@ const ACTOR_SETUP = ['route', 'profile', 'gear', 'bodyProfile'];
 const ACTOR_POSE = ['pose'];
 // The seat travels with its rider's vehicleIndex on the same reliable update.
 // The authority keeps the reverse references and pending door reservations.
-const PARTY_ACTOR = ['facingCamera', 'healing', 'inventoryOpen', 'painTime', 'phase', 'pinX', 'pinZ', 'sprintToggle', 'stamina', 'exhausted', 'vehicleSeat'];
+const PARTY_ACTOR = ['facingCamera', 'healing', 'inventoryOpen', 'operating', 'painTime', 'phase', 'pinX', 'pinZ', 'sprintToggle', 'stamina', 'exhausted', 'vehicleSeat'];
 const PARTY_ENEMY = ['actualMovementSpeed', 'advancedThisFrame', 'aimTell', 'attackIntent', 'canSee', 'combatSearching',
   'corpseSearch', 'crowdYield', 'firePhase', 'firingStance', 'meleeWinding', 'perceptionReason', 'reloading',
   'seesBox', 'signalWindup', 'signaling', 'turningToTarget', 'waitingForAlly', 'yieldedThisFrame'];

@@ -36,8 +36,33 @@ export function foldedFace(uv,i,geo,finish,height,corner) {
   const x=(uv.getX(i)-.5)*Math.min(w,32), y=(uv.getY(i)-.5)*Math.min(v,32);
   uv.setXY(i,96+finish*8+.5+.026*x,Math.round(256*height)+.5+.026*y);
 }
+// A clipped or tapered plate can have a whole triangle on one side of
+// its centre. Interpolating abs(offset) there would abrade the entire
+// triangle. Carry both half spans explicitly for this batch (band 128+).
+// Six bits per square-root span favour small panels. A separate band in
+// V holds the finish and all 257 height steps. No new vertex attributes.
+export function pressedFace(uv,i,geo,finish,height,corner) {
+  if(!geo.boundingBox) geo.computeBoundingBox();
+  const {min,max}=geo.boundingBox,{position:p,normal:n}=geo.attributes;
+  const x=Math.abs(n.getX(corner))>.71 ? 2 : 0;
+  const y=Math.abs(n.getY(corner))>.71 ? 2 : 1;
+  const left=min.getComponent(x), low=min.getComponent(y);
+  const width=Math.max(1e-6,max.getComponent(x)-left), depth=Math.max(1e-6,max.getComponent(y)-low);
+  const a=Math.min(63,Math.max(1,Math.round(Math.sqrt(128*width))));
+  const b=Math.min(63,Math.max(1,Math.round(Math.sqrt(128*depth))));
+  const u=(p.getComponent(corner,x)-left)/width-.5;
+  const v=(p.getComponent(corner,y)-low)/depth-.5;
+  uv.setXY(i,128+64*a+b+.5+.92*u,257*(finish*8-7)+Math.round(256*height)+.5+.92*v);
+}
+
 export const FOLDED_FACE = `
-      if (uv.x>=96.) {
+      if (uv.x>=128.) {
+        float spans=floor(uv.x)-128.;
+        vec2 size=vec2(floor(spans/64.),mod(spans,64.));
+        size*=size/256.;
+        vMapUv=vec2(.875+.125*floor(uv.y/257.),mod(floor(uv.y),257.)/256.);
+        vBay=vec4((fract(uv)-.5)*size/.46,-3.-size.x,size.y);
+      } else if (uv.x>=96.) {
         vMapUv = vec2((floor(uv.x)-96.)*.125,floor(uv.y)/256.);
         vec2 offset = (fract(uv)-.5)/.026;
         vBay = vec4(offset,-3.-abs(offset.x),abs(offset.y));
@@ -114,7 +139,11 @@ export const PLANT_WEAR = `
             float ring = (1.-smoothstep(.027,.04+aa,length(seat)))*(1.-smoothstep(.016,.136,aa));
             diffuseColor.rgb *= 1.+(.97*(skin.b-.5)+.24*(sweep.r-.5))*(.32+.68*close)-.41*stain-.24*rim;
             diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.259,.09,.04),oxide*(.31+.58*rim)*close);
-            diffuseColor.rgb *= 1.-.61*ring;
+            // Standing seam run-off darkens the bottom curl first.
+            // Only the cut lip of a steel sheet takes a bright rub.
+            float runoff=streak*damp*mix(.49,1.,smoothstep(.17,.91,skin.a));
+            diffuseColor.rgb *= (1.-.61*ring)*(1.-.31*runoff);
+            diffuseColor.rgb += vec3(.036,.037,.044)*rim*close*smoothstep(.39,.69,chalk.g);
             slope += seat*ring*13.;
             slope += (skin.xy-.5)*vec2(.85,.41)*close;
             toonR = clamp(.33+.67*skin.a+.147*stain,.48,.94);
@@ -158,6 +187,14 @@ export const PLANT_WEAR = `
             diffuseColor.rgb *= 1.+(.42*(split.g-.5)+.173*ridge-cut)*close;
             slope += vec2(.31,.036)*(split.ba-.5)*close;
             if (end) diffuseColor.rgb *= 1.-.28*smoothstep(.413,.491,length(face-.5));
+          } else if (finish == .625 && vBay.w==0.) {
+            // Soft gaskets and tyre stock pick up dusty ridges. No
+            // oxide, polished edge, or metallic flecks on the rubber.
+            float bloom=smoothstep(.51,.91,.49*patina.g+.7*patina.r);
+            diffuseColor.rgb *= .89+.27*patina.g;
+            diffuseColor.rgb += vec3(.026,.019,.015)*bloom*(weather+.08);
+            slope *= .73+.92*bloom;
+            toonR=.94-.093*bloom;
           } else if (finish < 1.5 && finish != .625 && dot(vViewPosition,vViewPosition)<3600.) {
             bool folded = vBay.z < -2.5;
             vec2 p = folded ? vBay.xy : abs(n.y)>.74 ? vPlant.xz
@@ -175,9 +212,15 @@ export const PLANT_WEAR = `
               float grime = smoothstep(.52,.85,drip.g+.25*patina.r);
               float edge = 1.-smoothstep(.071,.472,dist);
               float moss = grime*max(.758*weather,.56*edge)*close*(.11+.89*vertical);
+              // Lime dries out just above the splash band. Aggregate
+              // shows through where grit has chipped the cast face.
+              float water=weather*(.72+.56*drip.r);
+              float lime=smoothstep(.12,.29,water)*(1.-smoothstep(.32,.51,water));
+              float grit=smoothstep(.61,.82,drip.r+.32*(patina.b-.47));
               diffuseColor.rgb *= 1.-vec3(.39,.32,.52)*moss;
-              toonR -= .26*moss;
-              slope += (drip.ba-.5)*.045*close;
+              diffuseColor.rgb *= 1.+close*(.26*lime*vertical-.198*grit-.179*weather*grime);
+              toonR = clamp(toonR-.21*moss+.096*grit,.5,.97);
+              slope += (drip.ba-.5)*(.067+.176*grit)*close;
             } else {
               vec2 region = structural ? vec2(.5,0.) : finish>1.17 ? vec2(0.,.5)
                 : accent ? vec2(0.) : vec2(.5);
@@ -192,14 +235,26 @@ export const PLANT_WEAR = `
               vec2 verticalUV = vec2(abs(n.x)>.7 ? vPlant.z : vPlant.x,vPlant.w);
               float rain = texture2D(map,verticalUV*vec2(1.36,.297)+.051*patina.r).g;
               float bleed = smoothstep(.57,.82,rain*.68+.52*patina.r);
-              float stain = bleed*(.424*weather+.32*exp(-9.*dist))*close*(.21+.79*vertical);
-              vec3 oxide = vec3(.263,.085,.035)*(.79+shade);
-              diffuseColor.rgb *= 1.+clamp(2.19*shade,-.31,.27)*close;
-              diffuseColor.rgb = mix(diffuseColor.rgb,oxide,.337*stain);
-              diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.42,.39,.302),.53*exposed);
-              toonM = mix(toonM,plate.a,.16+.61*exposed);
+              // Capillary dirt stays in the return. A broken streak
+              // descends from the upper seam, shorter on bare zinc.
+              float fixing=finish>1.17 ? 1. : 0.;
+              float lip=folded ? vBay.w-p.y : vBay.z>0. ? vBay.w-vBay.y : .54;
+              float carry=1.-smoothstep(.03,.24+.78*bleed,max(0.,lip));
+              float streak=bleed*(.11+.54*carry)*vertical;
+              float stain=(streak+bleed*(.55*weather+.36*exp(-9.*dist)))*close;
+              // Ceramic loses surface chalk at the edge, graphite
+              // exposes a cool primer, hinges polish through to zinc.
+              float chalk=smoothstep(.29,.6,toonLuma(diffuseColor.rgb));
+              float flake=smoothstep(.51,.76,tip+.31*rain-.24*patina.g);
+              float scuff=flake*(1.-smoothstep(.004,.057+scale,dist))*close;
+              vec3 oxide=mix(vec3(.152,.069,.045),vec3(.18,.177,.168),fixing)*(.79+shade);
+              vec3 bare=mix(vec3(.26,.265,.291),vec3(.47,.48,.495),fixing);
+              diffuseColor.rgb *= 1.+clamp(2.19*shade,-.31,.27)*close-.36*stain;
+              diffuseColor.rgb = mix(diffuseColor.rgb,oxide,.226*stain);
+              diffuseColor.rgb = mix(diffuseColor.rgb,bare,.26*scuff+.49*exposed);
+              toonM = mix(toonM,plate.a,.13+.59*exposed);
               toonR = clamp(toonR+.62*(plate.b-(region.x>.1 && region.y>.1 ? .646 : .409))+
-                .32*stain-.145*exposed,.16,.9);
+                .29*stain+.061*chalk-.149*exposed,.48-.29*fixing-.1*exposed,.93);
               slope += (plate.xy-.502)*close*1.52;
               if (folded) slope += (1.-smoothstep(vec2(.0),vec2(.01+scale),gap))*.32*sign(p)*close;
             }

@@ -172,7 +172,6 @@ const BASE_MODEL_PROPS = {
       ["blued", .178, .065, .168, -.208, -.137],
       ["blued", .032, .101, .164, -.489, -.436],
     ]),
-    muzzle: [0, .058, .445],
     jets: [[-.128, .118, -.2064, .024], [.129, .118, -.2064, .024], [0, .133, -.487, .013]] },
   eagleAttacker: { label: "중무장 공격기", flown: true, url: eagleAttackerURL,
     finish: airframe("Material_e52fcf5d_fce5_4a3b_a279_bb5bbf3a8cfb", .16, [
@@ -190,7 +189,6 @@ const BASE_MODEL_PROPS = {
       ["glass", .019, .109, .144, .452, .457],
       ["blued", .049, .188, .288, -.444, -.374],
     ]),
-    rack: [.237, .017, .034],
     jets: [[0, .236, -.442, .024]] },
   // Supplied R41 equipment, shared by placed guards and reserves.
   r41Aegis: { label: "아이기스 방패", held: true, url: r41Aegis, lod: [0, 13, 28] },

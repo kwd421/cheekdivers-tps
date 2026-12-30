@@ -6,7 +6,7 @@ export const ACTOR_ROW = Object.freeze({ x: 0, y: 1, z: 2, yaw: 3, fallenRoll: 4
   floorOffset: 5, pose: 6, phase: 7, duck: 8, flinch: 9, stride: 10,
   directionX: 11, directionZ: 12, locomotionWeight: 13, rollLift: 14,
   state: 15, health: 16, alive: 17, visible: 18, viewYaw: 19, offsetX: 20, offsetZ: 21, gaitPhase: 22, movementFlags: 23,
-  swayPitch: 24, swayLean: 25, swayTwist: 26, swayNod: 27, swayTilt: 28, length: 29 });
+  swayPitch: 24, swayLean: 25, swayTwist: 26, swayNod: 27, swayTilt: 28, gunPitch: 29, length: 30 });
 // A hit's sway angles (rules/combat/hit-sway.js), pose scalars in their columns from ACTOR_ROW.swayPitch.
 export const SWAY_KEYS = Object.freeze(["swayPitch", "swayLean", "swayTwist", "swayNod", "swayTilt"]);
 export const POSE_NAMES = Object.freeze(['idle', 'walk', 'crouch', 'roll', 'ready', 'death', ...EMOTES.map(e => e.id)]);
@@ -55,6 +55,7 @@ export class ActorSnapshot {
   writeYaw(actor) {
     const d = this.data, o = actor.snapshotRow, yaw = actor.motion.transform.rotation.y;
     d[o + 3] = yaw; d[o + 19] = actor.viewYaw ?? actor.yaw ?? yaw;
+    d[o + ACTOR_ROW.gunPitch] = actor.rangeAttack?.gun?.mount?.pitch ?? 0;
   }
   writePose(actor) {
     const d = this.data, o = actor.snapshotRow, p = actor.snapshotPose, roll = actor.pose.roll;

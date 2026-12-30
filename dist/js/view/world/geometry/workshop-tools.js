@@ -3,7 +3,8 @@
 import * as THREE from "three";
 import { mesh, box, cylinder, beam } from "../../../engine/world/geometry/primitives.js";
 import { material } from "../../../engine/world/materials.js";
-import { pipe, sheet, panel } from "./citadel.js";
+import { face, pressing, hatch, stud } from "./field-cladding.js";
+import { pipe, sheet, panel, plate } from "./citadel.js";
 import { print } from "./fortifications.js";
 import { INSET, RIM, EDGE, SIGNAL, COIL, RIB, LAMP, STEEL, BLUE, LID, TIP,
   FRAME, IVORY, DEEP, PLATE, YARD } from "./factory-paint.js";
@@ -45,6 +46,12 @@ export function gantry(g) {
   panel(g,0,5.774,.872,4.45,1.259,.106,.109,BLUE,.047);
   for(const sign of [-1,1]) {
     const x=sign*2;
+    for(const u of [-.17,.17]) {
+      // Inclined stays on the back edge hold the bridge over the rails.
+      sheet(g,x+u,0,.078,[[-.4,4.843],[-.304,4.797],[.491,5.02],[.491,5.406],
+        [.283,5.429],[-.099,5.091]],STEEL);
+      cylinder(g,x+u,5.217,.252,.061,.089,SIGNAL,8).rotation.x=half;
+    }
     panel(g,x,5.147,.87,.285,1.194,.65,.068,BLUE);
     for(const a of [x,sign*3.793,sign*5.289]) {
       cylinder(g,a,5.324,.87,.065,1.218,STEEL,8).rotation.x=half;
@@ -68,6 +75,7 @@ export function gantry(g) {
     beam(g,[sign*5.34,2.19,.197],[sign*5.12,1.518,-.219],.11,STEEL,0);
     print(g,PLATE.louvre,sign*2.319,.461,.793,.962,.366,sign*half);
   }
+  dustLift(g);
   collar(g,0,5.435,1.468,.441,RIB);
   for(let k=0;k<8;k++) {
     const a=k*Math.PI/4;
@@ -128,12 +136,28 @@ export function gildingBed(g,x,wood) {
 
 // A corrugated rear spider with each rib following the actual parabola.
 // The front stays open between the original three feed struts.
-export function receiverBed(fixed,head,x) {
-  const side=Math.sign(x);
+export function receiverBed(fixed,head,x,h) {
   panel(fixed,x,-.04,0,1.64,1.64,.473,.253,INSET,.109);
   panel(fixed,x,.371,0,1.47,1.463,.887,.174,COIL,.054);
   panel(fixed,x,1.239,0,1.399,1.422,.202,.161,BLUE,.084);
   cylinder(fixed,x,1.451,0,.677,.087,RIM,20);
+  // Rear indexing drive and sealed inspection cover. Leave the arc of
+  // the front handwheel and the distant lock lamps clear.
+  face(fixed,x,0,0,Math.PI,()=>{
+    hatch(fixed,0,.827,.711,.961,.696,.089,.079,RIB);
+    print(fixed,PLATE.louvre,0,.826,.758,.806,.505);
+    sheet(fixed,0,0,1.136,[[.444,1.254],[.798,1.107],[.829,1.183],[.718,1.286],[.508,1.331]],BLUE);
+    for(const s of [-1,1]) {
+      pressing(fixed,0,0,.559,[[s*.587,.129],[s*.764,.096],[s*.687,.867],[s*.589,1.22],
+        [s*.542,.793],[s*.551,.41]],.193,STEEL);
+      stud(fixed,s*.651,.296,.666,.043,SIGNAL);
+    }
+  });
+  cylinder(fixed,x,1.503,0,.611,.049,INSET,16);
+  for(let i=0;i<10;i++) {
+    const a=i*Math.PI/5;
+    cylinder(fixed,x+.524*Math.cos(a),1.533,.524*Math.sin(a),.036,.048,SIGNAL,6);
+  }
   // Bushed sector and pitch adjuster immediately behind the handwheel.
   const cheek=polygon([[-.294,.526],[.294,.526],[.342,1.058],[.207,1.357],
     [0,1.415],[-.207,1.357],[-.342,1.058]]);
@@ -143,14 +167,26 @@ export function receiverBed(fixed,head,x) {
     for(const y of [.569,1.17]) cylinder(fixed,x+s*.221,y,.746,.038,.051,SIGNAL,6).rotation.x=half;
     for(let k=0;k<5;k++) box(fixed,u,.706+k*.106,.744,.068,.031,.027,LID,0);
     print(fixed,PLATE.louvre,x+s*.726,.863,0,.842,.504,s*half);
-    beam(fixed,[x+s*.471,1.437,0],[x+s*.163,2.069,.133],.113,STEEL,0);
   }
-  pipe(fixed,[[x+.17*side,2.396,.09],[x+.406*side,2.126,.117],[x+.44*side,1.818,.222],
-    [x+.266*side,1.553,.35]],.044,INSET);
+  // The bearing hangs from the back of the cradle. A post directly
+  // below the swivel would slice the dish as it pitches towards the sky.
+  sheet(fixed,x,0,.218,[[.329,1.431],[.611,1.453],[.786,1.847],[.79,h-.242],
+    [.631,h+.069],[.475,h+.046],[.455,h-.043],[.565,h-.215],[.562,1.875]],COIL);
+  for(const s of [-1,1]){
+    sheet(fixed,x+s*.131,0,.061,[[.372,1.419],[.658,1.403],[.791,1.857],[.744,h-.337],
+      [.662,h-.221],[.627,1.94]],STEEL);
+    beam(fixed,[x+s*.413,1.384,.467],[x+s*.146,1.868,.707],.087,STEEL,0);
+    cylinder(fixed,x+s*.136,1.798,.669,.063,.113,SIGNAL,8).rotation.z=half;
+  }
+  cylinder(fixed,x,h,.595,.102,.173,STEEL,12).rotation.x=half;
+  cylinder(fixed,x,h,.512,.104,.044,SIGNAL,12).rotation.x=half;
+  cylinder(fixed,x,h,.339,.051,.378,INSET,12,.041).rotation.x=half;
+  pipe(fixed,[[x,h-.034,.496],[x,h-.162,.539],[x,h-.511,.852],[x,h-.743,.848],
+    [x,1.536,.71],[x,1.256,.452]],.044,INSET);
   for(let k=0;k<10;k++) {
     const a=k*Math.PI/5, c=Math.cos(a), s=Math.sin(a);
     const web=polygon([[.172,-.161],[.184,-.025],[.405,-.014],[.728,.162],[.991,.389],
-      [.992,.302],[.718,.061],[.391,-.119]]);
+      [.992,.302],[.718,.061],[.398,-.062],[.241,-.106]]);
     const rib=casting(head,web,-.025*s,0,-.025*c,.05,k%2 ? LID : STEEL);
     rib.rotation.y=a;
     cylinder(head,.96*c,.337,-.96*s,.036,.079,COIL,6);
@@ -281,11 +317,10 @@ export function paddleCollars(g) {
 }
 
 export function powerHouse(g,feed) {
-  // Stone courses on the damp side of the race. Shallow battered returns
-  // come up over the cast lip; the wheel clears them on the front.
+  // Stonework returns round the back, away from the wheel arch.
   for(let j=0;j<2;j++) for(let k=-3;k<=3;k++) {
     const x=k*.741+(j===0?.093:0);
-    for(const s of [-1,1]) panel(g,x,.021+j*.278,s*1.845-.47,.718,.142,.263,.048,
+    panel(g,x,.021+j*.278,-2.321,.718,.142,.263,.048,
       (j+2*k)%3 ? YARD.STONE : IVORY,.013);
   }
   for(const s of [-1,1]) {
@@ -309,8 +344,8 @@ export function powerHouse(g,feed) {
     print(g,PLATE.louvre,s*1.685,1.722,-2.278,.951,.93,Math.PI);
     box(g,s*.426,1.241,-2.338,.733,.303,.053,DEEP,0);
     beam(g,[s*.797,2.323,-2.291],[s*.797,2.608,-2.741],.056,COIL,0);
-    pipe(g,[[s*1.341,1.451,1.34],[s*1.354,2.024,1.406],[s*1.344,2.668,1.445],
-      [s*.962,2.818,1.44]],.047,RIM);
+    pipe(g,[[s*1.341,1.451,1.282],[s*1.354,2.024,1.314],[s*1.344,2.668,1.336],
+      [s*.962,2.818,1.328]],.047,RIM);
   }
   sheet(g,0,-2.3,2.202,[[.141,2.839],[-.563,2.713],[-.581,2.601],[.125,2.74]],TIP);
   panel(g,0,.642,-2.312,2.057,.229,.413,.07,RIB);
@@ -321,8 +356,8 @@ export function powerHouse(g,feed) {
   }
   // Curved cast chute forms a lip over the first bucket. A rolled seam
   // faces the operator, offset from the flowing water surface.
-  const trough=polygon([[1.037,2.803],[1.175,3.21],[1.44,3.373],[feed+.206,3.363],
-    [feed+.294,3.043],[1.584,3.062],[1.36,3.001],[1.291,2.757]]);
+  const trough=polygon([[1.089,2.971],[1.175,3.21],[1.44,3.373],[feed+.206,3.363],
+    [feed+.294,3.043],[1.584,3.062],[1.407,3.001],[1.328,2.812]]);
   casting(g,trough,0,0,1.811,.761,RIB);
   beam(g,[1.178,3.222,2.199],[1.46,3.393,2.199],.046,SIGNAL,0);
   beam(g,[1.46,3.393,2.205],[feed+.187,3.38,2.205],.046,SIGNAL,0);
@@ -356,5 +391,75 @@ export function dispatchConsole(g,z) {
     const x=j*1.13-1.13;
     box(g,x,.518,z+.46,.978,.274,.091,RIB,.035);
     for(let k=0;k<5;k++) box(g,x+(k-2)*.16,.532,z+.511,.094,.076,.023,j===k?LAMP:STEEL,0);
+  }
+}
+
+// Draw dust away from both sides of the stock, before the offcuts hit
+// the feed rollers. Keep both hoods inside the existing bed and outside
+// the cutter radius even at the bottom of its stroke.
+function dustLift(g) {
+  // The lifting ropes traverse the underside of a continuous carriage.
+  // Their top is at y=5.01, from the foil bed all the way to the stock.
+  sheet(g,0,0,10.646,[[.405,4.976],[.528,5.079],[1.227,5.092],[1.356,4.984],
+    [1.363,5.052],[1.241,5.139],[.504,5.129],[.446,5.059]],RIB);
+  box(g,0,5.037,.882,10.378,.084,.854,STEEL,0);
+  for(const s of [-1,1]) {
+    const x=s*1.965, z=-1.302;
+    // Tapering hopper, removable drum, filter band and motor head.
+    panel(g,x,.746,z,.754,.792,.164,.115,RIB,.042);
+    cylinder(g,x,1.119,z,.307,.488,BLUE,12,.343);
+    cylinder(g,x,1.357,z,.36,.071,SIGNAL,12);
+    cylinder(g,x,1.551,z,.113,.407,STEEL,12,.341);
+    cylinder(g,x,1.967,z,.339,.477,COIL,12);
+    cylinder(g,x,2.194,z,.366,.074,RIM,12);
+    cylinder(g,x,2.291,z,.366,.167,BLUE,12,.194);
+    cylinder(g,x,2.419,z,.182,.155,INSET,10);
+    for(const y of [1.012,1.21,1.768,2.095]) cylinder(g,x,y,z,.347,.039,LID,12);
+    for(const u of [-.291,.291]) {
+      box(g,x+u,1.531,z-.182,.061,.491,.107,STEEL,0);
+      stud(g,x+u,1.723,z-.115,.033,SIGNAL);
+    }
+    // Short suction mouth at deck level, a cleanout at the rear and
+    // a flexible connection to the extraction fan on the tool column.
+    face(g,x,0,z,-s*half,()=>{
+      sheet(g,0,.187,.431,[[-.012,.928],[.181,.925],[.229,1.105],[.227,1.254],[.075,1.36],[-.011,1.334]],RIB);
+      hatch(g,0,1.091,.418,.371,.22,.031,.041,INSET);
+      pipe(g,[[.019,1.215,.348],[.021,1.519,.304],[.016,1.796,.297],[.021,1.959,.246]],.087,INSET);
+      for(const y of [1.397,1.491,1.587,1.684]) cylinder(g,.02,y,.314,.105,.039,STEEL,8);
+    });
+    face(g,x,0,z,Math.PI,()=>{
+      hatch(g,0,1.925,.327,.383,.271,.048,.066,RIB);
+      print(g,PLATE.louvre,0,1.924,.355,.321,.208);
+      hatch(g,0,1.119,.334,.118,.346,.047,.048,RIM);
+      print(g,PLATE.level,0,1.118,.362,.071,.291);
+    });
+    pipe(g,[[x,2.43,z],[x,2.638,-1.223],[x,2.813,-.827],
+      [x,2.963,-.673],[x,3.133,-.571],[s*2.061,3.182,-.259]],.113,RIB);
+    cylinder(g,x,2.512,z+.021,.133,.057,SIGNAL,9);
+    cylinder(g,s*2.013,3.145,-.394,.159,.156,STEEL,12).rotation.x=half;
+    face(g,s*2.273,0,-.98,s*half,()=>{
+      // Replaceable filter plates face the aisle.
+      hatch(g,0,.465,.037,1.239,.407,.095,.072,RIB);
+      plate(g,0,.466,.091,1.085,.316,0,STEEL,PLATE.iron);
+      for(const u of [-.437,.437]) stud(g,u,.488,.098,.042,SIGNAL);
+    });
+    // Flared castings tie both cross rails to the narrow lifting posts.
+    face(g,5.35*s,0,.199,0,()=>{
+      const cheek=[[-.069,4.237],[.049,4.231],[.113,4.861],[-.548,4.866],[-.291,4.671],[-.149,4.569]];
+      pressing(g,0,0,.036,cheek.map(([u,v])=>[s*u,v]),.223,BLUE);
+      for(const [u,v] of [[-.274,4.783],[-.034,4.596]]) stud(g,s*u,v,.161,.048,EDGE);
+    });
+  }
+}
+
+// The two clamping shoes move with the actual animated sheet. A narrow
+// jaw closes on its top edge without obscuring the polish underneath.
+export function foilJaw(g) {
+  sheet(g,0,0,.934,[[-.008,-.047],[-.009,.049],[.016,.066],[.066,.043],[.052,-.038],
+    [.014,-.052],[.006,.005],[-.003,.012],[-.004,-.053]],SIGNAL);
+  for(const s of [-1,1]) {
+    cylinder(g,s*.329,.044,.021,.028,.065,STEEL,8,.026);
+    hatch(g,s*.329,.011,.052,.126,.101,.045,.018,COIL);
+    stud(g,s*.329,.014,.083,.032,EDGE);
   }
 }

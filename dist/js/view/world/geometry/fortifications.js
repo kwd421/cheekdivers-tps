@@ -1,11 +1,12 @@
 import { command, forkRelay } from "./r41-command.js";
+import { exchange, reflectorRibs } from "./relay-housing.js";
 import { inspection } from "./inspection.js";
 import { powerTrailer } from "./power-trailer.js";
 import { penstocks, timberBay, spools, newsprint } from "./field-stock.js";
 import { guardDeck, barrier, revetment } from "./guard-post.js";
 import * as THREE from "three";
 import { hall, observationDeck } from "./factory-hall.js";
-import { curtain, bastion, gatehouse, chimneys, shell, pipe, plate } from "./citadel.js";
+import { curtain, bastion, gatehouse, chimneys, shell, pipe, plate, plinth } from "./citadel.js";
 import { barracks, booth, service, skid, derrick, transfer } from "./field-quarters.js";
 import { earthwork } from "./earthwork.js";
 import { mesh, box, cylinder, beam } from "../../../engine/world/geometry/primitives.js";
@@ -50,7 +51,7 @@ function bufferTank(g, w, h, d) {
   const r = Math.min(w, d) * .5;
   const band = (y, radius, depth, paint, end = radius) =>
     cylinder(g, 0, y, 0, r*radius, depth, paint, 24, r*end);
-  shell(g, w, d, -.14, .17, .224, BASE, .056, h);
+  shell(g, w, d, -.14, .17, .224, BASE, .056, h).userData.footing=true;
   band(.22, .931, .12, INSET);
   band(.34, .926, .12, COIL, .82);
   band(h*.5-.11, .821, h-.95, JACKET);
@@ -137,6 +138,7 @@ export function reflector(g) {
   }
   cylinder(g, 0, 2.42, 0, .31, .48, SIGNAL, 10, .19).applyMatrix4(pivot);
   cylinder(g, 0, 2.68, 0, .17, .14, RED, 10, .095).applyMatrix4(pivot);
+  reflectorRibs(g,pivot);
   return pivot;
 }
 
@@ -228,7 +230,7 @@ export const TRIM = {
     // Small blocks flanking the central mast are sealed buffer tanks.
     if (Math.max(w, d) <= 2.1 && !service) return bufferTank(g, w, h, d);
     // A concrete skirt, louvres, cool glazing and a warm header.
-    shell(g, w, d, -.13, .425, .17, BASE, .065, h);
+    shell(g, w, d, -.13, .425, .17, BASE, .065, h).userData.footing=true;
     shell(g, w-.076, d-.076, .33, h*.57, .16, service ? EDGE : color, 0, h);
     shell(g, w-.156, d-.156, h*.54, h*.806, .23, GLASS, 0, h, [h*.59, h*.767]);
     shell(g, w+.02, d+.02, h*.54, h*.59, .14, service ? COIL : FRAME, .034, h);
@@ -286,7 +288,7 @@ export const TRIM = {
     // A glazed control room on a short service tower. The paired vertical
     // strips stay visible between the wall and the roof from a TPS camera.
     const r = Math.min(w, d) / 2;
-    shell(g, w, d, -.09, .72, .12, BASE, .08, h);
+    plinth(g, w, d, -.09, .72, .12, .08, h);
     shell(g, w - .06, d - .06, .56, h - 1.62, .21, color, .042, h);
     ribs(g, w - .09, d - .09, (h - 1.14) / 2, h - 1.93, FRAME, .145, h);
     for(const s of [-1,1]) {
@@ -325,7 +327,7 @@ export const TRIM = {
   },
   silo(g, w, h, d, color) {
     const r = Math.min(w,d) * .471, lip=h-2.92;
-    shell(g, w, d, -.1, .59, .18, BASE, .08, h);
+    plinth(g, w, d, -.1, .59, .18, .08, h);
     shell(g,w-.12,d-.12,.48,lip-.183,.22,DEEP,0,h);
     for(const s of [-1,1]) {
       const x=w/2-.186, z=d/2-.188;
@@ -445,11 +447,11 @@ export const TRIM = {
       box(g,s*1.079,.181,f+.029,.257,.362,.339,INSET,0);
       // The rear wall carries the heat exchangers, the sides carry air
       // intakes. Each grille is part of the same opaque surface.
-      box(g,s*1.424,1.63,-f+.012,1.91,1.39,.19,STEEL,.055);
-      print(g,PLATE.louvre,s*1.424,1.63,-f-.086,1.778,1.258,Math.PI);
+      box(g,s*1.215,1.63,-f+.012,.993,1.39,.19,STEEL,.055);
+      print(g,PLATE.louvre,s*1.215,1.63,-f-.086,.883,1.258,Math.PI);
       box(g,side,1.609,0,.188,1.362,3.59,RIM,.05);
       for (const t of [-1,1]) {
-        print(g,PLATE.louvre,side+s*.101,1.609,t*.879,1.687,1.222,s*Math.PI/2);
+        if(t<0) print(g,PLATE.louvre,side+s*.101,1.609,t*.879,1.687,1.222,s*Math.PI/2);
         const z = t*(f-.057);
         facade(box(g,x,1.457,z,.224,2.671,.252,FRAME,0), h);
         box(g,x,.24,z,.326,.48,.315,RIM,0);
@@ -462,21 +464,12 @@ export const TRIM = {
         facade(box(g,t*.702,3.529,s*(f-.237),.078,1.18,.1,STEEL,0),h);
         facade(box(g,s*(xEdge-.237),3.529,t*.702,.1,1.18,.078,STEEL,0),h);
       }
-      const j = s*1.738;
-      box(g,j,1.181,f-.007,.855,.967,.172,STEEL,.038);
-      print(g,PLATE.louvre,j,1.18,f+.082,.775,.886);
+      const j = s*1.535;
+      box(g,j,1.181,f-.007,.636,.967,.172,STEEL,.038);
+      print(g,PLATE.louvre,j,1.18,f+.082,.552,.886);
       pipe(g,[[j,1.662,f],[j,1.871,f],[j-.164*s,2.013,f],
         [s*1.433,2.087,f],[s*1.388,2.331,f],[s*1.388,2.725,f]],.07,BLUE);
       cylinder(g,j,1.738,f,.107,.153,INSET,10);
-      // Slim access rail and clipped metal bars at the eaves.
-      for (const offset of [-2.524,-1.236,0,1.236,2.524]) {
-        box(g,offset,h+.307,s*(f-.318),.084,.684,.084,FRAME,0);
-        box(g,offset,h-.511,s*(f-.024),.089,.438,.058,FRAME,0);
-      }
-      for(const y of [.265,.633]) {
-        box(g,0,h+y,s*(f-.318),5.048,.063,.067,RED,0);
-        box(g,s*2.524,h+y,0,.064,.063,d-.71,RED,0);
-      }
     }
     box(g,0,2.698,f+.049,2.56,.188,.592,RIM,.052);
     box(g,0,2.805,f+.06,2.716,.162,.652,SIGNAL,.046);
@@ -486,11 +479,7 @@ export const TRIM = {
     cylinder(g, 0, h + 2.28, 0, .48, 3.2, EDGE, 8, .24);
     for (const y of [1.26, 2.1, 2.94]) cylinder(g, 0, h + y, 0, .64, .18, SIGNAL, 8);
     cylinder(g, 0, h + 3.84, 0, .47, .64, BLUE, 12, .4);
-    for (const x of [-2.25, -1.7]) {
-      const length = x < -2 ? 6.8 : 4.2;
-      box(g, x, h + length / 2, -1.9, .12, length, .12, RIM, 0);
-      box(g, x, h + length, -1.9, .26, .36, .26, TIP, 0);
-    }
+    exchange(g,w,h,d);
     consolePanel(g, d);
   },
 };

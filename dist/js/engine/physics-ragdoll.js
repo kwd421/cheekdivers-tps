@@ -1,8 +1,11 @@
+import { hullSettings } from "./physics-static.js";
+
 // REEDLINE engine: Jolt ragdolls in a PhysicsWorld (its `ragdolls`). A plan
 // is one body per part, in parent-first order, posed as its skeleton rests:
 //   parts: [{ parent (part index, -1 the root), at: [x, y, z], q: [x, y, z, w]
 //     (the part's frame at rest, metres), shape: { capsule: { from, to, radius } }
 //     or { sphere: { center, radius } } or { box: { center, half: [x, y, z] } }
+//     or { hull: { points: [x, y, z, ...], radius } }
 //     (points in the part's frame; a one-part plan is a rigid body falling whole),
 //     density (kg/m3, default 1000),
 //     joint (to its parent, at the part's origin; model axes at rest):
@@ -91,9 +94,11 @@ export class PhysicsRagdolls {
   }
 
   #shape(part) {
-    const J = this.J, { capsule, sphere, box } = part.shape, density = part.density ?? 1000;
+    const J = this.J, { capsule, sphere, box, hull } = part.shape, density = part.density ?? 1000;
     let inner, center = new J.Vec3(0, 0, 0), turn = new J.Quat(0, 0, 0, 1);
-    if (box) {
+    if (hull) {
+      inner = hullSettings(J,hull.points,hull.radius);
+    } else if (box) {
       const [hx, hy, hz] = box.half, half = new J.Vec3(hx, hy, hz);
       inner = new J.BoxShapeSettings(half, Math.min(0.05, hx / 2, hy / 2, hz / 2));
       J.destroy(half);
@@ -156,6 +161,27 @@ export class PhysicsRagdolls {
     entry.live = true;
     this.live++;
     return entry;
+  }
+
+  // Pin a rigid part to its current world pose until a support breaks.
+  pin(entry, pinned) {
+    const J=this.J;
+    this.bi.SetMotionType(entry.ids[0], pinned ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, J.EActivation_Activate);
+  }
+
+  // Guide a pinned part to this position over the next fixed step.
+  movePinned(entry, x, y, z, dt) {
+    const id=entry.ids[0];
+    this.bi.GetPositionAndRotation(id,this.r,this.q);
+    this.r.Set(x,y,z);
+    this.bi.MoveKinematic(id,this.r,this.q,dt);
+  }
+
+  // World-space impulse, applied off centre so Jolt solves the torque.
+  impulse(entry, x, y, z, point) {
+    this.v.Set(x, y, z);
+    this.r.Set(point.x, point.y, point.z);
+    this.bi.AddImpulse(entry.ids[0], this.v, this.r);
   }
 
   // Adds (x, y, z) m/s to one part (-1: every part).

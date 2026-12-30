@@ -4,6 +4,7 @@ import { material } from "../../engine/world/materials.js";
 import { tote, carton } from "./geometry/market-packing.js";
 import { smooth } from "../../engine/lib/math/scalar.js";
 import { assembly } from "./geometry/props.js";
+import { marketEntry } from "./geometry/market-entry.js";
 import { marketFront, displayRail } from "./geometry/shop-fronts.js";
 import { chilledStock } from "./geometry/chilled-stock.js";
 import { IVORY, STEEL, INSET, GLASS, EDGE, LAMP, PAD } from "./geometry/factory-paint.js";
@@ -11,7 +12,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import wrappers from "../../../assets/ui-art/eldmart-wrappers.webp";
 import cooler from "../../../assets/ui-art/eldmart-cooler.webp";
 import shopSign from "../../../assets/ui-art/eldmart-sign.webp";
-import { AISLES } from "../../content/campaign/field-jobs.js";
+import { AISLES, STORE_ROOF } from "../../content/campaign/field-jobs.js";
 import { units } from "../../rules/campaign/job-cargo.js";
 import { chassisPoint } from "../../rules/game/vehicle-drive.js";
 import { returnGate, drawGate } from "../combat/warp-gate.js";
@@ -92,14 +93,14 @@ function storeFront(g,fixed,ads,packs) {
   }
   for(const [y,h,c] of [[3.19,.11,GREEN],[.94,.148,"#70d5ad"],[1.066,.066,YELLOW]])
     block(0,y,3.773,7.98,h,.06,c);
+  marketEntry(fixed,panes,GREEN,MILK,MELON,YELLOW);
   chillers(g,fixed,panes);
   const glass=mesh(mergeGeometries(panes),new THREE.MeshStandardMaterial({
     roughness:.16,metalness:.05,color:0x8cdeed,transparent:true,opacity:.24,
     depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}),g);
   glass.castShadow=false;
   // Full-width light coves and a green fascia projecting over the doors.
-  const roof=box(g,0,6.46,-4.75,25.18,.31,17.68,MILK,0);
-  roof.castShadow=false;
+  for (const [,x,z,w,d,h,bottom] of STORE_ROOF) block(x,bottom+h*.5,z,w,h,d+.184,MILK);
   marketFront(fixed,GREEN,MILK,MELON,YELLOW);
   displayRail(fixed);
   box(fixed,0,5.69,4.442,10.93,3.102,1.114,MILK,.144);
@@ -115,8 +116,12 @@ function storeFront(g,fixed,ads,packs) {
   for(let k=0;k<6;k++){
     const z=-10.88+k*2.602;
     for(let i=-2;i<=2;i++) {
+      if(i===0 && k>=2) continue;
       block(i*4.742,6.244,z,4.695,.109,2.555,"#b1b9ba");
-      if(i%2===0) block(i*4.742,6.166,z,2.74,.082,1.642,PAD);
+      if(i%2===0) {
+        block(i*4.742,6.183,z,2.859,.098,1.76,STEEL);
+        block(i*4.742,6.166,z,2.74,.082,1.642,PAD);
+      }
     }
   }
   block(0,.017,-4.51,24.1,.077,16.26,"#d4cfba");
@@ -163,8 +168,13 @@ function register(p,x,ads) {
 function checkout(p,ads,packs) {
   const block=(...args)=>plain(p,...args);
   for (const [y,h,r,tone] of [[.154,.22,.544,INSET],[.674,.931,.576,"#56bca4"],[1.08,.109,.619,GREEN],[1.174,.104,.679,MELON]]) {
-    block(0,y,1.34,3.69,h,2*r,tone);
-    for(const s of [-1,1]) mesh(new THREE.CylinderGeometry(r,r,h,10,1,false,s<0?Math.PI:0,Math.PI),material(tone),p,[1.845*s,y,1.34]);
+    // Roll the end and the long face from one continuous strip. The
+    // guards and payment terminals share its semicircular centre.
+    const shape=new THREE.Shape();
+    shape.absarc(1.845,0,r,-Math.PI/2,Math.PI/2);
+    shape.absarc(-1.845,0,r,Math.PI/2,3*Math.PI/2);
+    const shell=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:5});
+    mesh(shell.rotateX(-Math.PI/2),material(tone),p,[0,y-h*.5,1.34]);
   }
   block(0,.649,.766,3.49,.81,.101,INSET);
   for(const y of [.319,.692]){
@@ -178,6 +188,9 @@ function checkout(p,ads,packs) {
   }
   for(const x of TILLS) {
     register(p,x,ads);
+    plain(p,x,.69,1.929,1.416,.684,.083,GREEN);
+    plain(p,x,.795,1.987,1.175,.063,.061,STEEL);
+    plain(p,x,.796,2.016,.839,.044,.072,EDGE);
     const s=Math.sign(x);
     for(const [offset,z,yaw] of [[1.838,1.057,-2.39],[1.98,1.294,-.73],[1.868,1.531,.07]])
       ads.push(packs[1].clone().rotateY(s*yaw).translate(s*offset,1.226,z));

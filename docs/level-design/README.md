@@ -1,5 +1,7 @@
 # 협동 TPS 들판
 
+[사격·주둔지 파괴·순찰 비교와 재검사](field-impacts.md)
+
 [다섯 현장의 지적과 원전](tps-field-reference.md#다섯-현장) · [장면별 요구](field-feel-scenes.md) · [이전 순찰 측정](field-patrol-density.md)
 
 ## 들판에서 무엇을 고르는가

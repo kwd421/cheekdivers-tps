@@ -1,3 +1,4 @@
+import { intersectVolumeSegmentT } from "../../engine/lib/geometry/volume-query.js";
 import { trim } from "../../engine/lib/object-shape.js";
 import { EffectPool } from "../../engine/lib/effect-pool.js";
 import { shapeOverlaps } from "../../engine/areas.js";
@@ -5,7 +6,7 @@ import { contains } from "../../engine/lib/geometry/rotated-rect.js";
 import { random as simulationRandom } from "../simulation/context.js";
 import { GUN_SLOTS, SUPPORT_SLOT } from "../../content/inventory/items.js";
 import { CALLS } from "../../content/calls.js";
-import { SUPPORT_POD, packReadyAt } from "../../content/combat/support-pod.js";
+import { SUPPORT_POD, REINFORCE_DROP, packReadyAt, dropHeight, diveHeight, diveOffset, breachHeight, breachSeconds } from "../../content/combat/support-pod.js";
 import { InventoryGrid } from "../inventory/grid.js";
 import { createItem } from "../inventory/items.js";
 import { INTERACT_REACH, INTERACT_FLOOR_GAP } from "../inventory/containers.js";
@@ -233,15 +234,16 @@ export class SupportDeliveries {
     return cargo ? this.place(cargo, at, from) : null;
   }
   place(cargo, at, from, stationary = false) {
-    // A beacon on a destructible roof or side must keep the fall line.
-    // Wait for impact to look for a clear floor; other solids still deflect
-    // the drop. Never reserve a rooftop for a passive stockpile.
-    cargo.breach=!stationary && !!cargo.call.impact?.vertical && this.world.records.some(r =>
+    // Plan the line through the shell before descent. A surviving vehicle
+    // inside the bay must deflect both the visible pod and its debris body.
+    cargo.roof=!stationary && cargo.call.impact?.vertical && this.world.records.find(r =>
       !r.disabled && r.breakable?.collapse==="building" && cargo.call.impact.damage>=r.hp &&
       contains(r,at.x,at.z,.01));
-    const pos = cargo.breach ? {x:at.x,z:at.z,y:this.world.floorHeightAt(at.x,at.z)} :
-      this.world.findStandable(at.x, at.z, .5);
-    Object.assign(cargo.at, pos);
+    cargo.breach = !!cargo.roof;
+    const pos = this.world.findStandable(at.x,at.z,.5,undefined,undefined,cargo.roof || null);
+    if (cargo.breach && !contains(cargo.roof,pos.x,pos.z,.01))
+      Object.assign(cargo.at,{x:at.x,z:at.z,y:this.world.floorHeightAt(at.x,at.z)});
+    else Object.assign(cargo.at,pos);
     const dx = from ? from.x - pos.x : 0, dz = from ? from.z - pos.z : 0;
     cargo.yaw = dx * dx + dz * dz > FACING_NEAR * FACING_NEAR ? Math.atan2(dx, dz) : at.yaw ?? 0;
     const acrossX = Math.cos(cargo.yaw), acrossZ = -Math.sin(cargo.yaw);
@@ -266,15 +268,49 @@ export class SupportDeliveries {
       pack.taken = false;
     });
   }
+  hitRoof(cast, combat) {
+    const { cargo, age }=cast, { roof, at, call, descent }=cargo;
+    let rise=cast.endAt===undefined ? roof.maxY-at.y : cargo.impactAt.drop;
+    if (cast.endAt===undefined) {
+      if (roof.disabled) return;
+      const dive=call.reinforce?.dive, remaining=descent * call.castSeconds;
+      const height=dive ? diveHeight(remaining,call.castSeconds)
+        : dropHeight(descent,call.reinforce ? REINFORCE_DROP.extraHeight : 0);
+      if (height>rise+.001) return;
+      // Test the rider on the incoming arc. The foot can pass an eave
+      // and only cross into the footprint several metres below the roof.
+      const along=dive ? diveOffset(remaining,height) : 0;
+      const x=at.x+Math.sin(cargo.yaw)*along, z=at.z+Math.cos(cargo.yaw)*along;
+      if (dive && !contains(roof,x,z,.01)) return;
+      if (roof.triangles) {
+        const top=roof.maxY+1, bottom=roof.minY-1;
+        const t=intersectVolumeSegmentT(roof,{x,y:top,z},{x,y:bottom,z},0);
+        if (t==null) return;
+        rise=top-t*(top-bottom)-at.y;
+        if (height>rise+.001) return;
+      }
+      const y=at.y+(dive ? Math.min(rise,height) : rise);
+      Object.assign(cargo.impactAt,{x,y,z,drop:call.reinforce ? 0 : rise});
+      if (!combat.cover.damage(roof, call.impact.damage, "blast", call.impact, cargo.impactAt)) return;
+      if (call.reinforce) return; // the rider keeps the shared dive clock
+      cast.contactAt=age;
+      cast.endAt=age+breachSeconds(rise);
+    }
+    // Losing speed to the roof, the foot sinks into a torn panel, then
+    // accelerates into the room. Invert the same arc used by the pod view.
+    const height=breachHeight(rise,age-cast.contactAt);
+    cargo.descent=1-Math.sqrt(Math.max(0,1-height/dropHeight(1)));
+  }
   land(cargo, combat) {
     cargo.left = cargo.call.lifetime;
     // The cast belongs to the rider, even when someone else threw the beacon.
     cargo.rider = cargo.call.reinforce ? combat : null;
     const { x, y, z } = cargo.at;
-    Object.assign(cargo.impactAt, { x, y: y + 1, z });
+    Object.assign(cargo.impactAt, { x, y: y + 1, z, drop:0 });
     if (cargo.call.impact) combat.grenades.explode(cargo.impactAt, cargo.call.impact);
     if (cargo.breach) {
       cargo.breach=false;
+      cargo.roof=null;
       Object.assign(cargo.at,this.world.findStandable(x,z,.5));
       this.spreadPacks(cargo,false,Math.cos(cargo.yaw),-Math.sin(cargo.yaw));
     }

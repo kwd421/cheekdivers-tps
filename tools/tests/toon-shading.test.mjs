@@ -129,10 +129,11 @@ test("outpost slabs, enamel, fittings and panes keep one opaque draw per assembl
   const wall = build("rampart",8,"#ccc4be");
   assert.equal(tank.geometry,build("bunker",2,"#ead1aa").geometry);
   assert.equal(tank.material.transparent,false);
-  const seen = new Set(), folds = new Set(), tiles = new Set();
+  const seen = new Set(), folds = new Set(), tiles = new Set(), pressed = new Set();
   let jacket = 0;
   for (const [part,height,grilles=0,louvers=false] of [[tank,2.8],[workshop,2.8,6*26],[wall,2.8],
     [build("barracks",10,undefined,4.05,6),4.05,0,true],[build("service",8,undefined,4.9,6),4.9,0,true],
+    [build("service",12,undefined,5.6,6),5.6,0,true],[build("guardDeck",4,undefined,9.6,4),9.6,0,true],
     [build("curtain",16,undefined,3.9),3.9], [build("hall",12,undefined,9.8,6),9.8]]) {
     assert.ok(part.isMesh && !part.children.length && !part.material.transparent);
     let grille = 0;
@@ -147,6 +148,16 @@ test("outpost slabs, enamel, fittings and panes keep one opaque draw per assembl
         return -1;
       }
       if (u < 8) return u;
+      if (u >= 128) {
+        const span=Math.floor(u)-128, v=uv.getY(i), coat=Math.floor(v/257);
+        const expected=Math.round(256*Math.min(1,Math.max(0,position.getY(i)/height)));
+        assert.equal(Math.floor(v)%257,expected,"die-formed plate retains the same 257 height steps");
+        assert.equal(Math.floor(u),Math.floor(uv.getX(i-i%3)),"one panel extent for each triangle");
+        assert.ok(span%64 && span>=64 && span<4096,"both plate axes have a finite extent");
+        assert.ok(coat<=3 && Math.abs(u%1-.5)<.461 && Math.abs(v%1-.5)<.461);
+        pressed.add(coat);
+        return .875+coat/8;
+      }
       if (u >= 96) {
         const expected = Math.round(256 * Math.min(1, Math.max(0, position.getY(i) / height)));
         assert.equal(Math.floor(uv.getY(i)), expected, "folded metal retains proportional height");
@@ -189,6 +200,7 @@ test("outpost slabs, enamel, fittings and panes keep one opaque draw per assembl
   assert.ok(jacket>0 && [0,.25,1,1.25,2].every(code=>seen.has(code)));
   assert.deepEqual(folds,new Set([0,35,71,100]),"the outer lip and recessed centre have separate vertices");
   assert.ok([84,85].every(id=>tiles.has(id)), `folded cladding and corrugated steel: ${[...tiles]}`);
+  assert.ok(pressed.has(1) && pressed.has(3),"pressed enamel and bare metal share the finish");
   assert.ok(seen.has(.625) && seen.has(2.25), `matte cloth and tinted glass: ${[...seen]}`);
   const shader = { ...THREE.ShaderLib.toon, uniforms:{} };
   const previous = globalThis.document;

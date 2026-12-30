@@ -89,7 +89,12 @@ export const patternWidth = pattern => pattern
 // direction (a Vec3, turned in place), even over the cone's disc: the same
 // spread up and down as sideways.
 export function scatterInCone(direction, coneDegrees, random = simulationRandom) {
-  const tilt = Math.sqrt(random()) * coneDegrees / 2 * Math.PI / 180, around = random() * Math.PI * 2,
+  return coneSample(direction, coneDegrees, random(), random());
+}
+// Reapply a pending shot's draw to a new bearing after a friendly
+// crosses the sight line. Waiting must not roll a better shot.
+export function coneSample(direction, coneDegrees, radial, turn) {
+  const tilt = Math.sqrt(radial) * coneDegrees / 2 * Math.PI / 180, around = turn * Math.PI * 2,
     { pelletRight, pelletUp } = pelletFrame(direction), side = Math.sin(tilt);
   return direction.multiplyScalar(Math.cos(tilt))
     .addScaledVector(pelletRight, Math.cos(around) * side)

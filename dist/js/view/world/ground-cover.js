@@ -397,7 +397,7 @@ export function addGroundCover(data, riverX, { distanceDetail = false, allSides 
   const rng = random(growth ? data.mapDocument.terrain.seed : 8841);
   const field = { paths: data.paths, clearings: data.clearings,
     buildings: data.buildings.map(b => b.userData.bounds), height: data.height, moisture, growth,
-    width: data.width, depth: data.depth, holes: data.groundCoverHoles };
+    width: data.width, depth: data.depth, holes: data.groundCoverHoles, reserved: data.reserved };
   const items = groundCoverPlacements(field, riverX, rng);
   const mat = allSides ? new THREE.MeshToonMaterial({ vertexColors: true })
     : new THREE.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 1 });

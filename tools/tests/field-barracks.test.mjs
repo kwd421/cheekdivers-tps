@@ -95,7 +95,7 @@ for (const count of [1,4]) test(count+" nearby players share two discharges, eve
   }
   assert.equal(openings.length,2);
   assert.ok(openings[0]>=10 && openings[1]-openings[0]>=10);
-  const squad=["signaller","shieldbearer","shieldbearer","cannoneer"];
+  const squad=["signaller","shieldbearer","trooper","cannoneer"];
   assert.deepEqual(departed,[...squad,...squad]);
   assert.equal(waves.departing,0);
   if (count===4) assert.equal(roomFor(waves,1),false);
@@ -174,7 +174,7 @@ test("leaving after the officer exits preserves the three soldiers waiting behin
   for(let i=0;i<44*60;i++) sim.step(1/60);
   assert.equal(departures.length,8);
   for(const [index,[group,unit]] of departures.entries()){
-    assert.equal(unit,["signaller","shieldbearer","shieldbearer","cannoneer"][index%4]);
+    assert.equal(unit,["signaller","shieldbearer","trooper","cannoneer"][index%4]);
     assert.equal(group,departures[index<4?0:4][0]);
   }
   assert.notEqual(departures[3][0],departures[4][0]);

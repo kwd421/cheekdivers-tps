@@ -107,7 +107,7 @@ export class Grenades {
   get canThrow() {
     const { combat } = this, { player } = combat;
     return Boolean(this.physics) && this.cooldown <= 0 && !combat.dead && !player.rolling && !player.sprinting &&
-      !player.inventoryOpen && (!spends(this.heldFrom) || combat.session.count(this.held) > 0);
+      !player.operating && !player.inventoryOpen && (!spends(this.heldFrom) || combat.session.count(this.held) > 0);
   }
 
   // A view throw shares its aim and velocity between hip and preview.
@@ -187,7 +187,7 @@ export class Grenades {
   throw(quick = false) {
     const { combat } = this, { player, session } = combat;
     if (!this.physics || !this.records.free.length || this.cooldown > 0 || combat.dead || player.rolling ||
-        player.inventoryOpen ||
+        player.inventoryOpen || player.operating ||
         (!combat.freeFire && spends(this.heldFrom) && !session.consume(this.held, 1))) return false;
     this.cooldown = GRENADE.cooldown;
     this.thrownAt = this.combat.frameInput.now;
@@ -380,7 +380,7 @@ export class Grenades {
     this.fire.update(dt);
     combatEvent(this.combat, "grenade.effects", dt);
     // Every G press draws again.
-    if (input.consume("KeyG")) this.holdRandom();
+    if (input.consume("KeyG") && !this.combat.player.operating) this.holdRandom();
     const holding = input.active && !input.uiBlocked && Boolean(this.held);
     this.aim(holding && input.buttons.has(2), holding && input.clicks.some((c) => c.button === 0));
     this.drawFrame(dt, life);
@@ -398,10 +398,9 @@ export class Grenades {
   }
   // Overhead hits share damage and armour rules, but project onto the ground.
   // Their cast owns the effects. Only a detonation has pressure and hits cover.
-  explode(center, blast = this.frag, { ignore = null, source = this.combat.player,
+  explode(center, blast = this.frag, { ignore = null, normal, source = this.combat.player,
     enemies = this.ballistics.friendlyFire || source === this.combat.player || !!source.combat } = EMPTY_OPTIONS) {
-    const { combat, blastArea: zone, blastChest: chest, blastHit: hit, blastEnemies } = this;
-    const { ai, player } = combat, { overhead } = blast;
+    const { combat, blastArea: zone, blastChest: chest, blastHit: hit, blastEnemies } = this, { ai, player } = combat, { overhead } = blast;
     const floorY = overhead ? center.y : this.floorHeight(center.x, center.z);
     hit.burstHeight = center.y - floorY;
     zone.x = center.x; zone.y = center.y; zone.z = center.z;
@@ -442,7 +441,7 @@ export class Grenades {
     this.blastObjects(center, blast, false, zone.radius);
     this.blastIgnore = null;
     soundBlast(ai.audio, center, blast, this.blastDistance(player));
-    combatEvent(this.combat, "grenade.explode", center, floorY, blast);
+    combatEvent(this.combat, "grenade.explode", center, floorY, blast, normal);
   }
   blastObjects(center, blast, impulseOnly = false, reach = shockwaveRadius(blast, this.combat.damage.staggerRule?.blast)) {
     const { combat, blastChest: point } = this;
@@ -452,10 +451,11 @@ export class Grenades {
       closestBodyPoint(r, center, point);
       const distance = sphereDistance(center, point);
       const pushOnly = impulseOnly || distance >= blast.radius;
-      if (distance >= reach || (pushOnly && !v.body)) continue;
+      const shear = !impulseOnly && r.breakable?.shear;
+      if (distance >= reach || (pushOnly && !v.body && !shear)) continue;
       this.blastProp = r;
       if (distance > 1e-6 && combat.ai.sight.traceSolid(center, point, this.blastTrace)) continue;
-      if (!pushOnly) combat.cover.blast(r, center, blast, distance, reach);
+      if (!pushOnly || shear) combat.cover.blast(r, center, blast, distance, reach);
       if (v.body && r.hp > 0 && combat.damage.staggerRule?.blast) blastVehicle(v, center, point, distance, blast, reach);
     }
     this.blastProp = null;

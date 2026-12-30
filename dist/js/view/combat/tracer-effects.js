@@ -141,9 +141,10 @@ export class TracerEffects {
     if (effect.body) effect.body.visible = true;
     if (!shell) effect.line.material.color.setHex(AMMO_RULES[rules.ammoKind]?.tracer ?? TRACER_RED);
     projectile.visual = effect;
-    // Save the firing pose once. The turret can turn again during flight.
-    effect.mounted = Boolean(muzzle);
-    if (muzzle) muzzle.getWorldPosition(effect.offset).sub(projectile.position);
+    // Exact rounds already originate at the physical socket. A later
+    // rendered pose (or recoil) must never bend their first segment.
+    effect.mounted = Boolean(muzzle) && !this.size.exact;
+    if (effect.mounted) muzzle.getWorldPosition(effect.offset).sub(projectile.position);
     effect.join = 0;
     effect.travelled = 0; // m flown at its last move (its streak's length)
   }
@@ -181,7 +182,7 @@ export class TracerEffects {
         if (along.dot(projectile.direction) <= 0) { line.visible = false; return; }
         length = along.length(); along.divideScalar(length);
       }
-    } else if (lift > 0 && travelled - length < blend && length > 0) {
+    } else if (!this.size.exact && lift > 0 && travelled - length < blend && length > 0) {
       const nose = lift * Math.max(0, 1 - travelled / blend), tail = lift * (1 - (travelled - length) / blend);
       line.position.y -= (nose + tail) / 2;
       along = lifted.copy(along).multiplyScalar(length);
@@ -198,7 +199,7 @@ export class TracerEffects {
     }
     line.quaternion.setFromUnitVectors(TRACER_UP, along);
     const width = this.size.drawnRadius * this.look.spread;
-    line.scale.set(width, Math.max(0.03, length), width);
+    line.scale.set(width, this.size.exact ? length : Math.max(0.03, length), width);
     if (effect.body && line.visible) {
       // Invert the streak's nonuniform stretch. Only the tail should
       // lengthen with speed. Keep the far edge of the sweet on the hit.

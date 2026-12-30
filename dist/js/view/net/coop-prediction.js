@@ -98,7 +98,7 @@ export class MovementPrediction {
     this.head = 0; this.tail = 0; this.ack = 0;
   }
   enabled(player) {
-    return !player.dead && !player.inventoryOpen && !player.vehicle && !player.rolling && !player.remoteForced;
+    return !player.dead && !player.inventoryOpen && !player.vehicle && !player.rolling && !player.remoteForced && !player.operating;
   }
   advance(mode, input, seq, dt) {
     // Integrate every draw. Only the accumulated displacement since the

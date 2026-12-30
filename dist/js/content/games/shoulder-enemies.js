@@ -57,7 +57,9 @@ const units = {
   // Allet's launcher fires a single impact grenade through the regular muzzle.
   // Up close the shield shoves her target back without knocking them down.
   shieldbearer: { appearance: "allet", weaponLook: "shieldLauncher", abilities: undefined,
-    rangeAttack: { ...from(8, 24, 32, 12), kind: "burst", rounds: 1, windup: 1, cooldown: 7, fuse: undefined, backOff: false,
+    // Allow an already raised launcher another half metre. Four metres
+    // still clears the 2.5 m blast and the shield's forward reach.
+    rangeAttack: { ...from(4.5, 24, 32, 12), holdMin: 4, lockAim: true, kind: "burst", rounds: 1, windup: 1, cooldown: 7, fuse: undefined, backOff: false,
       melee: { reach: 1.25, centerDistance: .85, radius: .75, damage: 20, knock: 1.5 },
       blast: { ...impact, damage: 40, innerDamage: 70 } } },
   // 3.4 s from rocket to rocket, the weapon raised first (Rocket Raider).
@@ -89,9 +91,11 @@ const units = {
     // A shell-sized burst over the hull, then four seconds of burnt armour.
     // Shoves nearby cars (N·s) without a second damage pass or fuse.
     wreck: { blast: { radius: 4.5, weight: 2, impulse: 12000, look: "wreck", cookoff: .46, muffin: false }, hold: 4, tint: .09 },
-    rangeAttack: { ...from(6, 35, 60, 14), windup: 2, cooldown: 6, spread: 1, damage: 0, blast: { damage: 60, innerRadius: 1, innerDamage: heavy },
+    // The barrel clears the nose with nine degrees of depression.
+    // Its final bearing and elevation are the shell's actual axis.
+    rangeAttack: { ...from(6, 35, 60, 14), windup: 2, cooldown: 6, spread: 0, damage: 0, blast: { damage: 60, innerRadius: 1, innerDamage: heavy },
     // Inside the gun's 6 m minimum it keeps tracking. Remove the shared crush attack.
-    aimTurn: { rate: 20, within: 3 }, glow: "heat", windupCue: "weapon:breech", commit: true, melee: undefined } },
+    aimTurn: { rate: 20, within: 3, elevation: [-9, 24] }, glow: "heat", windupCue: "weapon:breech", commit: true, melee: undefined } },
   // Double patrol speed on recognition. Commit on the first warning like
   // the flying scout. Spend the strike's lead in the jump so contact is
   // the hit, with time to run past and land when the target steps aside.

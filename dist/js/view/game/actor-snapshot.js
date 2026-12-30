@@ -11,6 +11,7 @@ export function actorFrame(actor) {
   p.x = d[o]; p.y = d[o + 1]; p.z = d[o + 2];
   t.position.x = p.x + d[o + 20]; t.position.y = p.y + d[o + 5]; t.position.z = p.z + d[o + 21];
   frame.viewYaw = d[o + 19];
+  frame.gunPitch = d[o + ACTOR_ROW.gunPitch];
   t.rotation.y = frame.yaw = d[o + 3]; t.rotation.z = d[o + 4];
   frame.name = snapshot.header.poses[d[o + 6]]; frame.phase = d[o + 7];
   frame.duck = d[o + 8]; frame.flinch = d[o + 9]; frame.stride = d[o + 10];

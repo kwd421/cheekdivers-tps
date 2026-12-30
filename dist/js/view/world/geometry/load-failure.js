@@ -4,7 +4,6 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mesh } from "../../../engine/world/geometry/primitives.js";
 import { WreckPart } from "../wreck-part.js";
-import { SLAB_RISE } from "./yard-paving.js";
 
 export function unstrap(g,first,motion) {
   const actions=g.userData.spill ??= [{rot:[.018,.09,.013],size:[1,.46,1],flight:.283}];
@@ -43,7 +42,7 @@ function prepare(parts,actions,pad) {
 export function spillLoad(root,{whole,parts},actions,{kind,w,d,rotation=0},floor) {
   const key=parts[0].geometry;
   let batch=templates.get(key);
-  if(!batch) templates.set(key,batch=prepare(parts,actions,kind==="skid"?-.106:SLAB_RISE));
+  if(!batch) templates.set(key,batch=prepare(parts,actions,kind==="skid"?-.106:0));
   const bed=mesh(batch.rest,parts[0].material,root);
   bed.visible=false;
   // The lift cradle starts upright with its feet buried. The flattened

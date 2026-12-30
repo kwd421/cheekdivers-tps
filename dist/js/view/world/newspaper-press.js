@@ -6,7 +6,10 @@ import { FILM_GATE, NEWS_TOWER, PRESS_SECONDS } from "../../content/campaign/fie
 import { INSET, COIL, STEEL, EDGE, SIGNAL, WARN, IVORY, RED } from "./geometry/factory-paint.js";
 import { assembly, workGrip } from "./geometry/props.js";
 import { delivery, leaves, newspaperFan, streetDispatch } from "./press-delivery.js";
+import { towerBase, towerApron, deliveryHead } from "./geometry/utility-houses.js";
+import { intakeCollar, liftTracks } from "./geometry/shop-fronts.js";
 import { inkTrain, pressBands } from "./geometry/workshop-tools.js";
+import { ironDesk, masthead, newsstand, printingBed } from "./geometry/pressroom.js";
 import { cargoDisplay } from "./site-cargo.js";
 
 const WHITE = "#fff7dc", CHERRY = "#d04e46";
@@ -17,8 +20,7 @@ const HALF = Math.PI/2;
 export const PRESS_CROPS = [[.031,.301,.354,.569],[.408,.351,.569,.324],[]];
 
 function counter(p, x, wheel) {
-  box(p,x,1.04,2.24,.94,1.39,.38,STEEL);
-  box(p,x,1.04,2.44,.82,1.25,.08,INSET);
+  ironDesk(p,x,wheel);
   if (wheel) {
     cylinder(p,x,1.04,2.49,.206,.099,STEEL,16).rotation.x=HALF;
     cylinder(p,x,1.04,2.579,.12,.119,SIGNAL,12).rotation.x=HALF;
@@ -44,8 +46,9 @@ function handle(live,x,index) {
     }
   }
   if (index!==2) {
-    box(parts,0,0,-.072,.154,.17,.088,STEEL,0);
-    cylinder(parts,0,0,.012,.056,.215,EDGE,10).rotation.x=HALF;
+    box(parts,0,0,-.071,.072,.052,.031,INSET,0);
+    box(parts,0,0,-.026,.154,.117,.059,STEEL,0);
+    cylinder(parts,0,0,.041,.056,.169,EDGE,10).rotation.x=HALF;
   }
   const lever=assembly(live,parts);
   lever.position.set(x,1.22,2.63);
@@ -62,34 +65,18 @@ export function plateUV(uv, start, tile, rows=1, x=.004, y=.007, w=.992, h=.986)
 // The masthead unreels over the canopy. The negative, headline and
 // back copy reference the same artwork as the plates inside the press.
 export function pressFront(parent,p,map,h,rear) {
-  const y=h-1.42, paper=new THREE.PlaneGeometry(9.04,1,1,16);
-  const {position,uv}=paper.attributes;
-  for(let i=0;i<=16;i++) {
-    const t=i/16, bend=1-Math.pow(1-t,7);
-    for(let j=0;j<2;j++) position.setXYZ(2*i+j,(j-.5)*9.04,
-      y+.87-1.73*t+.11*Math.cos(Math.PI*(t-.5)),2.93+.47*bend+.68*t**6);
-  }
-  paper.computeVertexNormals();
-  plateUV(uv,0,0,16,.005,.006,.99,.281);
+  const y=h-1.42, paper=masthead(p,h,plateUV);
   const back=new THREE.PlaneGeometry(5.8,.955).rotateY(Math.PI).translate(0,y,rear-.15);
   plateUV(back.attributes.uv,0,0,1,.005,.006,.99,.261);
-  const film=new THREE.PlaneGeometry(3.33,.96).translate(0,4.108,2.94);
+  const film=new THREE.PlaneGeometry(3.122,.96).translate(0,4.108,2.94);
   plateUV(film.attributes.uv,0,10,1,.005,.003,.99,.984);
   for (const k of [-1,1]) {
-    box(p,k*4.85,y,2.76,.44,2.28,1.13,CHERRY,.092);
-    box(p,k*4.85,y,3.325,.29,1.77,.07,SIGNAL,.043);
-    for(const yy of [y+.81,y-.86]){
-      if(k===1) cylinder(p,0,yy,3.03,.31,9.56,IVORY,16).rotation.z=HALF;
-      cylinder(p,k*4.69,yy,3.03,.401,.24,STEEL,12).rotation.z=HALF;
-      cylinder(p,k*4.753,yy,3.03,.347,.121,SIGNAL,12).rotation.z=HALF;
-      cylinder(p,k*4.85,yy,3.375,.19,.13,STEEL,8).rotation.x=HALF;
-    }
     box(p,k*3.14,4.12,2.794,3.07,.12,.102,SIGNAL,0);
     cylinder(p,k*1.84,4.11,2.836,.243,1.16,INSET,12);
     for (const yy of [3.59,4.63]) cylinder(p,k*1.84,yy,2.836,.28,.105,SIGNAL,12);
   }
   const print=new THREE.MeshStandardMaterial({map,roughness:.93,side:THREE.DoubleSide});
-  mesh(mergeGeometries([paper,back,film]),print,parent).castShadow=false;
+  mesh(mergeGeometries([paper,back,film,...newsstand(plateUV)]),print,parent).castShadow=false;
 }
 
 // The left bench is a film winder. The other has a platen and a bank
@@ -120,7 +107,8 @@ function typeCases(fixed,live,print) {
       cylinder(face,.122*Math.sin(a),.122*Math.cos(a),0,.049,.009,INSET,8).rotation.x=HALF;
     }
     const reel=assembly(live,face);
-    reel.position.set(rx,1.938,2.523);
+    reel.castShadow=false; // The four inset marks rotate on the solid, shadow-casting spool.
+    reel.position.set(rx,1.938,2.525);
     reels.push(reel);
     cylinder(fixed,rx,1.938,2.546,.044,.078,SIGNAL,8).rotation.x=HALF;
     box(fixed,x+k*.35,1.968,2.419,.58,.034,.071,INSET,0).rotation.z=k*.41;
@@ -129,7 +117,7 @@ function typeCases(fixed,live,print) {
   panes.push(new THREE.PlaneGeometry(.591,.591*251/276).translate(x,1.96,2.57));
   const pins=[];
   for(let i=0;i<3;i++) {
-    const a=[-.1,.146,-.128][i], px=x+(i-1)*.47, py=[2.57,2.698,2.537][i];
+    const a=[-.1,.146,-.128][i], px=x+.044+(i-1)*.47, py=[2.57,2.698,2.537][i];
     const shot=new THREE.PlaneGeometry(.376,.376*251/276).rotateZ(a).translate(px,py,2.375);
     plateUV(shot.attributes.uv,0,i*3,1,...PRESS_CROPS[0]);
     panes.push(shot);
@@ -213,11 +201,11 @@ function composePlate(fixed,live,print) {
   plate.castShadow=false;
   plateUV(uv,0,0,1,.004,.007,.992,.986*head);
   const slide=new THREE.Group();
-  cylinder(slide,0,0,-.025,.045,2.71,STEEL,10).rotation.z=HALF;
+  cylinder(slide,0,0,-.005,.045,2.71,STEEL,10).rotation.z=HALF;
   for(const s of [-1,1]) {
-    box(fixed,s*1.339,reelY,1.7,.097,.235,.218,COIL,0);
-    cylinder(fixed,s*1.341,reelY,1.828,.052,.048,EDGE,8).rotation.x=HALF;
-    box(fixed,s*1.33,y,1.82,.046,1.57,.084,EDGE,0);
+    box(fixed,s*1.339,reelY+.051,1.687,.097,.136,.218,COIL,0);
+    cylinder(fixed,s*1.341,reelY+.072,1.806,.042,.048,EDGE,8).rotation.x=HALF;
+    box(fixed,s*1.33,y,1.756,.046,1.621,.084,EDGE,0);
     box(slide,s*1.33,0,0,.132,.121,.118,SIGNAL,.018);
   }
   const bar=assembly(live,slide);
@@ -252,11 +240,8 @@ export function marquee(p,formats) {
   const {z,width,sill,roof,crown,outlet}=NEWS_TOWER;
   const faces=[], mid=z+3.35, half=width/2, w=width-.64, cap=roof-.22;
   const bar=(x,y,z,w,h,d,c)=>box(p,x,y,z,w,h,d,c,0);
-  bar(0,2.22,0,7.2,4.56,7.2,COIL);
-  bar(0,.31,0,7.35,.82,7.35,STEEL);
-  bar(0,2.5,0,7.26,.22,7.26,WHITE);
-  bar(0,4.45,0,7.31,.26,7.31,STEEL);
-  bar(0,6.3,0,6.41,3.94,6.41,INSET);
+  towerBase(p,sill,CHERRY);
+  towerApron(p,mid,roof,width);
   // The feed cabinet turns into the screened overhang above the lift.
   for (let i=-2;i<=2;i++) bar(0,6.31+i*.5,3.22,5.63,.18,.24,COIL);
   for (const s of [-1,1]) {
@@ -286,19 +271,13 @@ export function marquee(p,formats) {
   // Two pairs of feed rollers throw the local edition over the square.
   const lip=mid+outlet.z, row=outlet.y, slot=outlet.x;
   bar(0,row,mid,width+.016,.98,width+.016,CHERRY);
-  for(const s of [-1,1]) {
-    bar(s*slot,row,lip-1,2.63,1.69,1.32,COIL);
-    bar(s*slot,row,lip-.31,2.42,1.29,.18,IVORY);
-    bar(s*slot,row,lip-.18,2.19,1.07,.14,INSET);
-    for(const dy of [-.37,.37])
-      cylinder(p,s*slot,row+dy,lip-.13,.184,2.08,SIGNAL,10).rotation.z=HALF;
-    bar(s*slot,row-.66,lip-.21,2.46,.12,.8,STEEL);
-  }
+  for(const s of [-1,1]) deliveryHead(p,s*slot,row,lip,true);
   // A pressure pipe carries the stack up the tapered steel lattice.
   const height=crown-roof;
   for(let i=0;i<6;i++) {
     const base=roof+i*height/6, y=base+height/12, side=2.86-.336*i;
-    cylinder(p,0,y,mid,1.26-i*.075,height/6,i%2 ? WHITE : CHERRY,12,1.185-i*.075);
+    if(i===0) intakeCollar(p,roof,mid,height/6,CHERRY);
+    else cylinder(p,0,y,mid,1.26-i*.075,height/6,i%2 ? WHITE : CHERRY,12,1.185-i*.075);
     bar(0,base+.07,mid,2*side+.21,.19,2*side+.21,i%2 ? STEEL : COIL);
     for (const s of [-1,1]) {
       const from=(i%2?1:-1)*side, to=(i%2?-1:1)*(side-.336);
@@ -323,12 +302,12 @@ function distribute(parent,fixed,live,cargo,fold,print,label,ground) {
   band.castShadow=false;
   cargoDisplay(parent,cargo,[pack],()=>pack.clone(),inlet,p=>p.progress>=1);
   const {x,z,width,roof,crown}=NEWS_TOWER, rail=width/2+.75, top=roof+.44;
-  const inletRail=.78, length=inletRail-z;
+  const inletRail=.462, length=inletRail-z;
   for (const s of [-1,1]) {
-    box(fixed,12+s*.81,2.52,.44,.184,4.98,.42,STEEL,0);
-    for (const y of [1.65,2.04,2.43]) box(fixed,12+s*.812,y,.677,.164,.157,.038,WARN,0).rotation.z=-s*.62;
-    cylinder(fixed,x+rail+s*.32,top*.5,.57,.13,top+.33,STEEL,10);
-    box(fixed,x+rail+s*.32,.41,.57,.48,.88,.58,COIL,0);
+    box(fixed,12+s*.81,2.52,.342,.184,4.98,.322,STEEL,0);
+    for (const y of [1.65,2.04,2.43]) box(fixed,12+s*.812,y,.524,.164,.157,.038,WARN,0).rotation.z=-s*.62;
+    cylinder(fixed,x+rail+s*.32,top*.5,.351,.13,top+.33,STEEL,10);
+    box(fixed,x+rail+s*.32,.41,.351,.48,.88,.58,COIL,0);
   }
   box(fixed,12,1.68,.287,1.6,2.14,.18,INSET,0);
   // The shelf and its brackets ride the
@@ -342,9 +321,9 @@ function distribute(parent,fixed,live,cargo,fold,print,label,ground) {
   }
   const lift=assembly(live,shelf);
   box(fixed,x,top,z+length*.5,1.55,.15,length,STEEL,0);
-  for (const y of [4.17,top]) box(fixed,x+rail*.5,y,inletRail,rail+.78,.21,.25,STEEL,0);
+  liftTracks(fixed,x,rail,top);
   for (const y of [8.27,18.86,23.16,29.93,32.58])
-    box(fixed,x+rail-.63,y,.415,2.11,.21,.418,COIL,0);
+    box(fixed,x+rail-.63,y,.281,2.11,.21,.299,COIL,0);
   const ports=new THREE.Group();
   // The horn axes are also the launch vectors. The last ring sits exactly
   // on the origin of the folded copies, clear of the lattice below.
@@ -406,44 +385,30 @@ export function movingPress(parent, fixed, live, cargo, map, ground) {
   for (const x of [-1.34,1.34]) counter(fixed,x,x===-1.34);
   const newsprint=new THREE.MeshStandardMaterial({map,roughness:.96});
   const setType=typeCases(fixed,live,newsprint);
+  printingBed(fixed);
   // Folded copies slide down the delivery tray between the drive wheels.
   box(fixed,0,.535,2.29,1.55,.088,.98,STEEL,.026);
   for(const s of [-1,1]) {
-    // Bearing blocks carry the long drum and the short impression roller.
-    const x=s*2.62;
-    box(fixed,x,1.81,1.743,.286,2.59,.308,COIL,.045);
-    box(fixed,s*2.062,3.009,1.75,1.38,.216,.306,COIL,0);
-    box(fixed,s*2.346,2.752,1.777,.151,.675,.155,STEEL,0).rotation.z=s*.818;
-    box(fixed,x,.659,1.838,.474,.203,.583,STEEL,0);
-    cylinder(fixed,x,1.449,1.77,.292,.386,STEEL,16).rotation.z=HALF;
-    cylinder(fixed,s*2.817,1.449,1.77,.179,.045,SIGNAL,12).rotation.z=HALF;
-    for(const y of [1.449,3.009]) {
-      cylinder(fixed,x,y,1.982,.122,.192,INSET,12).rotation.x=HALF;
-      cylinder(fixed,x,y,2.089,.074,.052,SIGNAL,6).rotation.x=HALF;
-    }
-    box(fixed,s*.77,1.007,1.802,.181,.643,.4,STEEL,0);
-    cylinder(fixed,s*.77,1.158,1.77,.139,.198,INSET,12).rotation.z=HALF;
-    cylinder(fixed,s*.77,1.158,2.018,.067,.053,SIGNAL,6).rotation.x=HALF;
     box(fixed,.727*s,.61,2.32,.057,.19,.94,SIGNAL,.01);
     box(fixed,.685*s,.379,2.47,.118,.51,.108,STEEL,0).rotation.x=.796;
-    for (const z of [1.964,2.616]) cylinder(fixed,.76*s,.619,z,.047,.047,STEEL,8).rotation.z=HALF;
+    for (const z of [1.964,2.616]) cylinder(fixed,.76*s,.61,z,.047,.047,STEEL,8).rotation.z=HALF;
   }
   for(let i=0;i<5;i++)
-    cylinder(fixed,0,.619,1.964+.163*i,.071,1.415,i%2?INSET:STEEL,10).rotation.z=HALF;
+    cylinder(fixed,0,.61,1.964+.163*i,.071,1.415,i%2?INSET:STEEL,10).rotation.z=HALF;
   const handles = [-3.85,3.85,1.34].map((x,i)=>handle(live,x,i));
   parent.userData.handles = { subject: workGrip(handles[0]), story: workGrip(handles[1]), cord: workGrip(handles[2]) };
   const setPlate=composePlate(fixed,live,newsprint);
   const cylinderParts = new THREE.Group();
   cylinder(cylinderParts,0,0,0,.181,5.12,STEEL,16).rotation.z=HALF;
-  cylinder(fixed,0,1.158,1.77,.094,1.426,STEEL,16).rotation.z=HALF;
+  cylinder(fixed,0,.977,1.707,.094,1.426,STEEL,16).rotation.z=HALF;
   for (let j=0;j<3;j++) {
     const a = j*2*Math.PI/3;
     box(cylinderParts,0,.177*Math.cos(a),.177*Math.sin(a),5.14,.016,.033,SIGNAL,0).rotation.x=a;
   }
   inkTrain(fixed,cylinderParts);
   const drum = assembly(live,cylinderParts);
-  drum.position.set(0,1.449,1.77);
-  const ink=cylinder(live,0,1.449,1.77,.184,1.34,INSET,16);
+  drum.position.set(0,1.268,1.707);
+  const ink=cylinder(live,0,1.268,1.707,.184,1.34,INSET,16);
   ink.rotation.z=HALF;
   ink.castShadow=false;
   let last;

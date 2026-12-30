@@ -309,6 +309,7 @@ function applyGameViewEvent(mode, type, e) {
       // Feedback keeps markers until its draw (and possibly the next frame).
       const values = mode.interactionValues ||= {};
       copyViewValues(values, e);
+      if(mode.visibility) mode.visibility.interaction=values.marks?.[values.pick] ?? null;
       view.interactions(values);
       break;
     }

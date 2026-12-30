@@ -28,7 +28,8 @@ export const PLAYER_BODY = packed("bodies", "player", standing("common"));
 export const ENEMY_BODY = packed("bodies", "enemy", standing("elf"));
 // Allet's plate and launcher are opposite each other. Four overlapping
 // ellipsoids follow the panel on the torso (at .54 m when standing).
-const ALLET_SCALE = 1.5;
+const infantry = rigScale => ({ ...ENEMY_BODY, rigScale, radius: .43 * rigScale,
+  height: 1.5 * rigScale, eyeHeight: 1.15 * rigScale });
 const alletMount = [-.24, .23, .24];
 const [sx, sy, sz] = alletMount.map((v, i) => v + AEGIS.at[i]);
 // The protective panel spans -.670 to .444 in the supplied GLB. Its
@@ -45,11 +46,10 @@ export const ENEMY_BODIES = packed("bodies", "enemies", {
   // Grey placeholder models of every faction (content/actors/grey-models.js).
   ...GREY_BODIES,
   r41: R41_BODY,
-  layze: ENEMY_BODY,
+  layze: infantry(1.16),
   taida: ENEMY_BODY,
-  taidaCaller: ENEMY_BODY,
-  allet: { ...ENEMY_BODY, rigScale: ALLET_SCALE, radius: .43 * ALLET_SCALE, height: 1.5 * ALLET_SCALE,
-    eyeHeight: 1.15 * ALLET_SCALE, weaponMount: { position: alletMount, rotation: [0, 0, 0] },
+  taidaCaller: infantry(1.08),
+  allet: { ...infantry(1.5), weaponMount: { position: alletMount, rotation: [0, 0, 0] },
     hitVolumes: [...ENEMY_BODY.hitVolumes, ...shieldVolumes(ALLET_SHIELD)] },
   // The GLB is in metres. Only the housing takes hits, including when aimed at.
   groundDrone: {

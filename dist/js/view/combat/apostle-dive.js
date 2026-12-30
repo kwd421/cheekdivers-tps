@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { random, smooth } from "../../engine/lib/math/scalar.js";
+import { diveHeight, diveOffset } from "../../content/combat/support-pod.js";
 import { APOSTLE_LOOK } from "../../content/fx/reinforce-pod.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { animeRealism } from "../../engine/core/scene-look.js";
@@ -362,13 +363,13 @@ export class ApostleDive {
     const remaining = descent * call.castSeconds, elapsed = call.castSeconds - remaining;
     const fall = APOSTLE_LOOK.fall;
     const speed = fall.entry + fall.acceleration * elapsed;
-    const h = remaining * (speed + .5 * fall.acceleration * remaining);
+    const h = diveHeight(remaining, call.castSeconds);
     const air = d.air = 1 - smooth(-.43, 0, t);
     // The early recoil runs at full speed, then stretch the pull-up
     // to use the remainder of this call's protected emergence.
     const pull = t < .35 ? t : .35 + (t - .35) * 1.25 / (rule.emergeAt - .35);
     const forward = rule.threshold * smooth(.88, 1.6, pull);
-    const drift = forward - fall.forward * remaining * smooth(0, 10, h);
+    const drift = forward + diveOffset(remaining, h);
     // Heave against the lip, sink under the effort, then break free.
     // Stop the spring before handing back to the normal walking rig.
     const strain = smooth(.61, .84, pull) - smooth(.84, 1.07, pull);

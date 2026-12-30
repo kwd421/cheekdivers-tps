@@ -1,9 +1,7 @@
-// Precast 2 m slabs in the sloping vehicle cuts. Subdivide at the same
-// metre lines and diagonal as the terrain. A sealed expansion joint, a
+// Precast 2 m slabs on graded courts. A sealed expansion joint, a
 // worn edge band and the concrete are one opaque, shadow-receiving mesh.
 import * as THREE from "three";
 import { mesh } from "../../../engine/world/geometry/primitives.js";
-import { groundSurfaceHeight } from "../../../engine/world/landscape-rules.js";
 import { factoryFinish } from "./factory-paint.js";
 
 const dye = ["#979297","#827e88","#a59da2","#8f8b92","#989397","#847e84"].map(v=>new THREE.Color(v));
@@ -12,17 +10,19 @@ const rubber=new THREE.Color("#39323d"), sill=new THREE.Color("#726d75"),
 const deck=new THREE.Color("#575566"), track=new THREE.Color("#827d8b"),
   shoulder=new THREE.Color("#73476b"), trim=new THREE.Color("#c596b6");
 
-// A steel sill can straddle a tile edge. Sample at its feet, not at
-// the centre of the building. Used when setting up a drop, never per frame.
-export const SLAB_RISE=.054;
-export function apronFloor(root,yards,h) {
-  if(!yards?.length) return h;
-  return (x,z)=>{
-    const y=(root.userData.groundSurfaceHeight ?? h)(x,z);
-    for(const row of yards) for(const p of row)
-      if(Math.abs(p[0]-x)<=1 && Math.abs(p[1]-z)<=1) return y+SLAB_RISE;
-    return y;
-  };
+// The concrete surface is the actual metre grid. Use a depth bias to
+// draw its finish without lifting feet, cargo or a bullet over the slab.
+let finish;
+function apronFinish() {
+  if(finish) return finish;
+  const base=factoryFinish();
+  finish=base.clone();
+  finish.onBeforeCompile=base.onBeforeCompile;
+  finish.customProgramCacheKey=base.customProgramCacheKey;
+  finish.polygonOffset=true;
+  finish.polygonOffsetUnits=-3;
+  finish.polygonOffsetFactor=-1;
+  return finish;
 }
 
 // Pit-mounted axle scale. Three transverse platforms between the two
@@ -57,59 +57,56 @@ function axlePlate(band,edges,alongX) {
   }
 }
 
-export function hardstand(root, ground, yards) {
-  const p=ground.geometry.parameters, a=ground.geometry.attributes.position;
-  const sample=i=>a.getY(i);
-  const top=(x,z)=>groundSurfaceHeight(x,z,p.width,p.height,p.widthSegments,p.heightSegments,sample);
+export function hardstand(root, top, yards) {
   for (const cells of yards) {
     const [[cx,cz]]=cells;
     const points=[],colors=[],coats=[],faces=[];
-    let x,z;
+    let x,z,level;
     function vertex(u,v,y,c,k) {
-      points.push(x+u-cx,top(x+u,z+v)+y,z+v-cz);
+      points.push(x+u-cx,level+y,z+v-cz);
       colors.push(k*c.r,k*c.g,k*c.b);
       coats.push(.25,.42);
     }
-    // The plate centre touches the two metre-cell diagonals at (0,0).
-    // Run the trim clockwise about the centre. Each half of the rim
-    // meets a grid line, so its shoulder cannot float at a grade change.
-    function band(i,j,start,end,lo,hi,h1,h2,c,k=1) {
+    // Mitred joints close each corner instead of leaving a pinhole of
+    // soil between four slabs. Platforms and painted bands stay square.
+    function band(i,j,start,end,lo,hi,h1,h2,c,k=1,miter=false) {
       const n=points.length/3;
-      vertex(i*start-j*lo,j*start+i*lo,h1,c,k);
-      vertex(i*start-j*hi,j*start+i*hi,h2,c,k*.94);
-      vertex(i*end-j*hi,j*end+i*hi,h2,c,k*.94);
-      vertex(i*end-j*lo,j*end+i*lo,h1,c,k);
+      const a=miter ? start*lo : start, b=miter ? start*hi : start;
+      const t=miter ? end*hi : end, u=miter ? end*lo : end;
+      vertex(i*a-j*lo,j*a+i*lo,h1,c,k);
+      vertex(i*b-j*hi,j*b+i*hi,h2,c,k*.94);
+      vertex(i*t-j*hi,j*t+i*hi,h2,c,k*.94);
+      vertex(i*u-j*lo,j*u+i*lo,h1,c,k);
       faces.push(n,n+1,n+3,n+1,n+2,n+3);
     }
     for (const [px,pz,edges,scaleAxis] of cells) {
-      x=px; z=pz;
+      x=px; z=pz; level=top(x,z);
       const tint=Math.abs((x*157)^(z*239)),c=dye[tint%dye.length];
       const start=points.length/3;
       for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){
-        vertex(.968*i,.968*j,SLAB_RISE,scaleAxis?rubber:c,1.06-.076*(i*i+j*j)+.022*i);
+        vertex(.968*i,.968*j,0,scaleAxis?rubber:c,1.06-.076*(i*i+j*j)+.022*i);
         if(i<1&&j<1) {
           const m=start+3*(j+1)+i+1;
           faces.push(m,m+3,m+1,m+3,m+4,m+1);
         }
       }
-      if(scaleAxis) axlePlate(band,edges,scaleAxis===2);
+      if(scaleAxis) axlePlate((i,j,a,b,lo,hi,h1,h2,c)=>
+        band(i,j,a,b,lo,hi,(h1-.06)*.24,(h2-.06)*.24,c),edges,scaleAxis===2);
       for(let i=-1,j=0,bit=1;bit<16;bit*=2,[i,j]=[-j,i]){
         const outside=edges&bit;
         for(const side of [-1,0]) {
-          const left=side*.968,right=(side+1)*.968;
-          band(i,j,left,right,.968,.986,.054,.03,bevel);
-          band(i,j,left,right,.986,1,.03,outside?-.048:.021,outside?sill:rubber);
+          band(i,j,side,side+1,.968,.986,0,.004,bevel,1,true);
+          band(i,j,side,side+1,.986,1,.004,0,outside?sill:rubber,1,true);
           if (!outside || scaleAxis) continue;
           // Worn lane stripe, cut short where the bolt recess breaks it.
           const from=tint%9===0 ? .31 : .017;
-          band(i,j,side ? -.646 : from,side ? -from : .646,.783,.863,.067,.067, chalk,.84);
-          band(i,j,side ? -.746 : .663,side ? -.663 : .746,.778,.859,.062,.062,toe);
+          band(i,j,side ? -.646 : from,side ? -from : .646,.783,.863,.006,.006, chalk,.84);
+          band(i,j,side ? -.746 : .663,side ? -.663 : .746,.778,.859,.005,.005,toe);
         }
         if (outside && !scaleAxis && tint%4===0) {
-          // Cut the grate into strips. Overlaid grills would intersect
-          // once the paving bends across a terrain diagonal.
+          // A flush drainage grate in the outer course.
           for(let k=-8;k<=7;k++) band(i,j,.052*k,.052*(k+1),.454,.659,
-            .068,.068,k%2 ? toe : rubber);
+            .008,.008,k%2 ? toe : rubber);
         }
       }
     }
@@ -119,7 +116,7 @@ export function hardstand(root, ground, yards) {
     geo.setAttribute("uv",new THREE.Float32BufferAttribute(coats,2));
     geo.setIndex(faces);
     geo.computeVertexNormals();
-    const made=mesh(geo,factoryFinish(),root,[cx,0,cz]);
+    const made=mesh(geo,apronFinish(),root,[cx,0,cz]);
     made.name="Precast apron";
     made.castShadow=false;
   }

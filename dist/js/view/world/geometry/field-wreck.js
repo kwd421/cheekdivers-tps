@@ -1,21 +1,13 @@
-// Collapse shares the vehicle wreck solver. Debris is prepared with the
-// standing model, never allocated on the frame that the shell hits.
+// Structures are one batch until hit. Reserve the actual wall, deck and
+// roof pieces with the static model, before a single round can be fired.
 import * as THREE from "three";
-import { mesh, beam, box, cylinder } from "../../../engine/world/geometry/primitives.js";
-import { material } from "../../../engine/world/materials.js";
+import { mesh } from "../../../engine/world/geometry/primitives.js";
 import { createModelLod } from "../../../engine/render/model-lod.js";
-import { WreckPart } from "../wreck-part.js";
-import { factoryFinish } from "./factory-paint.js";
-import { R41 } from "./garrison-paint.js";
-import { pipe, standingSeam } from "./citadel.js";
 import { doorway } from "./field-cladding.js";
-import { AERIAL_BASE, foldedAerial } from "./inspection.js";
-import { fallingRoof, rearLanding } from "./roof-failure.js";
-import { FrameFailure, topple } from "./frame-failure.js";
+import { FrameFailure, frameDetailRange } from "./frame-failure.js";
+import { framePanels, panelShape } from "./fracture-panels.js";
 import { spillLoad } from "./load-failure.js";
 
-const pieces=new Map();
-const {hinge:STEEL, ceramic:LID, toe:BASE, seal:FRAME, armour:RIM, plum:SIGNAL}=R41;
 const siding=new Set(["barracks","booth","service"]);
 const framed=new Set([...siding,"hall","chimneys","silo","curtain","gatehouse","lookout","bastion",
   "bunker","command","inspection","forkRelay","guardDeck","barrier","revetment","transfer","derrick"]);
@@ -60,23 +52,14 @@ function farFitting(indices,g,offset,end,keepRim) {
   for(let i=offset;i<end;i++) indices.push(i);
 }
 
-// Keep the single batch while standing. Sort whole fittings into the
-// two bays and canopy before baking. Their temporary draw ranges share
-// the original vertex buffers, normals, weather and UVs without a copy.
-export function bakeStructure(group,{kind,height,w,d},bake) {
-  const spill=group.userData.spill;
+export function bakeStructure(group,spec,bake) {
+  const {kind,height,w,d}=spec;
+  const spill=group.userData.spill, arm=kind==="barrier";
   if(!framed.has(kind) && !spill) return bake(group,height);
-  const spans=spill ? spill.map(()=>[]) : [[],[],[]], bounds=new THREE.Box3();
-  const canopy=kind==="guardDeck" ? height+2.13 : kind==="command" ? height-1.104 : kind==="inspection" ? AERIAL_BASE : Infinity;
-  const sill=kind==="inspection" ? 3.41 : kind==="guardDeck" ? height-.72 :
-    kind==="command" ? 3.75 : kind==="forkRelay" ? 6.14 : siding.has(kind) ? height-.96 : height*.612;
-  const sash=kind==="barracks" || kind==="booth" ? new THREE.Box3() : null;
-  if(canopy<Infinity || sash) spans.push([]);
   const facing=siding.has(kind);
-  const base=group.children.some(p=>p.userData.footing) ? spans.length : -1;
-  if(base>=0) spans.push([]);
-  if(facing) spans.push([],[]); // back and front facades
-  const counts=spans.map(()=>0);
+  const spans=spill ? spill.map(()=>[]) : Array.from({length:arm?3:2},()=>[]);
+  const base=spans.length-1, bounds=new THREE.Box3();
+  const counts=spans.map(()=>0), outlines=spans.map(()=>0);
   const keep=new Set(), size=new THREE.Vector3();
   for(const part of group.children) {
     bounds.setFromObject(part);
@@ -100,15 +83,17 @@ export function bakeStructure(group,{kind,height,w,d},bake) {
       if(type==="TubeGeometry" && p.radius<.066 && kind!=="curtain") important=false;
     }
     if(important || part.userData.keepAtRange) keep.add(part);
-    const across=facing && Math.abs(bounds.min.z+bounds.max.z)>.56*d &&
-      (x>z || Math.abs(bounds.min.z+bounds.max.z)*w>Math.abs(bounds.min.x+bounds.max.x)*d);
-    const bay=part.userData.footing ? base : part.userData.section ?? (spill || kind==="barrier" ? 0 :
-      bounds.min.y>=canopy ? 3 : bounds.min.y>sill ? 2 :
-      across ? spans.length-(bounds.min.z+bounds.max.z<0 ? 2 : 1) : bounds.min.x+bounds.max.x<0 ? 0 : 1);
-    if(sash && bay===3) sash.union(bounds);
+    const bay=spill || arm ? part.userData.section ?? 0 :
+      part.userData.footing || part.userData.fixture ? base : 0;
     spans[bay].push(part);
-    counts[bay]+=part.geometry.index?.count ?? part.geometry.attributes.position.count;
+    const length=part.geometry.index?.count ?? part.geometry.attributes.position.count;
+    counts[bay]+=length;
+    if(keep.has(part)) outlines[bay]+=length;
   }
+  // Keep whole pipes, interiors and fasteners at the end of each span.
+  // A fracture can then use the same distance cut without a second mesh.
+  if(!arm && !spill) for(const span of spans)
+    span.sort((a,b)=>Number(keep.has(b))-Number(keep.has(a)));
   group.children=spans.flat();
   const shell=bake(group,height), far=sharedSheet(shell), indices=[];
   let offset=0;
@@ -120,34 +105,35 @@ export function bakeStructure(group,{kind,height,w,d},bake) {
   far.setIndex(indices);
   offset=0;
   const parts=counts.map((count,i)=>{
-    const cut=sharedSheet(shell);
-    // Outline hulls cluster a whole attribute, ignoring drawRange. Give
-    // the ejected sash a view of only its own corners, not the building.
-    if(spill || i===base || (sash && i===3)) {
-      for(const [name,a] of Object.entries(shell.attributes)) {
-        const k=a.itemSize, range=a.array.subarray(offset*k,(offset+count)*k);
-        cut.setAttribute(name,new THREE.BufferAttribute(range,k,a.normalized));
-      }
-    } else cut.setDrawRange(offset,count);
+    if(!count) return null;
+    const cut=new THREE.BufferGeometry();
+    cut.userData.shared=true;
+    cut.userData.outlineCount=outlines[i];
+    for(const [name,a] of Object.entries(shell.attributes)) {
+      const k=a.itemSize, range=a.array.subarray(offset*k,(offset+count)*k);
+      cut.setAttribute(name,new THREE.BufferAttribute(range,k,a.normalized));
+    }
     offset+=count;
     return cut;
   });
-  sections.set(shell,{parts,far,spill,base,sash:sash?.getCenter(new THREE.Vector3())});
+  if(spill || arm) sections.set(shell,{parts,far,spill});
+  else {
+    const pad=parts.pop();
+    sections.set(shell,{far,pad,panels:framePanels(spec,parts,facing)});
+  }
   return shell;
 }
 
 function splitFrame(body) {
-  const shell=sections.get(body.geometry);
-  if(!shell) return null;
-  const parent=body.parent;
-  const parts=shell.parts.map(geometry=>{
-    const piece=mesh(geometry,body.material,body.parent);
+  const shell=sections.get(body.geometry), parent=body.parent;
+  const whole=createModelLod([body,mesh(shell.far,body.material)],[0,frameDetailRange]);
+  parent.add(whole);
+  const parts=(shell.parts ?? []).map(geometry=>{
+    const piece=mesh(geometry,body.material,parent);
     piece.visible=false;
     return piece;
   });
-  const whole=createModelLod([body,mesh(shell.far,body.material)],[0,54]);
-  parent.add(whole);
-  return {whole,parts,base:shell.base,sash:shell.sash};
+  return {whole,parts};
 }
 
 // Both halves are the actual painted beam. Rotate around the two end
@@ -198,270 +184,40 @@ function shearArm(root,body,w,floor) {
   return root;
 }
 
-// The slab and the opening are independent of the wall they touch.
-function breakFrame(body,spec,pile,scraps,loose) {
-  const {kind}=spec;
-  const split=splitFrame(body);
-  if(!split) return null;
-  const {whole,parts,sash,base}=split;
-  const facades=siding.has(kind)?parts.splice(-2):null;
-  const footing=base<0 ? null : parts.pop();
-  if(footing && (kind==="inspection" || kind==="forkRelay")) {
-    const slab=new THREE.Box3().setFromBufferAttribute(footing.geometry.attributes.position);
-    pile.position.y=slab.max.y-.064;
-  }
-  if(sash) {
-    // Launch the opening window or the checkpoint's actual back door.
-    // Its long axis becomes the solver's +Z, to rest on the sloped
-    // apron. At the bounce the low edge can tip by at most 2.7 cm.
-    const pane=parts.pop(), joint=new THREE.Group();
-    scraps.add(joint);
-    joint.position.copy(sash);
-    joint.add(pane);
-    joint.rotation.x=-Math.PI/2;
-    pane.rotation.x=Math.PI/2;
-    pane.position.copy(sash).negate().applyQuaternion(pane.quaternion);
-    pane.visible=true;
-    const landing=kind==="booth" ? {at:[0,0,0],rotation:[0,0,0],releaseTurn:-Math.PI/2} :
-      {at:[sash.x+1.74,.125,sash.z+2.66],rotation:[0,.61,0],reach:.743};
-    loose.push(new WreckPart(joint,{...landing,flight:.678,turns:0,reboundTilt:.027}));
-  }
-  const pose=facades || kind==="command" || kind==="guardDeck"
-    ? fallingRoof(parts,spec,pile,footing,facades) : topple(parts,kind,spec.height);
-  return (frame,side)=>{
-    whole.visible=false;
-    if(footing) footing.visible=true;
-    pose(frame,side);
-  };
-}
-
-// One corner of the bent rain channel still carries a short run of
-// roof and a torn, dangling conduit. Keep the centre path ankle high.
-function foldedEave(g) {
-  const shape=[[-.473,.131],[-.336,.389],[-.167,.306],[.055,.427],[.131,.282],[.436,.038]];
-  const first=g.children.length;
-  standingSeam(g,0,0,1.208,shape,R41.housing);
-  for(const s of [-1,1]) {
-    const path=shape.map(([z,y])=>[.566*s,y-.014,z]);
-    for(let k=1;k<path.length;k++) beam(g,path[k-1],path[k],k%2 ? .055 : .067,STEEL,0);
-  }
-  beam(g,[-.817,.157,-.369],[.237,.431,-.336],.09,R41.carbon,0);
-  beam(g,[.237,.431,-.336],[.694,.584,-.637],.09,R41.carbon,0);
-  pipe(g,[[-.883,.064,-.117],[-.717,.259,-.366],[-.512,.183,-.528],[-.248,.33,-.322]],.027,RIM);
-  const lean=new THREE.Matrix4().makeRotationY(-.419).setPosition(-.659,0,-.38);
-  for(const part of g.children.slice(first)) part.applyMatrix4(lean);
-  for(const [a,b,paint] of [
-    [[.18,.092,.028],[1.013,.41,.561],STEEL],[[1.013,.41,.561],[1.508,.086,.592],R41.housing],
-    [[1.146,.348,.611],[1.307,.078,.929],RIM],
-  ]) beam(g,a,b,.079,paint,0);
-}
-function broken(g,x,z,r,i,paint) {
-  const points=new THREE.Shape();
-  points.moveTo(-.89*r,-.49*r);
-  points.lineTo(-.22*r,-.76*r);
-  points.lineTo(.83*r,-.32*r);
-  points.lineTo(.64*r,.12*r);
-  points.lineTo(.31*r,.57*r);
-  points.lineTo(-.48*r,.62*r);
-  const geo=new THREE.ExtrudeGeometry(points,{depth:.42*r,bevelEnabled:false});
-  geo.rotateX(-Math.PI/2);
-  const p=geo.attributes.position;
-  for (let j=0;j<p.count;j++) if (p.getY(j)>.1*r) {
-    const t=p.getZ(j);
-    p.setXYZ(j,p.getX(j)*.68,.44*r+.32*t,t*.79);
-  }
-  geo.computeVertexNormals();
-  mesh(geo,material(paint),g,[x,-.087*r,z]).rotation.y=i*5.21;
-}
-
-function tornSheet(g,paint) {
-  // Expose the raw fold and the torn top edge. Ends return underneath
-  // the panel so it reads as sheet steel in flight from either side.
-  const outline=new THREE.Shape(), rib=[-.857,-.776,-.687,-.628,-.409,-.327,-.264,-.204,
-    .023,.095,.168,.216,.471,.532,.592,.666,.855];
-  const rise=i=>(i%4===1||i%4===2 ? .055 : .002)+.19*Math.max(0,rib[i]-.362);
-  outline.moveTo(rib[0],rise(0));
-  for(let i=1;i<rib.length;i++) outline.lineTo(rib[i],rise(i));
-  for(let i=rib.length-1;i>=0;i--) outline.lineTo(rib[i],rise(i)-.041);
-  const geo=new THREE.ExtrudeGeometry(outline,{depth:1.215,bevelEnabled:false});
-  const p=geo.attributes.position;
-  for(let i=0;i<p.count;i++) {
-    const x=p.getX(i), z=p.getZ(i);
-    p.setY(i,p.getY(i)+.23*Math.max(.34-z,0));
-    p.setZ(i,z-.582+(z>.5 ? .266*Math.sin(8.6*x) : -.096*Math.sin(7*x)));
-  }
-  geo.computeVertexNormals();
-  mesh(geo,material(paint),g);
-  box(g,-.176,.061,-.323,1.303,.057,.119,STEEL,0);
-  for (const x of [-.692,-.166,.373]) cylinder(g,x,.101,-.328,.038,.043,LID,6);
-}
-
-// Keep recognisable bent lengths of the actual support system across
-// the footprint. Exposed bar ends and high pieces stay at the sides.
-function foldedFrame(g,kind) {
-  const beamAt=(a,b,t,c=FRAME)=>beam(g,a,b,t,c,0);
-  const braces=kind==="guardDeck" || kind==="forkRelay" || kind==="derrick" || kind==="inspection";
-  if(braces) {
-    if(kind==="inspection") foldedAerial(g);
-    // Two diagonal stringers folded onto the side of the stair cage.
-    for(const s of [-1,1]){
-      const z=s*.54;
-      beamAt([-1.38,.087,z],[.06,.497,z-.18],.127);
-      beamAt([.06,.497,z-.18],[.792,.16,z+.19],.134);
-      beamAt([-1.21,.176,z],[.06,.489,-z-.17],.087,STEEL);
-      beamAt([-.723,.287,-z],[.488,.349,z+.087],.073,STEEL);
-    }
-    for(let i=0;i<5;i++)
-      box(g,-1.16+i*.193,.197+i*.066,.107-i*.036,.152,.093,1.089,R41.grey,0).rotation.y=.108;
-    const fin=box(g,1.006,.392,-.573,.196,1.289,.398,R41.carbon,0);
-    fin.rotation.set(.148,.451,-.762);
-    beamAt([.642,.08,-.396],[1.429,.85,-.663],.067,R41.plum);
-  } else if (kind==="revetment") {
-    for(let j=0;j<4;j++) {
-      const x=-1.04+j*.719;
-      const p=box(g,x,.164+.048*j,.085-.108*j,.614,.309,.785,R41.concrete,0);
-      p.rotation.set(.37*Math.cos(7*x),.17*Math.sin(x),-.22+j*.142);
-      beamAt([x-.266,.158,.379],[x+.332,.314,-.482],.058);
-    }
-  } else {
-    foldedEave(g);
-    for(const s of [-1,1]){
-      beamAt([s*1.15,.032,-.866],[s*1.314,.489,-.212],.087,STEEL);
-      beamAt([s*1.314,.489,-.212],[s*.719,.213,-.251],.09);
-    }
-    if(kind==="command"){
-      beamAt([-.714,.27,.897],[-.18,.642,.433],.14);
-      beamAt([-.18,.642,.433],[.401,.149,.733],.164);
-      beamAt([-.715,.272,.937],[.412,.148,.76],.128,R41.ceramic);
-    } else if(kind==="barracks") {
-      const end=box(g,.916,.389,.773,.721,.411,.098,R41.grey,0);
-      end.rotation.set(-.311,.152,.48);
-      beamAt([.631,.055,.783],[1.266,.43,.685],.047);
-      beamAt([.557,.416,.92],[1.193,.802,.81],.073);
-      beamAt([1.19,.8,.817],[1.424,.131,.169],.073);
-    } else if(kind==="service") {
-      for(let i=0;i<6;i++) {
-        const panel=box(g,.517,.144+i*.094,.829+i*.012,1.044,.103,.118,R41.housing,0);
-        panel.rotation.set(.218+i*.094,.402,-.113+.062*i);
-      }
-      beamAt([1.185,.118,.009],[.956,.832,.651],.084,R41.grey);
-    }
-  }
-}
-function fragments(kind,bake) {
-  if (!pieces.has(kind)) {
-    const rim=new THREE.Group(), door=new THREE.Group(), strut=new THREE.Group(), rubble=new THREE.Group();
-    const paint=siding.has(kind) ? R41.housing : R41.grey;
-    tornSheet(rim,paint);
-    box(door,0,0,0,.824,.101,1.365,paint,.041);
-    box(door,0,.048,.067,.659,.061,.924,RIM,0);
-    for(let i=0;i<5;i++) box(door,0,.077,.412-i*.132,i%2 ? .584 : .572,.066,.128,STEEL,0).rotation.x=.31;
-    box(door,.289,.066,-.552,.168,.049,.067,SIGNAL,0);
-    const ends=[[-.166,.049,-.997],[.011,.021,-.41],[0,0,.917]];
-    pipe(strut,ends,.089,STEEL);
-    for(const z of [-.377,.487]) cylinder(strut,0,.017,z,.114,.106,LID,8).rotation.x=Math.PI/2;
-    for(let i=0;i<32;i++) {
-      const a=i*2.401,r=.298*Math.sqrt(i);
-      broken(rubble,Math.sin(a)*r,Math.cos(a)*r*.781,.63-.013*i,i,i%3 ? i%2 ? BASE : RIM : paint);
-    }
-    for(let j=0;j<3;j++)
-      beam(rubble,[-1.1,.032,-.47+j*.421],[.476+j*.336,.183,.79-j*.48],.103,j ? STEEL : paint,0);
-    foldedFrame(rubble,kind);
-    pieces.set(kind,[rim,door,strut,rubble].map(part=>bake(part,1)));
-  }
-  return pieces.get(kind);
-}
+const leaves=new WeakMap();
 
 export function failingBuilding(body,spec,floor,bake) {
-  const {kind,w,d,height,breakable}=spec;
-  const root=new THREE.Group(), scale=Math.min(1,Math.min(w,d)*.37);
+  const {w,breakable}=spec, root=new THREE.Group();
   root.position.copy(body.position);
   body.position.set(0,0,0);
   body.parent.add(root);
   root.add(body);
-  if(breakable?.collapse==="arm") return shearArm(root,body,w,floor);
-  const spill=sections.get(body.geometry)?.spill;
-  if(spill) return spillLoad(root,splitFrame(body),spill,spec,floor);
-  const [rim,door,strut,rubble]=fragments(kind,bake), paint=factoryFinish();
-  const pile=mesh(rubble,paint,root);
-  pile.visible=false;
-  pile.scale.set(Math.min(3.93,w*.323),scale*Math.min(1.4,.752+.085*height),Math.min(3.13,d*.397));
-  const parts=[], scraps=new THREE.Group();
-  const fold=breakFrame(body,spec,pile,scraps,parts);
-  const frame=new FrameFailure(spec), bed=pile.position.y;
-  // The building's roof buckles, then the hatch and pipe are thrown
-  // outwards. Pin each landing to its actual grade across a sloping yard.
-  // At range keep the low rubble and the original barracks door.
-  // Loose struts and rims should not cost five draws per ruined bay.
-  const detail=createModelLod([scraps,new THREE.Group()],[0,62]);
-  detail.visible=false;
-  root.add(detail);
-  function add(geometry,x,y,z,at,yaw,flight) {
-    if(kind==="booth") return;
-    // Start under the cladding. An opaque spare hatch on the outside
-    // changes the silhouette before the roof has even taken the hit.
-    const piece=mesh(geometry,paint,scraps,[x*.66,y,z*.61]);
-    piece.scale.setScalar(scale);
-    if (geometry===door || geometry===strut) piece.rotation.x=Math.PI/2;
-    const chip=new WreckPart(piece,{at,rotation:[.071,yaw,.048],flight,turns:flight>.79 ? 1 : 0});
-    // The first joint tears loose at once, other fasteners give way
-    // when that side of the span stops supporting the deck.
-    chip.delay=x<0 ? frame.release*.57 : Math.max(0,frame.hit-.684);
-    parts.push(chip);
-  }
-  const eave=kind==="inspection"?AERIAL_BASE:height;
-  add(rim,-w*.478,eave*.574,d*.328,[-w*.587,.097,d*.395],1.85,.782);
-  if(!breakable?.door && kind!=="guardDeck" && kind!=="inspection")
-    add(door,w*.223,Math.min(height*.467,1.87),d*.421,[w*.308,.064,d*.434+.346],-.353,.59);
-  add(strut,w*.472,eave*.479,-d*.458,[w*.507,.083,-d*.628],.761,.716);
-  if(w*d>27) {
-    add(rim,w*.22,eave*.56,d*.503,[.165,.18,d*.633],-.868,.787);
-    add(strut,-w*.459,eave*.484,-d*.492,[-w*.519,.132,-d*.49],-.344,.677);
-  }
-  let side, strength;
-  if(breakable?.door) {
+  if(breakable.collapse==="arm") return shearArm(root,body,w,floor);
+  const shell=sections.get(body.geometry);
+  if(shell?.spill) return spillLoad(root,splitFrame(body),shell.spill,spec,floor);
+  if(!shell) throw new Error("No structural sections for "+spec.kind);
+  const {whole}=splitFrame(body);
+  const pad=shell.pad && mesh(shell.pad,body.material,root);
+  if(pad) pad.visible=false;
+  const frame=root.fracture=new FrameFailure(root,spec,floor,body.material);
+  for(const panel of shell.panels) frame.add(null,panel);
+  if(breakable.door) {
     const {u,v}=breakable.door, leaf=doorway(bake,body,breakable.door);
     root.doorway=new THREE.Vector3(u,1.02,v);
-    root.openDoor=seconds=>!side && leaf.start(seconds);
+    root.openDoor=seconds=>!frame.started && leaf.start(seconds);
     root.advanceDoor=leaf.step;
     root.add(leaf.node);
-    parts.push(new WreckPart(leaf.node,{at:[u+.342,.154,v+.538],rotation:[-1.569,-.401,.007],flight:.691,turns:0}));
+    const geo=leaf.node.geometry;
+    if(!leaves.has(geo)) leaves.set(geo,panelShape(geo,"leaf"));
+    frame.add(leaf.node,leaves.get(geo));
   }
-  root.fallApart=(sign,pressure=0)=>{
-    if (side) return false;
-    side=sign;
-    strength=Math.min(2.01,.315+.079*Math.sqrt(w*d)+.044*height+.034*pressure);
-    detail.visible=true;
-    for (const part of parts) {
-      if(kind==="booth") rearLanding(part,spec,floor);
-      else part.at[2]+=side*Math.min(d*.059,.39);
-      part.node.visible=!part.delay;
-    }
+  root.fallApart=(side,impact)=>{
+    if(frame.started) return false;
+    whole.visible=false;
+    if(pad) pad.visible=true;
+    frame.start(side,impact);
     return true;
   };
-  root.advanceFall=(dt,view)=>{
-    const moving=frame.advance(dt,view,root,side,strength);
-    const {age,hit,last}=frame;
-    pile.visible=age>hit-.19;
-    if(fold) fold(frame,side);
-    else {
-      frame.carry(body,side);
-      body.position.y-=(height+1)*THREE.MathUtils.smoothstep(age,hit,last);
-      body.visible=age<last;
-      body.updateMatrix();
-    }
-    for(const part of parts) {
-      const t=age-(part.delay??0);
-      if(t<0) continue;
-      part.node.visible=true;
-      part.pose(t,root,floor);
-    }
-    if(pile.visible) {
-      const u=THREE.MathUtils.smoothstep(age,hit-.19,last);
-      pile.position.y=bed-.811*(1-u)+.062*Math.sin(u*Math.PI);
-      pile.updateMatrix();
-    }
-    return moving;
-  };
+  root.advanceFall=(dt,view)=>frame.draw(dt,view);
   return root;
 }

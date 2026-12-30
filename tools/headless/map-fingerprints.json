@@ -1,10 +1,10 @@
 {
  "shoulder-random": {
   "seed": 3,
-  "hash": -1376085309,
-  "colliders": 1364,
-  "meshes": 8083,
-  "vertices": 31951399,
-  "positions": -220187
+  "hash": 1248904672,
+  "colliders": 1366,
+  "meshes": 6793,
+  "vertices": 30323170,
+  "positions": -107126
  }
 }

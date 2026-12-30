@@ -344,21 +344,24 @@ export class PuffBlastFX {
   }
   marks(b, round) {
     const t = b.age, at = this.position.copy(b.at), u = waveAge(b);
-    if (!round && u >= 0 && u < 1) {
+    const high = !b.weight && b.at.y - b.groundY > .5;
+    if (!high && !round && u >= 0 && u < 1) {
       at.y = b.groundY + .06 + .12 * b.weight;
       const radius = (b.weight ? b.reach : b.size * 1.9) * waveFront(u);
       this.rings.add(at, b.tilt, this.scale.setScalar(radius), u < .4 ? ink.cream : ink.glow,
         (b.weight ? .25 + .31 * b.yield : .79) * (1 - u) ** 1.4);
       if (b.yield > .5 && !b.only && !b.shared) pressureMist(this, b, u, radius);
     }
-    at.copy(b.at).y = b.groundY;
-    this.scorch.stamp(at, b.mark, WHITE, .72 * Math.min(1, t / .08, (b.stain - t) / (SCORCH.fadeFor + .92*b.weight)), b.scorchTurn);
-    const cool = round ? 0.42 : SCORCH.cool;
-    if (t < cool) {
-      // The broad flash recedes into the scorch as the ground glow fades.
-      const spill = b.weight && !round ? 1 - THREE.MathUtils.smoothstep(t, .28, .45) : 1;
-      this.hot.stamp(at, b.mark * (.8 + .9 * b.weight * spill), ink.orange,
-        (1 - t / cool) ** 1.4 * (b.weight ? .17 + 1.16 * Math.max(0, 1 - t / .28) : 1), b.hotTurn);
+    if (!high) {
+      at.copy(b.at).y = b.groundY;
+      this.scorch.stamp(at, b.mark, WHITE, .72 * Math.min(1, t / .08, (b.stain - t) / (SCORCH.fadeFor + .92*b.weight)), b.scorchTurn);
+      const cool = round ? 0.42 : SCORCH.cool;
+      if (t < cool) {
+        // The broad flash recedes into the scorch as the ground glow fades.
+        const spill = b.weight && !round ? 1 - THREE.MathUtils.smoothstep(t, .28, .45) : 1;
+        this.hot.stamp(at, b.mark * (.8 + .9 * b.weight * spill), ink.orange,
+          (1 - t / cool) ** 1.4 * (b.weight ? .17 + 1.16 * Math.max(0, 1 - t / .28) : 1), b.hotTurn);
+      }
     }
     // Keep a brief spark where each tracer meets the ground.
     if (round && t < 0.14) {

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { fillModelSlots } from "../../engine/world/model-slots.js";
 import { attachOutlines } from "../../engine/render/actors/outline.js";
+import { dropHeight } from "../../content/combat/support-pod.js";
+export { dropHeight };
 import { HELLPOD } from "../../content/fx/hellpod.js";
 
 // A delivery pod's body (content/fx/hellpod.js, reinforce-pod.js: a fridge):
@@ -25,13 +27,6 @@ export function podHeight(look, descent, t) {
   if (lead > 0 && u <= 0) h -= breath.squash * Math.sin(Math.PI / 2 * lead / breath.lead);
   if (u > 0) h += pop.stretch * Math.exp(-pop.decay * u) * Math.sin(pop.rate * u) - breath.squash * Math.exp(-2 * pop.decay * u);
   return h;
-}
-// Keep the ordinary supply arc. The extra height of a reinforcement
-// starts with some downward speed, then dives steeply through the last trees.
-export function dropHeight(descent, extraHeight = 0) {
-  const u = 1 - descent, u2 = u * u;
-  const u4 = u2 * u2;
-  return 32 * (1 - u2) + extraHeight * (.45 * descent + .55 * (1 - u4 * u4));
 }
 // size, then the height times h and the width 1/sqrt(h) (its volume kept).
 export function squash(object, size, h) {

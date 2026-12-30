@@ -28,7 +28,7 @@ globalThis.Image ??= class { addEventListener() {} removeEventListener() {} };
 const webFetch = globalThis.fetch;
 globalThis.fetch = async (request, options) => {
   const url = String(request?.url ?? request);
-  return url.startsWith("file:") ? new Response(fs.readFileSync(new URL(url))) : webFetch(request, options);
+  return url.startsWith("file:") ? new globalThis.Response(fs.readFileSync(new URL(url))) : webFetch(request, options);
 };
 // GLB props stay empty groups (see above); their failed loads are not errors here.
 process.on("unhandledRejection", () => {});
@@ -273,11 +273,47 @@ export function coplanarFaces(root) {
 // Check the actual textured batches even for buildings omitted by a seed.
 // The moving door and the folded metal in a wreck draw independently.
 const { fortification } = await import("../../dist/js/view/world/geometry/props.js");
+
+// A taller roof must still seat on both faces and both returns. Check
+// actual painted geometry, including the inside of the roller head.
+function joints(building,kind,w,d,h) {
+  building.updateMatrixWorld(true);
+  const meshes=building.getObjectsByProperty("isMesh",true).filter(m=>shown(m));
+  const ray=new THREE.Raycaster();
+  const reaches=(x,y,z,dx,dz,limit)=>{
+    ray.set(new THREE.Vector3(x,y,z),new THREE.Vector3(dx,0,dz));
+    ray.far=limit;
+    return ray.intersectObjects(meshes,false).length>0;
+  };
+  const label=[kind,w,d,h].join(" ");
+  if(kind==="guardDeck") {
+    for(const s of [-1,1]) for(let y=2.13;y<h-.69;y+=.241)
+      assert.ok(reaches(1.739*s,y,2.1,0,-1,.6),label+" has an unbroken support at "+y);
+    return;
+  }
+  if(kind!=="barracks" && kind!=="service" && kind!=="booth") return;
+  for(const s of [-1,1]) for(const y of [h-.895,h-.953]) for(let i=-6;i<=6;i++) {
+    const u=i*(w-.721)/12, v=i*(d-.701)/12;
+    assert.ok(reaches(u,y,s*(d/2+1),0,-s,1.684),label+" open front or back");
+    assert.ok(reaches(s*(w/2+1),y,v,-s,0,1.684),label+" open side");
+  }
+  if(kind!=="barracks") return;
+  const n=w>11 ? 3:2, pitch=(w-2.774)/n;
+  for(let i=0;i<n;i++) for(const y of [1.106,1.733,2.481]) for(let j=0;j<12;j++) {
+    const u=.521+j*(pitch-.683)/11;
+    if(Math.abs(u-pitch*.5-.702)<.081) continue;
+    const x=-w*.5+.471+pitch*i+u;
+    assert.ok(!reaches(x,y,d/2+1,0,-1,1.72),label+" trim across throw opening");
+  }
+}
+
 const sizes = {
   barracks: [[8,4,4.05], [10,4,4.05], [10,6,4.05], [12,6,4.05],
-    [10,6,4.05,"kit"], [12,6,4.05,"kit"], [12,6,4.05,"mess"], [12,6,4.05,"galley"]],
-  service: [[8,4,4.9], [8,6,4.9], [10,6,4.9], [12,6,4.9], [8,6,4.9,"radio"], [10,6,4.9,"radio"]],
-  command: [[14,8,8.14]], forkRelay: [[4,4,11.28]], guardDeck: [[4,4,6.28]],
+    [10,6,4.05,"kit"], [12,6,4.05,"kit"], [12,6,4.05,"mess"], [12,6,4.05,"galley"],
+    [10,6,4.45,"kit"], [12,6,4.45,"kit"], [12,6,4.29,"mess"], [12,6,4.65,"galley"]],
+  service: [[8,4,4.9], [8,6,4.9], [10,6,4.9], [12,6,4.9], [8,6,4.9,"radio"], [10,6,4.9,"radio"],
+    [8,6,5.6], [10,6,5.6], [12,6,5.6]],
+  command: [[14,8,8.14]], forkRelay: [[4,4,11.28]], guardDeck: [[4,4,6.28],[4,4,8.6],[4,4,9.6]],
   inspection: [[8,6,16.2]], timberBay: [[6,2.24,2.21]], penstocks: [[6,2.4,2.45]], spools: [[6,2.1,2.25]],
   powerTrailer: [[4.4,2.18,2.44]], newsprint: [[6,2.13,2.28]],
   barrier: [[8,.54,1.23],[6,.54,1.23]], transfer: [[4,4,3.97]], derrick: [[4,4,5.04]],
@@ -300,6 +336,7 @@ for (const [kind, variants] of Object.entries(sizes)) for (const [w,d,height,roo
     assert.deepEqual(coplanarFaces(scene), [], label);
   };
   check("intact");
+  joints(building,kind,w,d,height);
   if (breakable.door) {
     building.openDoor(3);
     building.advanceDoor(.85);
@@ -317,6 +354,37 @@ for (const [kind, variants] of Object.entries(sizes)) for (const [w,d,height,roo
   for (const [x,z,w,y] of [[-3,0,8,0], [0,2,2,-.03], [0,4,2,0]])
     fortification(yard, { kind: "skid", x, z, w, d: 2, height: 2.17 }, y, () => 0);
   assert.deepEqual(coplanarFaces(yard), []);
+}
+
+// A generated field carries two objectives. Exercise all five shells,
+// including the folded counters and the moving equipment in its cradle.
+{
+  const { FIELD_JOBS } = await import("../../dist/js/content/campaign/field-jobs.js");
+  const { createRiverWaves } = await import("../../dist/js/view/world/river-water.js");
+  const { eldmart } = await import("../../dist/js/view/world/eldmart.js");
+  const { fieldStall: press, radioDesk: relay } = await import("../../dist/js/view/world/field-stalls.js");
+  const { millWorks: mill } = await import("../../dist/js/view/world/mill-waterworks.js");
+  const { statueWorkshop: statue } = await import("../../dist/js/view/world/statue-workshop.js");
+  for(const [id,build] of Object.entries({eldmart,press,relay,mill,statue})) {
+    const spec = FIELD_JOBS.find(job => job.id === id);
+    const [kind,x,z,w,d,height] = spec.site.blocks[0];
+    const scene = new THREE.Group();
+    const base = build(scene,{kind,x,z,w,d,height},0,spec.work.cargo??true,{x:0,z:0},
+      {h:()=>0,waves:createRiverWaves(),data:{animated:[]}});
+    assert.deepEqual(coplanarFaces(scene), [], id+" at rest");
+    if(id==="press") {
+      // The bundle goes all the way into the open throat of the pressure
+      // pipe. The mast is still solid on the courses above and below.
+      const { NEWS_TOWER:t } = await import("../../dist/js/content/campaign/field-jobs.js");
+      const steel=base.children.filter(o=>o.isMesh && shown(o));
+      const probe = new THREE.Raycaster();
+      probe.far=1.86;
+      for(const u of [-.611,0,.611]) for(const [y,solid] of [[.421,true],[.555,false],[.942,false],[1.441,true]]) {
+        probe.set(new THREE.Vector3(t.x+u,t.roof+y,t.z+1.911),new THREE.Vector3(0,0,-1));
+        assert.equal(probe.intersectObjects(steel,false).length>0,solid,"press intake "+u+","+y);
+      }
+    }
+  }
 }
 
 const only = process.argv[2];

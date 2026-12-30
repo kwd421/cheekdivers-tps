@@ -33,6 +33,7 @@ function pose(actor) {
   motion.duck = frame.duck; motion.flinch = frame.flinch; motion.locomotionWeight = frame.locomotionWeight;
   for (let k = 0; k < SWAY_KEYS.length; k++) motion[SWAY_KEYS[k]] = frame[SWAY_KEYS[k]];
   motion.gunYaw = frame.viewYaw - frame.yaw;
+  motion.gunPitch = frame.gunPitch;
   motion.direction.x = frame.direction.x; motion.direction.z = frame.direction.z;
   return motion;
 }

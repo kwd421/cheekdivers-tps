@@ -57,11 +57,13 @@ export class EnemyRangeAttack {
   inReach(player, sight, aiming = false) {
     const { enemy, area, spec, contact } = this, p = enemy.position;
     // Start at the authored distance. A visible target crossing that line
-    // during windup is still within the round's reach. Keep the minimum.
+    // during windup is still within the round's reach. A launcher may
+    // finish tracking closer in, up to its safe blast clearance.
     area.radius = aiming && spec.sight && spec.reach > spec.range ? spec.reach : spec.range;
     area.x = p.x; area.y = p.y; area.z = p.z;
     const q = player.position;
     const minimum = this.minimum;
+    minimum.radius = aiming ? spec.holdMin ?? spec.minRange : spec.minRange;
     minimum.x = p.x; minimum.y = p.y; minimum.z = p.z;
     if (spec.minRange && shapeOverlaps(minimum, q)) return false;
     if (!spec.dashSpeed) return shapeOverlaps(area, q);
@@ -129,6 +131,7 @@ export class EnemyRangeAttack {
     // would pin the operator against the controls without enabling a shot.
     if (this.gun?.turret && enemy.canSee && spec.minRange && !spec.backOff && !spec.melee &&
         shapeOverlaps(Object.assign(this.minimum, p), q)) return true;
+    if (this.gun?.mount?.blocked || this.gun?.mount?.crowded) return false;
     const walks = spec.moveDuringCooldown && this.cooldown > EPSILON &&
       !(Math.hypot(q.x - p.x, q.z - p.z) <= spec.standoff);
     return this.active || this.winding > 0 || this.strike || this.staggered > 0 || enemy.committedAttack?.() === "melee" || this.inMelee(q) ||
@@ -144,7 +147,10 @@ export class EnemyRangeAttack {
       const clearance = enemy.navigator.radius + .02;
       goal = this.retreat.copy(goal).lerp(p, clearance / Math.max(clearance, groundDistance(p, goal)));
     }
-    if (spec.backOff && shapeOverlaps(Object.assign(this.retreatArea, p), q)) {
+    const mount = this.gun?.mount;
+    if (enemy.canSee && (mount?.blocked || mount?.crowded)) {
+      goal = mount.reposition(this.retreat, q, spec.minRange);
+    } else if (spec.backOff && shapeOverlaps(Object.assign(this.retreatArea, p), q)) {
       const yaw = p.x !== q.x || p.z !== q.z ? Math.atan2(p.x - q.x, p.z - q.z) : enemy.yaw + Math.PI;
       goal = this.retreat.set(q.x + Math.sin(yaw) * (spec.minRange + .5), p.y, q.z + Math.cos(yaw) * (spec.minRange + .5));
     }
@@ -166,7 +172,7 @@ export class EnemyRangeAttack {
     return this.active && !enemy.canSee && enemy.profile.trace?.lastKnown && enemy.lastSeen
       ? enemy.lastSeen : player.position;
   }
-  turnGun(dt, player) {
+  turnGun(dt, player, ai) {
     const { enemy, gun, center: p } = this;
     if (this.settled) return;
     // Track and fire from the gun's pivot, even across the hull.
@@ -178,11 +184,14 @@ export class EnemyRangeAttack {
     }
     const target = this.confirmed(player) ? this.aimAt(player) :
       gun.turret && enemy.profile.trace?.lastKnown && enemy.state === "combat" && !enemy.combatSearching && enemy.combatTarget;
+    const height = target && target === player?.position && player.equipmentAim ? player.equipmentAim.y :
+      (target?.rootY ?? target?.y ?? 0) + ballisticsOf(ai.map).aimHeight;
     gun.advance(dt, target ? Math.atan2(target.x - p.x, target.z - p.z) : enemy.yaw,
-      !this.active && !this.preparing);
+      !this.active && !this.preparing, target, height, ai.sight);
   }
   interrupted() {
     this.active = this.settled = this.preparing = false;
+    if (this.gun?.mount) this.gun.mount.crowded = false;
     this.winding = 0;
     this.enemy.aimTell = 0;
     this.strike = null;
@@ -243,7 +252,7 @@ export class EnemyRangeAttack {
   }
   update(dt, player, record, combat, melee = false) {
     const { spec, enemy } = this;
-    if (this.gun) this.turnGun(dt, player);
+    if (this.gun) this.turnGun(dt, player, combat.ai);
     this.preparing = false;
     enemy.aimTell = 0;
     if (spec.dashSpeed) {
@@ -289,6 +298,12 @@ export class EnemyRangeAttack {
     const cooldown = this.cooldown;
     this.cooldown = Math.max(0, cooldown - dt);
     if (melee) return;
+    if (this.gun?.mount?.blocked) {
+      this.gun.mount.crowded = false;
+      this.active = this.settled = false;
+      record.aimTime = 0;
+      return;
+    }
     if (enemy.profile.requireVisualContact && (enemy.profile.rangeOnlyAfterContact ? !this.confirmed(player) :
         enemy.state !== "combat" || !enemy.hasFiringSight(player, combat.ai.sight))) {
       if (this.active) this.finish();
@@ -322,7 +337,7 @@ export class EnemyRangeAttack {
         if (record.aimTime + EPSILON < spec.windup) return;
         record.aimTime = 0;
       }
-      this.burst(dt, player, record, aimHeight);
+      this.burst(dt, player, record, aimHeight, combat);
     } else if (spec.kind === "throw") {
       if (spec.windup) {
         const p = enemy.position, q = player.position;
@@ -388,14 +403,26 @@ export class EnemyRangeAttack {
   takeAim(player, record, aimHeight) {
     const p = this.gun ? this.center : this.enemy.position, q = this.aimAt(player);
     this.bearing = this.gun?.yaw ?? Math.atan2(q.x - p.x, q.z - p.z);
+    if (this.gun?.mount) {
+      record.target.copy(this.gun.mount.end);
+      return;
+    }
     record.target.copy(q).y = q === player.position && player.equipmentAim ? player.equipmentAim.y : (q.rootY ?? q.y) + aimHeight;
     if (!this.gun) return;
     const away = Math.hypot(q.x - p.x, q.z - p.z);
     record.target.x = p.x + Math.sin(this.bearing) * away;
     record.target.z = p.z + Math.cos(this.bearing) * away;
   }
-  burst(dt, player, record, aimHeight) {
+  burst(dt, player, record, aimHeight, combat) {
     const { enemy, spec } = this;
+    if (!this.active) { record.allyBlockedTime = 0; record.pending.sampled = false; }
+    if (record.allyBlockedTime > 0 && !this.inRange(player, combat.ai.sight, true)) {
+      if (this.gun?.mount) this.gun.mount.crowded = false;
+      if (this.rounds) this.finish();
+      else this.active = this.settled = false;
+      record.allyBlockedTime = 0;
+      return;
+    }
     if (this.active) this.age += dt;
     else {
       this.active = true;
@@ -403,14 +430,30 @@ export class EnemyRangeAttack {
       if (!this.settled) this.takeAim(player, record, aimHeight);
     }
     if (spec.duration !== undefined && this.age + EPSILON >= spec.duration) return this.finish();
-    if (!spec.lockAim && !this.settled) this.takeAim(player, record, aimHeight);
+    if ((!spec.lockAim || !this.rounds) && !this.settled) this.takeAim(player, record, aimHeight);
     this.face(this.bearing);
     enemy.firingStance = true;
-    enemy.firePhase = "fire";
     const weapon = record.weapons[record.barrelIndex], runtime = weapon?.runtime;
     // Keep aiming during mechanical recovery. Empty pulls still reach the
     // shared dry-fire/reload path.
     if (runtime?.cooldown > 0 && !runtime.dry) return;
+    if (combat.enemyFire.blockedBurst(record)) {
+      enemy.waitingForAlly = true;
+      enemy.firePhase = "aim";
+      if (spec.tell || spec.glow) enemy.aimTell = 1;
+      record.allyBlockedTime += dt;
+      if (record.allyBlockedTime >= .65) {
+        if (this.gun?.mount) {
+          this.gun.mount.crowded = true;
+          enemy.firingStance = false;
+        }
+        else enemy.beginCrowdYield(record.target);
+      }
+      return;
+    }
+    record.allyBlockedTime = 0;
+    if (this.gun?.mount) this.gun.mount.crowded = false;
+    enemy.firePhase = "fire";
     if (enemy.character.fire(weapon) && ++this.rounds === spec.rounds) this.finish();
   }
   finish() {

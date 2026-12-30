@@ -126,18 +126,20 @@ test("the tank's barrel follows her through its glow: no line is fixed before th
   let line = null, glowing = 0, bearing = 0;
   const flight = sim.combat.shotResolution.flight, launch = flight.launch;
   flight.launch = function (shot, direction, pellet) {
+    // The offset ring can sit almost a metre behind the hull centre.
+    // Measure the line at the actual firing socket on that ring.
+    bearing = Math.atan2(p.x - shot.origin.x, p.z - shot.origin.z);
     line ??= Math.atan2(direction.x, direction.z);
     return launch.call(this, shot, direction, pellet);
   };
   // Once it glows she runs across its line at 4 m/s (slower than its turn at 20 m).
   for (let i = 0; i < 60 * 12 && line === null; i++) {
     if (tank.aimTell > 0) { glowing++; sim.player.place(p.x + 4 / 60, p.y, p.z); }
-    bearing = Math.atan2(p.x - tank.position.x, p.z - tank.position.z);
     sim.step(1 / 60);
   }
   assert.ok(glowing > 100, `it glowed ${glowing} frames before the shell`);
   const off = Math.abs(Math.atan2(Math.sin(line - bearing), Math.cos(line - bearing))) * 180 / Math.PI;
-  assert.ok(off < 2, `the shell left toward where she was then: ${off} degrees off`);
+  assert.ok(off < .05, `the shell left toward where she was then: ${off} degrees off`);
 });
 
 test("a Hulk's arm follows at 40 degrees a second through its 20 rounds", async t => {

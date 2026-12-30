@@ -364,3 +364,28 @@ test("a broadside leaves the rotating socket and reaches the original impact, ev
   assert.equal(events.records[0].values.mount,null);
   assert.equal(effect.mounted,false);
 });
+
+test("an exact round stays on its physical line even when the rig has moved or the shooter raised a gun", async t => {
+  const effects = await streaks({ seconds: 1/60, maxLength: 36 });
+  t.after(() => effects.dispose());
+  effects.size.exact = true;
+  const origin = new Vector3(.42, 2, -.3), direction = new Vector3(1, -.2, .5).normalize();
+  const muzzle = new Object3D();
+  muzzle.position.copy(origin).y -= .75;
+  for (const lifted of [false, true]) {
+    const projectile = { shot: { rules: {} }, position: origin.clone(), direction, speed: 34, travelled: 0,
+      lift: lifted ? .75 : 0, liftReach: lifted ? 10 : 0 };
+    effects.beginProjectileVisual(projectile, lifted ? null : muzzle);
+    const { line } = projectile.visual;
+    for (const travelled of [.01, .5, 1.5, 5, 8, 12]) {
+      projectile.travelled = travelled;
+      projectile.position.copy(origin).addScaledVector(direction, travelled);
+      effects.updateProjectileVisual(projectile);
+      assert.ok(line.visible);
+      const tip = new Vector3(0, line.scale.y/2, 0).applyQuaternion(line.quaternion).add(line.position);
+      const tail = new Vector3(0, -line.scale.y/2, 0).applyQuaternion(line.quaternion).add(line.position);
+      assert.ok(tip.distanceTo(projectile.position) < 1e-6);
+      assert.ok(tail.distanceTo(projectile.position.clone().addScaledVector(direction, -line.scale.y)) < 1e-6);
+    }
+  }
+});

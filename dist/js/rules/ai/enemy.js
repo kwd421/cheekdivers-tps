@@ -440,7 +440,10 @@ export class Enemy {
     input.stride = stride;
     input.direction.x = motion.x * Math.cos(yaw) - motion.z * Math.sin(yaw);
     input.direction.z = motion.x * Math.sin(yaw) + motion.z * Math.cos(yaw);
-    if (enemy.viewYaw !== undefined) input.gunYaw = angleDelta(yaw, enemy.viewYaw);
+    if (enemy.viewYaw !== undefined) {
+      input.gunYaw = angleDelta(yaw, enemy.viewYaw);
+      input.gunPitch = enemy.rangeAttack?.gun?.mount?.pitch ?? 0;
+    }
     this.setPose(enemy.threat.reacting ? "ready" : input.walking ? "walk"
       : enemy.state === "combat" || enemy.threat.cautious ? "ready" : "idle", enemy.phase, input);
   }

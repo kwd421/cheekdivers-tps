@@ -142,13 +142,13 @@ export function nearestStock(cargo,taken,player,requireReach=false) {
 
 // The load stays on its owner until contact. A driver can move a truck
 // (or lose it) while a teammate is still swinging the bag.
-export function canHandOff(c,mode,p) {
+export function canHandOff(c,mode,p,started=false) {
   const i=mode.playerIndex ?? 0, actor=mode.players[i];
-  if (!c.loads[i] || actor.dead || actor.extracted || actor.downed || actor.rolling ||
-      actor.vehicle || actor.inventoryOpen) return false;
-  if (c.loads[i]&c.saved) return shapeOverlaps(c.warp,p);
+  if (!c.loads[i] || actor.dead || actor.extracted || actor.downed || actor.vehicle ||
+      (!started && (actor.rolling || actor.inventoryOpen))) return false;
+  if (c.loads[i]&c.saved) return started || shapeOverlaps(c.warp,p);
+  if (!c.escape) return started || shapeOverlaps(c.dock,p);
   if (!shapeOverlaps(c.dock,p)) return false;
-  if (!c.escape) return true;
   const v=mode.vehicles?.[c.truck];
   return !!v && !v.broken && vehicleHp(v)>0 && Math.abs(v.speed)<=1;
 }
@@ -218,6 +218,9 @@ export function moveCargo(runtime,w,p) {
     if (!canHandOff(c,mode,p)) return "";
     if (!mode.consume("KeyF")) return runtime.interactKey+" · "+c.send;
     runtime.begin(c.send,c.handoff.seconds,()=>deliver(runtime,w,i));
+    // Aim stays at release. A shove moves the operator, a truck driving
+    // away moves the receiver and must still invalidate the transfer.
+    if(c.escape) runtime.channel.releaseFrom={x:p.x,y:p.y,z:p.z};
     runtime.channel.handoff=c;
     return "";
   }

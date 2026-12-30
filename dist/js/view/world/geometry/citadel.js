@@ -70,6 +70,17 @@ export function shell(g, w, d, bottom, top, cut, paint, tuck = 0, height = 0, op
   return height ? facade(part, height, opening) : part;
 }
 
+// Separate the buried foundation from the raised service plinth.
+// Only the low casting stays behind after the machinery is gone.
+export function plinth(g,w,d,bottom,top,cut,taper,h,x=0) {
+  const step=h ? .219 : .244, inset=taper*(step-bottom)/(top-bottom);
+  const pad=shell(g,w,d,bottom,step,cut,BASE,inset,h);
+  pad.position.x=x;
+  pad.userData.footing=true;
+  const upper=shell(g,w-2*inset-.028,d-2*inset-.028,step,top,cut,BASE,taper-inset-.014,h);
+  upper.position.x=x;
+}
+
 // Extrude a folded section (z,y) the length of the ridge. Return the
 // lower lip under the gutter instead of letting two roof planes intersect.
 export function sheet(g,x,z,width,path,paint) {
@@ -95,7 +106,7 @@ export function alongWall(g,first,w,d) {
 // the Monatiom yard barriers. A protected strip lamp sits under a
 // service flange. Keep even the shortest exposed return panel finished.
 function barrierPost(g,x,t,h,outer) {
-  panel(g,x,-.612,0,.679,t,1.395,.105,BASE,.062);
+  plinth(g,.679,t,-.612,.783,.105,.062,0,x);
   panel(g,x,.727,0,.592,t-.025,.219,.087,STEEL,.037);
   panel(g,x,.875,0,.427,t-.072,h-.914,.069,PINE);
   panel(g,x,h-.292,0,.518,t-.023,.347,.087,RIM,.012);
@@ -164,8 +175,7 @@ export function curtain(g,w,h,d) {
     const x=(i+.5-.5*n)*span;
     // Leave dark joints between the covers and the boots. The lip
     // carries on over their ends but the inclined faces end separately.
-    const toe=panel(g,x,-1.234,0,span-.413,t,2.017,.13,BASE,.113);
-    facade(toe,h);
+    plinth(g,span-.413,t,-1.234,.783,.13,.113,h,x);
     panel(g,x,.719,0,span-.471,t-.178,.144,.087,RIM);
     if(h>=3) {
       const a=t/2-.088;
@@ -245,7 +255,7 @@ function gauge(g, x, y, z, yaw, r) {
 // over the service hatches sit just inside the bevel of the canopy.
 export function gatehouse(g,w,h,d) {
   const ledge = h-2.53;
-  shell(g,w,d,-1.6,1.2,.65,BASE,.14,h);
+  plinth(g,w,d,-1.6,1.2,.65,.14,h);
   shell(g,w-.2,d-.2,1.04,ledge-.28,.51,IVORY,0,h);
   shell(g,w-.06,d-.06,1.18,1.37,.54,TIP);
   shell(g,w+.08,d+.08,ledge-.44,ledge,.56,PINE);
@@ -298,7 +308,7 @@ export function gatehouse(g,w,h,d) {
 export function bastion(g,w,h,d,color) {
   const r=Math.min(w,d)*.5, tall=h>7;
   const drum=(a,b,rad,c,r2=rad)=>cylinder(g,0,(a+b)/2,0,rad,b-a,c,16,r2);
-  shell(g,w,d,-1.41,.94,.384,BASE,.07,h);
+  plinth(g,w,d,-1.41,.94,.384,.07,h);
   shell(g,w-.1,d-.1,.94,1.17,.56,RIB);
   drum(1.16,h-1.16,r*.899,tall?(color===LID?LID:JACKET):LID);
   for (const y of [1.37,h-1.3]) drum(y-.133,y+.133,r*.941,tall && color!==LID?RIB:TIP);
@@ -384,7 +394,7 @@ function flue(g,x,roof,top,tall){
 
 export function chimneys(g,w,h,d) {
   const roof = h*.58;
-  shell(g,w,d,-1.42,.89,.64,BASE,.15,h);
+  plinth(g,w,d,-1.42,.89,.64,.15,h);
   shell(g,w-.2,d-.2,.84,roof-2.86,.63,SIGNAL);
   shell(g,w+.11,d+.11,roof-3.44,roof-3.06,.71,TIP);
   shell(g,w-.04,d-.04,roof-3.04,roof-.98,.55,GLASS,0,h,[roof-3.04,roof-.98]);

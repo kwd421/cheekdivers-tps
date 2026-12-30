@@ -4,8 +4,8 @@
 import * as THREE from "three";
 import { box, cylinder, beam, mesh } from "../../../engine/world/geometry/primitives.js";
 import { material } from "../../../engine/world/materials.js";
-import { plate, panel, pipe, shell, sheet, standingSeam, alongWall } from "./citadel.js";
-import { INSET, RIM, SIGNAL, STEEL, IVORY, BASE, GLASS, LAMP, WARN, COIL, RIB,
+import { plate, panel, pipe, shell, sheet, standingSeam, alongWall, plinth } from "./citadel.js";
+import { INSET, RIM, SIGNAL, STEEL, IVORY, GLASS, LAMP, WARN, COIL, RIB,
   LID, TIP, DEEP, PLATE, YARD } from "./factory-paint.js";
 
 const RIGHT=Math.PI/2, {PINE,FLAX}=YARD;
@@ -344,7 +344,7 @@ export function hall(g,w,h,d) {
   const high=h>7, cab=high && l<8;
   const base=h-(cab ? 2.712 : high ? 1.814 : 1.27);
   const paint=high ? SIGNAL : IVORY;
-  shell(g,l,t,-1.33,.767,.379,BASE,.042,h);
+  plinth(g,l,t,-1.33,.767,.379,.042,h);
   shell(g,l-.218,t-.213,.696,base-.034,.333,paint,0,h);
   shell(g,l+.257,t+.193,base-.258,base+.019,.298,RIM);
   shell(g,l-.06,t-.058,.663,.816,.37,STEEL);

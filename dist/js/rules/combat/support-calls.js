@@ -232,11 +232,12 @@ export class SupportCalls {
       c.age += dt;
       const cast = CASTS[c.call.cast];
       cast.update(this, c);
-      if (!c.fired && c.age >= castLength(c.call)) {
+      const end=c.endAt ?? castLength(c.call);
+      if (!c.fired && c.age >= end) {
         c.fired = true;
         cast.fire(this, c);
       }
-      if (c.age >= castLength(c.call) + AFTER_SECONDS) this.casts.splice(i, 1);
+      if (c.age >= end + AFTER_SECONDS) this.casts.splice(i, 1);
     }
     // A fleet stays until it has warped out after its cast (or its beacon
     // is gone uncast); out: seconds since the cast's last hit.

@@ -5,7 +5,7 @@ import { glowing } from "../../engine/core/bloom-pipeline.js";
 import { canvasTexture } from "../../engine/world/materials.js";
 import { fillModelSlots } from "../../engine/world/model-slots.js";
 import { MeshEffectBatch, RibbonEffectBatch } from "../../engine/render/effect-batch.js";
-import { planeAt } from "../../rules/combat/flyover-cast.js";
+import { planeAt, flyoverShotAt } from "../../rules/combat/flyover-cast.js";
 import { SkyLine } from "./sky-line.js";
 import { createGunFlash } from "../fx/muzzle-flashes.js";
 
@@ -153,10 +153,9 @@ export class FlyoverView {
     const group = new THREE.Group(), model = new THREE.Group();
     const spec = MODEL_PROPS[plane.model];
     group.userData.jets = spec?.jets ?? [];
-    group.userData.rack = spec?.rack;
-    if (spec?.muzzle) {
+    if (plane.muzzle) {
       const gun = group.userData.gun = createGunFlash();
-      gun.root.position.fromArray(spec.muzzle).multiplyScalar(plane.length);
+      gun.root.position.fromArray(plane.muzzle).multiplyScalar(plane.length);
       gun.setColors(["#ffae32", "#d6400c"]);
       gun.root.scale.setScalar(plane.length * .33);
       group.add(gun.root);
@@ -251,41 +250,20 @@ export class FlyoverView {
           this.lift(plane, call.run, age - shell.launch);
           continue;
         }
-        if (age < shell.launch || age >= shell.time) continue;
-        const u = (age - shell.launch) / (shell.time - shell.launch);
-        planeAt(c, shell.launch, from, attitude);
-        // The tracer starts at the muzzle's pose at release, even if the
-        // nose is already metres farther along by the next displayed frame.
-        const rack = plane.userData.rack;
-        if (gun || rack && shell.shot === "rocket") {
-          wing.setFromEuler(wakeRotation.set(attitude.pitch, attitude.yaw, attitude.roll, "YXZ"));
-          if (gun) head.copy(gun.root.position);
-          else head.set(Math.sign(shell.side ?? 0) * rack[0], rack[1], rack[2]).multiplyScalar(call.plane.length);
-          from.add(head.applyQuaternion(wing));
-        }
-        at.set(shell.at.x, shell.at.y, shell.at.z);
+        if (shell.fired || age < shell.launch || age >= shell.time) continue;
+        flyoverShotAt(c, shell, age, head, from, attitude);
         if (shell.shot === "bomb") {
           const mesh = this.bombs[bomb++];
           if (!mesh) continue;
-          // Inherit both velocity components. Drag lets the aircraft
-          // pull ahead while the bomb still lands on its assigned tick.
-          const duration = shell.time - shell.launch, dy = attitude.rise * duration;
-          const travel = (call.plane.path?.pass ?? call.plane.speed) * duration;
-          const drag = travel - (at.x - from.x) * c.dir.x - (at.z - from.z) * c.dir.z;
-          const fall = from.y + dy - at.y;
-          head.lerpVectors(from, at, u);
-          head.x += c.dir.x * drag * u * (1 - u);
-          head.z += c.dir.z * drag * u * (1 - u);
-          head.y = from.y + (dy - fall * u) * u;
           mesh.position.copy(head);
-          mesh.rotation.set(Math.atan2(2 * fall * u - dy, travel - 2 * drag * u), attitude.yaw, 0, "YXZ");
+          mesh.rotation.set(attitude.pitch, attitude.yaw, 0, "YXZ");
           mesh.visible = true;
           continue;
         }
         const line = this.streaks[streak++];
         if (!line) continue;
         const look = shell.shot === "rocket" ? ROCKET : ROUND, length = LOOK[shell.shot] ?? LOOK.round;
-        head.lerpVectors(from, at, u);
+        at.copy(shell.at);
         line.look(look);
         line.end.copy(head);
         const distance = head.distanceTo(from);

@@ -83,10 +83,15 @@ export class CoverView {
       this.graves.fadeAway(object, true, wreck.hold, null, null, wreck);
     } else object.visible = false;
   }
+  pressure(source,blast,launch) {
+    if(!this.falling?.size || blast.overhead) return;
+    for(const o of this.falling)
+      o.fracture?.strike(source,blast,launch);
+  }
   // The groan comes from the overloaded upper joint. Only a few chips
   // should have fallen from it before the building starts to drop.
-  strain(object,w,d,sill,side) {
-    const p=this.sound.at.set(-w*.34,sill*.81,side*d*.368).applyMatrix4(object.matrixWorld);
+  strain(object,w,d,sill,side,x=-w*.34,z=side*d*.368) {
+    const p=this.sound.at.set(x,sill,z).applyMatrix4(object.matrixWorld);
     this.audio?.cue?.("plant:strain",this.sound);
     this.fx?.vent?.(this.contact.set(0,0,0).applyMatrix4(object.matrixWorld),w,d);
     this.particles?.fragments(p,5,this.mapRoot.userData.groundSurfaceHeight?.(p.x,p.z)??object.position.y);
@@ -107,6 +112,17 @@ export class CoverView {
     this.audio?.cue?.("plant:settle",this.sound);
     this.particles?.fragments(p,4,p.y);
     this.strike(p,power*.61);
+  }
+  punch(point,power) {
+    // Impact is at the puncture. Save the broad ground cloud for the
+    // first heavy sheet to hit the slab.
+    this.strike(point,power*.74);
+    if(!this.particles) return;
+    for(let i=0; i<7; i++) {
+      const a=i*2.39996;
+      this.particles.crush?.(point,Math.cos(a),Math.sin(a),power*.69,0);
+    }
+    this.particles.fragments(point,12,this.mapRoot.userData.groundSurfaceHeight?.(point.x,point.z)??point.y);
   }
   // Hit the ground at the actual lip of the falling panel.
   land(object, span, z, wire, power=0, x=0) {

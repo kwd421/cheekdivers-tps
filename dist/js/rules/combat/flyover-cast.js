@@ -2,6 +2,7 @@ import { random as simulationRandom } from "../simulation/context.js";
 import { surfaceTilt } from "../../engine/physics-vehicle.js";
 import { smooth } from "../../engine/lib/math/scalar.js";
 import { Vec3 } from "../../engine/lib/math/vec3.js";
+import { closestBodyPoint } from "../../engine/collision.js";
 import { shapeOverlaps } from "../../engine/areas.js";
 import { takeCallVehicle } from "./support-cover.js";
 import { readySentry } from "./support-sentries.js";
@@ -63,6 +64,36 @@ export function planeAt(c, t, out, attitude = null) {
   }
   return out;
 }
+// A single trajectory for swept contacts, tracers and bomb attitude.
+// Release is at the banked muzzle or hardpoint, in local Z, X, Y order.
+export function flyoverShotAt(c, shell, age, out, from, attitude) {
+  const { plane } = c.call, { at, launch, time, shot } = shell;
+  const duration = time - launch, u = Math.min(1, Math.max(0, (age - launch) / duration));
+  planeAt(c, launch, from, attitude);
+  const mount = shot === "round" ? plane.muzzle : shot === "rocket" ? plane.rack : null;
+  if (mount) {
+    const { yaw, pitch, roll } = attitude;
+    const x = mount[0] * (shot === "rocket" ? Math.sign(shell.side) : 1), y = mount[1], z = mount[2];
+    const across = x * Math.cos(roll) - y * Math.sin(roll), high = x * Math.sin(roll) + y * Math.cos(roll);
+    const along = z * Math.cos(pitch) + high * Math.sin(pitch);
+    from.x += (across * Math.cos(yaw) + along * Math.sin(yaw)) * plane.length;
+    from.z += (along * Math.cos(yaw) - across * Math.sin(yaw)) * plane.length;
+    from.y += (high * Math.cos(pitch) - z * Math.sin(pitch)) * plane.length;
+  }
+  out.copy(from).lerp(at, u);
+  if (shot === "bomb") {
+    const dy = attitude.rise * duration;
+    const travel = (plane.path?.pass ?? plane.speed) * duration;
+    const drag = travel - (at.x - from.x) * c.dir.x - (at.z - from.z) * c.dir.z;
+    const fall = from.y + dy - at.y;
+    out.x += c.dir.x * drag * u * (1 - u);
+    out.z += c.dir.z * drag * u * (1 - u);
+    out.y = from.y + (dy - fall * u) * u;
+    attitude.pitch = Math.atan2(2 * fall * u - dy, travel - 2 * drag * u);
+  }
+  return out;
+}
+
 // m along the course past the beacon t s into the cast. A plane that hovers
 // (plane.hover: { brake m, seconds }) slows evenly from its speed to a stop
 // over the beacon at `over`, stays there `seconds`, then speeds up evenly
@@ -98,6 +129,23 @@ const gone = ({ plane }) => plane.hover
   ? plane.over + plane.hover.seconds + 2 * plane.hover.brake / plane.speed + (plane.away - plane.hover.brake) / plane.speed
   : plane.over + plane.away / plane.speed;
 const point = new Vec3(), launchAt = new Vec3(), PASS_LEAD = 0.6;
+const tail = new Vec3(), release = {}, contact = { normal: new Vec3() };
+
+// Find the first surface *this step*. A wall destroyed by an earlier round
+// must not stop later rounds; the aircraft never precomputes a hit list.
+function reachesSurface(combat, c, shell) {
+  const start = Math.max(shell.launch, c.scanned ?? 0);
+  const end = Math.min(c.age, shell.time);
+  if (end <= start) return null;
+  flyoverShotAt(c, shell, end, point, launchAt, release);
+  if (start === shell.launch) tail.copy(launchAt);
+  else flyoverShotAt(c, shell, start, tail, launchAt, release);
+  const hit = combat.ai.sight.traceSolid(tail, point);
+  if (!hit) return null;
+  // Keep the centre on the exposed side of the impact face for LOS.
+  point.lerp(tail, Math.min(1, 1 - hit.t + .025 / Math.max(.025, tail.distanceTo(point))));
+  return hit.record;
+}
 
 export const FLYOVER = {
   length: call => gone(call),
@@ -165,15 +213,30 @@ export const FLYOVER = {
         const { x, z } = c.target.position;
         shell.at.set(x + c.dir.z * shell.side, combat.ai.world.floorAt(x, z).y, z - c.dir.x * shell.side);
       }
-      if (shell.fired || c.age < shell.time) continue;
+      if (shell.fired || c.age < shell.launch) continue;
+      const surface = !c.vehicle && reachesSurface(combat, c, shell);
+      if (!surface && c.age < shell.time) continue;
       shell.fired = true;
       // A dropped vehicle lands: its own body is not hurt by its landing.
-      combat.grenades.explode(point.set(shell.at.x, shell.at.y + 0.2, shell.at.z), shell.blast,
-        c.vehicle ? { ignore: c.vehicle.collider } : undefined);
-      if (run.direct && c.target?.alive && Math.hypot(c.target.position.x - shell.at.x, c.target.position.z - shell.at.z) <= run.direct.reach)
+      if (!surface) point.set(shell.at.x, shell.at.y + 0.2, shell.at.z);
+      else if (surface.kind === "terrain") point.y += .18;
+      let options;
+      if (c.vehicle) options = { ignore: c.vehicle.collider };
+      else if (surface && surface.w && surface.d) {
+        closestBodyPoint(surface, point, tail);
+        contact.normal.copy(point).sub(tail);
+        if (contact.normal.lengthSq() > 1e-9) {
+          contact.normal.normalize();
+          options = contact;
+        }
+      }
+      combat.grenades.explode(point, shell.blast, options);
+      if (run.direct && c.target?.alive && (!surface || surface.kind === "terrain") &&
+          point.distanceTo(c.target.position) <= run.direct.reach + .02)
         combat.damage.deal({ target: c.target, raw: run.direct.damage, tier: run.direct.tier, source: combat.player,
           sourceId: combat.player.eventActor ?? "player", from: planeAt(c, shell.launch, launchAt), normal: { x: 0, y: 1, z: 0 } });
     }
+    c.scanned = c.age;
     if (c.vehicle) carryVehicle(support, c, c.shells[0], planeAt(c, Math.min(c.age, c.shells[0].launch), launchAt));
     // Its rounds heard as one gun run (run.gun: cue "<call>:gun") as the first leaves the plane.
     if (run.gun && !c.gunHeard && c.age >= c.shells[0].launch) {

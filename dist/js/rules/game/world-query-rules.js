@@ -140,7 +140,7 @@ export class WorldQueryRules extends SpatialQuery {
     // The stand test's numbers in one record (double fields, written in
     // place): passed to its per-record checks instead of as arguments, which
     // a call that is not inlined boxes (~0.9 KB of garbage a test).
-    this.standProbe = { x: 0.5, z: 0.5, radius: 0.5, height: 0.5, floorY: 0.5, canOpenDoors: false };
+    this.standProbe = { x: 0.5, z: 0.5, radius: 0.5, height: 0.5, floorY: 0.5, canOpenDoors: false, ignore: null };
     // The raid's physics world (rules/game/raid-physics.js) once it is built:
     // bodies are then asked of it ("move" query); until then of the cells.
     this.physics = null;
@@ -203,7 +203,7 @@ export class WorldQueryRules extends SpatialQuery {
     }
   }
   // bodyClear: the caller already found no body here at this radius and floor.
-  canStand(x, z, radius = 0.42, height = 1.91, { canOpenDoors = false, floorSample = null, altitude, bodyClear = false } = NO_STAND_OPTIONS) {
+  canStand(x, z, radius = 0.42, height = 1.91, { canOpenDoors = false, floorSample = null, altitude, bodyClear = false, ignore = null } = NO_STAND_OPTIONS) {
     const floor = floorSample ?? this.movementFloor(x, z, altitude, this.standFloor);
     if (!floor.walkable) return false;
     if (altitude === undefined && !floor.surface) {
@@ -218,10 +218,11 @@ export class WorldQueryRules extends SpatialQuery {
     const probe = this.standProbe;
     probe.x = x; probe.z = z; probe.radius = radius; probe.height = height; probe.floorY = floor.y;
     probe.canOpenDoors = canOpenDoors;
+    probe.ignore = ignore;
     if (bodyClear) return true;
     const hits = this.physics?.overlapUpright("move", x, z, radius, floor.y + 0.1, floor.y + height - 0.08, this.moveHits);
     if (hits) {
-      for (let i = 0; i < hits.length; i++) if (!this.opensFor(hits[i].record, probe)) return false;
+      for (let i = 0; i < hits.length; i++) if (hits[i].record !== ignore && !this.opensFor(hits[i].record, probe)) return false;
       return true;
     }
     if (this.anyStandBlocks(this.dynamic, probe)) return false;
@@ -244,7 +245,7 @@ export class WorldQueryRules extends SpatialQuery {
   standBlocks(r, probe) {
     const floorY = probe.floorY;
     if (
-      r.disabled ||
+      r === probe.ignore || r.disabled ||
       r.trigger || // walked through (engine/collision.js)
       r.maxY < floorY + 0.1 ||
       r.minY > floorY + probe.height - 0.08
@@ -270,8 +271,8 @@ export class WorldQueryRules extends SpatialQuery {
     if (!floor.walkable || floor.y - oldY > 0.42 || oldY - floor.y > 0.62) return null;
     return this.footprintWalkable(x, z, radius, altitude, floor.y, 0.6) ? floor : null;
   }
-  findStandable(x, z, radius = 0.42, altitude, height) {
-    const options = altitude === undefined ? undefined : { canOpenDoors: false, floorSample: null, altitude };
+  findStandable(x, z, radius = 0.42, altitude, height, ignore = null) {
+    const options = altitude === undefined && !ignore ? undefined : { canOpenDoors: false, floorSample: null, altitude, ignore };
     if (this.canStand(x, z, radius, height, options)) return { x, z, y: this.movementFloor(x, z, altitude).y };
     for (let d = 0.6; d <= 14; d += 0.6)
       for (let i = 0; i < Math.ceil(d * 10); i++) {

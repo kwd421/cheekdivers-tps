@@ -47,7 +47,6 @@ export const BASE_PACK = {
     "mission.missing": "필요 물품 없음",
     "mission.transmitted": "송신 완료 · 기록 챙겨 귀환",
     "mission.record": "중계 기록 장치",
-    "mission.cancelled": "작업 중단",
     "mission.prepared": "{name} 준비 완료",
     "mission.primary": "주 목표",
     "mission.fieldGoal": "작전 자료 송신",

@@ -1,3 +1,4 @@
+import { batchFractures, plungerHalf } from "../world/geometry/frame-failure.js";
 import { PhysicsWorld, physicsLoaded } from "../../engine/physics.js";
 import { CHIBI_RAGDOLL } from "../../content/anim/chibi-ragdoll.js";
 import { HULLS } from "../../content/world/collider-hulls.js";
@@ -25,7 +26,12 @@ export class Ragdolls {
     this.map = map;
     this.physics = null;
     this.pools = new Map();
+    // Build the debris batch before visibility binds the camera cutaways.
+    this.structures = [];
+    map.root?.traverse(o=>{ if(o.fracture) this.structures.push(o.fracture); });
+    batchFractures(map.root,this.structures);
     this.live = [];
+    this.falling = new Set();
     this.alpha = 1;
     this.lag = 0;
     this.steps = 0;
@@ -42,10 +48,16 @@ export class Ragdolls {
   // the raid is not the first step ever run. A world that cannot be built
   // leaves every body its fall clip.
   prepare() {
-    if (this.physics || !physicsLoaded() || !ragdollLooks.size) return;
+    if (this.physics || !physicsLoaded()) return;
     const { query, map } = this, looks = [...ragdollLooks];
     // A look's rig may name its own pool size (a rigid fall, rigid-fall.js).
-    const bodies = looks.reduce((n, [, rig]) => n + rig.count * (rig.pool ?? CHIBI_RAGDOLL.pool), 0);
+    const structures=this.structures;
+    const count=structures.reduce((n,f)=>n+f.panels.length,0);
+    if(!count && !looks.length) return;
+    // Four operators may each call supplies and a support weapon while
+    // debris from the first wave still rests on their pods.
+    const drops=Math.min(structures.length,8);
+    const bodies = count + drops + looks.reduce((n, [, rig]) => n + rig.count * (rig.pool ?? CHIBI_RAGDOLL.pool), 0);
     try {
       this.physics = new PhysicsWorld({ records: query.records, moving: query.dynamic, roofs: query.space?.roofs ?? [], hulls: HULLS,
         map: { width: map.width, depth: map.depth, height: map.height || query.space.height } }, { queries: {}, ragdollBodies: bodies });
@@ -59,6 +71,22 @@ export class Ragdolls {
         for (let i = 0; i < n; i++) { frames[i * 7] = out.length * 3; frames[i * 7 + 1] = -100 - i; frames[i * 7 + 6] = 1; }
         out.push(ragdolls.take(pool, frames, still));
       }
+      // Repeated shells share shape settings. Only active debris takes a step.
+      const shapes=new Map();
+      for(const f of structures) for(const part of f.panels) {
+        if(!shapes.has(part.plan)) shapes.set(part.plan,[]);
+        shapes.get(part.plan).push(part);
+      }
+      for(const [plan,list] of shapes) {
+        const pool=ragdolls.reserve(plan,list.length);
+        for(const panel of list) panel.pool=pool;
+      }
+      // Keep the pod solid on the way down and while its roof settles.
+      if(drops) {
+        const box={center:[0,0,0],half:plungerHalf};
+        this.drops=ragdolls.reserve({parts:[{parent:-1,at:box.center,q:[0,0,0,1],shape:{box},density:750}]},drops);
+      }
+      for(const f of structures) f.stage=this;
       this.physics.simulate(1 / 60);
       for (const handle of out) ragdolls.release(handle);
     } catch (error) {
@@ -138,14 +166,16 @@ export class Ragdolls {
   }
 
   fixedUpdate(step) {
-    if (!this.live.length) { this.idle = true; return; }
+    if (!this.live.length && !this.falling.size) { this.idle = true; return; }
     const { ragdolls } = this.physics;
     // After steps without a ragdoll, doors and cars jump to where they are
     // (not swept there in one step, shoving whatever lies in between).
     this.catchUp();
     if (this.idle) this.physics.syncMoving(true, step);
     this.idle = false;
+    for (const f of this.falling) f.before(step);
     this.physics.simulate(step);
+    for (const f of this.falling) f.after(step);
     this.step = step;
     this.steps++;
     for (let i = this.live.length - 1; i >= 0; i--) {
@@ -191,6 +221,7 @@ export class Ragdolls {
   onDestroy() {
     for (const entry of this.live.splice(0)) entry.body.rest(entry.current);
     this.physics?.dispose();
+    this.falling.clear();
     this.physics = null;
     this.pools.clear();
     if (ragdollStage.current === this) ragdollStage.current = null;

@@ -6,7 +6,7 @@ import { blastDamage } from "../../dist/js/rules/simulation/grenade-rules.js";
 import { CASTS, castLength } from "../../dist/js/rules/combat/call-casts.js";
 import { planeAt } from "../../dist/js/rules/combat/flyover-cast.js";
 import { FIELD_FACTIONS } from "../../dist/js/content/maps/mapgen/factions/index.js";
-import { aimAt, dt, raid } from "./lib/field-raid.mjs";
+import { aimAt, dt, raid, types } from "./lib/field-raid.mjs";
 
 const { trooper } = FIELD_FACTIONS.machine.roles;
 const EAGLES = ["eagleStrafe", "eagleAirstrike", "eagleRockets"];
@@ -201,7 +201,7 @@ test("Eagle airstrike: a line of bombs across the throw", async t => {
   const bomb = planes.bombs[0], eps = 1e-5;
   for (const [i, shell] of cast.shells.entries()) {
     assert.ok(Math.abs(shell.time - (1.8 + (i * 6 - 15) / 45)) < 1e-6);
-    const c = { ...cast, shells: [shell], age: shell.launch };
+    const c = { ...cast, shells: [{ ...shell, fired: false }], age: shell.launch };
     planes.update([c], camera);
     assert.ok(bomb.visible && bomb.position.distanceTo(planeAt(c, c.age, new THREE.Vector3())) < 1e-6);
     c.age += eps;
@@ -210,6 +210,9 @@ test("Eagle airstrike: a line of bombs across the throw", async t => {
     c.age = shell.time - eps;
     planes.update([c], camera);
     assert.ok(bomb.position.distanceTo(shell.at) < .001, "reach the blast point");
+    c.shells[0].fired = true;
+    planes.update([c], camera);
+    assert.equal(bomb.visible, false, "an early impact ends the flight");
   }
 });
 
@@ -229,4 +232,28 @@ test("Eagles rearm together once every one is spent", async t => {
   assert.equal(support.rearming.size, 0);
   assert.deepEqual(EAGLES.map(kind => support.usesLeft(kind)), [4, 2, 3]);
   assert.ok(EAGLES.every(kind => support.ready(kind)));
+});
+
+test("a strafe cuts the exposed face, then continues downrange through the breach", async t=>{
+  const breakable={id:"shop",by:"blast",hp:510,collapse:"building"};
+  const sim=await raid(t,{id:"shoulder-random",players:[{},{},{},{}],colliders:[
+    {kind:"wall",x:0,z:14,w:12,d:6,height:5.6,breakable}
+  ]});
+  assert.equal(sim.combat.supportCalls.cast("eagleStrafe",{x:0,z:19}),1);
+  const hits=[],breaks=[];
+  for(let i=0;i<126;i++) {
+    const frame=sim.step(dt);
+    for(const {a,d} of types(frame,"grenade.explode")) hits.push({y:a.y,z:a.z,normal:{...d},t:(i+1)*dt});
+    for(const e of types(frame,"cover.hide")) breaks.push(e.d);
+  }
+  assert.equal(breaks.length,1);
+  assert.equal(hits.length,CALLS.eagleStrafe.run.count);
+  const [first,second,after]=hits;
+  assert.ok(first.y>1 && first.y<5.6 && Math.abs(first.z-11)<.065);
+  assert.ok(first.normal.z<-.99999);
+  assert.ok(second.z>11 && second.z<17 && Math.abs(second.y-5.6)<.065);
+  assert.ok(second.normal.y>.99999);
+  assert.ok(first.t<=1 && second.t<1+50/24/55,"the roof burst precedes the scheduled ground impact");
+  assert.ok(breaks[0].pressure>0 && Math.abs(breaks[0].height-second.y)<.001);
+  assert.ok(after.z>19 && after.y<.25);
 });

@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { box, cylinder, facets, mesh } from "../../engine/world/geometry/primitives.js";
 import { material } from "../../engine/world/materials.js";
 import { mergeByMaterial, mergePainted } from "../../engine/render/model-lod.js";
+import { wheelPit, turbineLantern } from "./geometry/mill-stonework.js";
+import { intakePlant, shedFittings, roofTiles } from "./geometry/utility-houses.js";
 import { paddleCollars, powerHouse, sluiceWinch } from "./geometry/workshop-tools.js";
 import { waterWheel } from "./geometry/structures.js";
 import { MeshEffectBatch } from "../../engine/render/effect-batch.js";
@@ -10,7 +12,7 @@ import { glowing } from "../../engine/core/bloom-pipeline.js";
 import { handWheel } from "./field-stalls.js";
 import { MILL_DIAL } from "../../content/campaign/field-jobs.js";
 import { paintedParts, workGrip } from "./geometry/props.js";
-import { factoryFinish, INSET, STEEL, RED, FRAME, DEEP, IVORY, BASE, CAP, GLASS, PLATE, WARN, COIL, RIB, SIGNAL } from "./geometry/factory-paint.js";
+import { factoryFinish, INSET, STEEL, RED, FRAME, DEEP, BASE, CAP, GLASS, PLATE, WARN, COIL, RIB, SIGNAL } from "./geometry/factory-paint.js";
 
 // Field colours sampled from the supplied backgrounds 10, 11, 20, 23, 35
 // and 37. Kyarot's cane has a slanted cut and a leaf just below each joint.
@@ -149,6 +151,7 @@ function sluice(fixed, live, handles, x,z,side,bit,motion,sill=0) {
 // The reservoir spills through the raised gate. The separate penstock
 // carries the same head over the path to the wheel's bucket nozzles.
 function forebay(fixed) {
+  intakePlant(fixed);
   box(fixed,0,.53,-5.43,3.94,1.09,2.23,BASE,.042);
   box(fixed,0,1.73,-6.41,3.99,3.52,.26,COIL,.035);
   box(fixed,0,2.59,-4.86,3.63,1.78,.25,RIB,.026);
@@ -168,10 +171,9 @@ function forebay(fixed) {
 // Keep the masonry and the vanes within the original west shed.
 function station(fixed, live) {
   const g = part(fixed, -10.3, 0, -8);
-  box(g, 0, 1.51, -.47, 4.98, 3.02, 3.56, IVORY, 0);
-  box(g, 0, .29, -.47, 5.2, .59, 3.77, BASE, .05);
-  box(g, 0, .62, -.47, 5.24, .13, 3.81, CAP, 0);
-  box(g, 0, 2.93, -.47, 5.35, .26, 3.91, DEEP, 0);
+  wheelPit(g);
+  turbineLantern(g,ROOF);
+  box(g, 0, 2.93, -.538, 5.35, .26, 3.774, DEEP, 0);
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) {
       box(g, s * 2.42, 1.72, -.47 + t * 1.74, .23, 2.23, .26, FRAME, 0);
@@ -180,19 +182,13 @@ function station(fixed, live) {
     const end = part(g, 0, 3, -.47 + s * 1.79);
     if (s < 0) end.rotation.y = Math.PI;
     print(end, 0, SIGNAL, [[-2.54, 0], [2.54, 0], [0, 1.8]]);
-    box(end, 0, .78, .034, .17, 1.56, .16, FRAME, 0);
+    box(end, 0, .879, .034, .17, 1.362, .16, FRAME, 0);
     badge(end, 1, 0, .74, .145, .69);
     // Overlap the two eaves along the ridge, with one end proud of the other.
     const roof = part(g, s * 1.34, 3.93, -.43 + .018 * s);
     roof.rotation.z = -s * .576;
     box(roof, 0, 0, 0, 3.26, .19, 4.07, DEEP, 0);
-    for (let i = 0; i < 5; i++) {
-      const x = s * (.64 * i - 1.28);
-      box(roof, x, .108, 0, .631, .1, 4.04, ROOF, 0).rotation.z=-s*.076;
-      for(let k=-4;k<=4;k++)
-        cylinder(roof,x,.154,.431*k,.057,.665,k%3===0?RED:ROOF,8).rotation.z=HALF-s*.076;
-      box(roof, x + s * .28, .15, 0, .063, .07, 4.06, RED, 0);
-    }
+    roofTiles(roof,s,ROOF);
     box(roof, 0, -.013, 2.05, 3.23, .18, .09, "#e8d98c", 0);
     const side = part(g, s * 2.5, 1.8, -.47);
     side.rotation.y = s * HALF;
@@ -217,6 +213,7 @@ function station(fixed, live) {
   cylinder(g, feed, 1.59, 1.74, .251, 3.18, COIL, 12);
   for (const h of [.51, 1.03, 2.47, 2.99]) cylinder(g, feed, h, 1.74, .278, .095, SIGNAL, 12);
   powerHouse(g,feed);
+  shedFittings(g,feed);
   cylinder(g, .27,1.565,1.39,.28,.32,RIB,16).rotation.x=HALF;
   const wheel = waterWheel(live, -10.03, 1.565, -6.14);
   wheel.scale.setScalar(.535);
@@ -344,13 +341,14 @@ function powerLine(fixed,live) {
     box(fixed,-4.92,5.458,-6.2+s*.34,13.72,.14,.24,STEEL,.02);
   }
   for(const x of [-10.3,0]) {
-    const y=x ? 4.58 : 3.4, z=x ? -6.61 : -6.2;
-    box(fixed,x,(5.42+y)/2,z,.51,5.42-y,x ? 1.29 : .48,RIB,.032);
     box(fixed,x,5.37,-6.2,1.22,.23,1.01,SIGNAL,.03);
-    box(fixed,x,5.14,-5.928,.32,.27,.09,INSET,.024);
+    if(x===0) {
+      box(fixed,x,4.41,-6.2,.51,2.02,.48,RIB,.032);
+      box(fixed,x,5.14,-5.928,.32,.27,.09,INSET,.024);
+    }
   }
   for(let i=0;i<16;i++) box(fixed,-11.25+i*.84,5.71,-5.798,.75,.223,.04,INSET,0);
-  box(fixed,-10.3,3.095,-6.588,1.94,.175,.094,INSET,.023);
+  box(fixed,-10.3,3.095,-6.681,1.94,.175,.094,INSET,.023);
   for(let i=-1;i<=1;i++) box(fixed,MILL_DIAL.x+i*.129,1.49,-5.54,.108,.068,.024,STEEL,0);
   // The upper feeder is above the operator’s view once the handle lets go.
   // Put the three porcelain cut-outs on the flume too, at working height.
@@ -389,7 +387,7 @@ function powerLine(fixed,live) {
       light(-7.668+travel*.5,2.86,-5.923,travel,.045,.04,warm);
       if (lit<16) light(-7.668+travel,2.86,-5.91,.096,.115,.052,aqua);
     }
-    if(turn>=1) light(-10.3,3.095,-6.527,1.81,.11,.04,warm);
+    if(turn>=1) light(-10.3,3.095,-6.61,1.81,.11,.04,warm);
     if(turn>=1) for(const s of [-1,1]) for(let i=-1;i<=1;i++) {
       const x=-10.3+s*2.594, z=-8.47+i*.82;
       light(x,2.06,z,.024,.63,.6,pane);

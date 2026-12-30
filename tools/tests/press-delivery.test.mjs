@@ -2,7 +2,50 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import { NEWS_TOWER } from "../../dist/js/content/campaign/field-jobs.js";
-import { newspaperFan } from "../../dist/js/view/world/press-delivery.js";
+import { delivery, newspaperFan } from "../../dist/js/view/world/press-delivery.js";
+
+test("the moving stock and the public reel run on the same press, clear of the proof", () => {
+  const live=new THREE.Group(),fixed=new THREE.Group();
+  const paper=new THREE.MeshBasicMaterial(),label=new THREE.PlaneGeometry(1.209,.68);
+  const feed=delivery(fixed,live,paper,{x:0,z:2.22,y:.918},label);
+  const fly=live.children.find(m=>m.isInstancedMesh);
+  const roll=live.children.find(m=>m.position.y>3);
+  const web=live.children.find(m=>m.geometry.attributes.position.usage===THREE.DynamicDrawUsage);
+  assert.equal(fly.count,5);
+  assert.ok(roll && web);
+  const mm=new THREE.Matrix4(),pt=new THREE.Vector3(),last=new THREE.Matrix4();
+  const profile=roll.geometry.attributes.position;
+  let radius=0;
+  for(let i=0;i<profile.count;i++)
+    radius=Math.max(radius,Math.hypot(profile.getY(i),profile.getZ(i)));
+  assert.ok(roll.position.z-radius>1.943,"keep the press shoe clear during alignment");
+  for(const t of [.025,.08,.23,.53,.88]) {
+    const before=roll.scale.z;
+    feed(4,1,t,false);
+    assert.ok(roll.scale.z<before && web.visible);
+    const rim=roll.position.z+radius*roll.scale.z;
+    const {position}=web.geometry.attributes;
+    let leading=0;
+    for(let j=1;j<position.count;j++) if(position.getY(j)>position.getY(leading)) leading=j;
+    assert.ok(Math.abs(position.getY(leading)-roll.position.y)<.0001);
+    assert.ok(position.getZ(leading)>=rim && position.getZ(leading)<rim+.01,"the web follows the consumed stock");
+    for(let i=0;i<fly.count;i++){
+      fly.getMatrixAt(i,mm);
+      const spoke=fly.geometry.attributes.position;
+      for(let j=0;j<spoke.count;j++)
+        assert.ok(fly.boundingSphere.containsPoint(pt.fromBufferAttribute(spoke,j).applyMatrix4(mm)));
+    }
+    pt.setFromMatrixPosition(mm);
+    assert.ok(pt.x< -5 && pt.x> -8 && pt.y>1.3 && pt.z>2.4);
+    assert.ok(!mm.equals(last),"the roll visible from the street advances");
+    last.copy(mm);
+  }
+  feed(4,1,.96,false);
+  fly.getMatrixAt(4,last);
+  feed(4,1,1,true);
+  fly.getMatrixAt(4,mm);
+  assert.ok(mm.equals(last) && !web.visible,"both stop when the copies are bound");
+});
 
 test("the press covers the square and the approaches in one batch, even on a late join", () => {
   const parent=new THREE.Group(), live=new THREE.Group(), sheet=new THREE.PlaneGeometry();
@@ -60,6 +103,9 @@ test("the press covers the square and the approaches in one batch, even on a lat
       continue;
     }
     assert.ok(point.y>0 && point.y<.05);
+    assert.ok(point.z>4.68, "kept copies land in front of the press");
+    if (Math.abs(point.z-7)<1.7)
+      assert.ok(Math.abs(point.x-NEWS_TOWER.x)>2.92, "keep the console and proof clip clear");
     if(Math.abs(point.x-NEWS_TOWER.x)>2) sides.add(Math.sign(point.x-NEWS_TOWER.x));
   }
   assert.equal(sides.size,2);

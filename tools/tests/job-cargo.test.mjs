@@ -5,6 +5,7 @@ import { SHOULDER_GAME } from "../../dist/js/content/games/shoulder.js";
 import { VEHICLES } from "../../dist/js/content/world/vehicles.js";
 import { vehicleCollider, vehicleRecord } from "../../dist/js/rules/game/vehicle-drive.js";
 import { WorldQueryRules } from "../../dist/js/rules/game/world-query-rules.js";
+import { knockedDown } from "../../dist/js/rules/simulation/knock.js";
 import { createSimulation } from "../../dist/js/rules/simulation/create-simulation.js";
 import { createKitSession } from "../../dist/js/rules/simulation/kit-session.js";
 import { defaultLoadout } from "../../dist/js/rules/simulation/loadout.js";
@@ -87,22 +88,59 @@ test("paired rails admit simultaneous guest loads and report each carrier over t
   assert.equal(sounds.length,2);
 });
 
-test("last-frame interruption keeps the log, a fall or departure returns it for another carrier",async t=>{
-  const {sim,states,w,c,sounds,tick,press,frames}=await crew(t,"statue");
+for (const job of ["statue","press","eldmart"]) test(job+" E commits through movement, repeated input and a hit",async t=>{
+  const {states,w,c,sounds,tick,press,frames}=await crew(t,job);
+  const runner=states[3], {input,player}=runner;
+  // Start at the handover stage, as a carrier who already took one item.
+  w.progress=1;
+  c.taken=c.loads[3]=1;
+  input.keys.add("KeyD");
+  press(3,c.escape ? {...c.dock,z:c.dock.z-.58} : c.dock); tick();
+  assert.equal(runner.mission.channel?.handoff,c);
+  const {x,z}=player.position;
+  input.buttons.add(0);
+  input.pressed.add("KeyG");
+  input.clicks.push({button:0});
+  tick();
+  assert.equal(runner.combat.grenades.live.length,0);
+  assert.ok(!runner.combat.grenades.canThrow && !runner.combat.grenades.held);
+  input.pressed.add("KeyX");
+  input.pressed.add("Space");
+  input.pressed.add("Tab");
+  tick(frames-2);
+  assert.equal(c.saved,0);
+  assert.ok(Math.hypot(player.position.x-x,player.position.z-z)<.05);
+  input.pressed.add("KeyF");
+  runner.combat.vitals.hurt(3,false,null,true);
+  tick();
+  assert.equal(runner.mission.channel,null);
+  assert.equal(c.loads[3],0);
+  assert.equal(c.saved,1);
+  assert.ok(!player.vehicle);
+  tick(30);
+  assert.equal(sounds.filter(s=>s.name===c.depositCue).length,1);
+});
+
+test("a shield shove cannot recall a bag already thrown to the stationary truck",async t=>{
+  const {states,w,c,tick,press,frames}=await crew(t,"eldmart");
+  w.progress=1;
+  c.taken=c.loads[3]=1;
+  const {player,mission,combat}=states[3];
+  press(3,{...c.dock,z:c.dock.z-.58});
+  tick();
+  assert.equal(mission.channel?.handoff,c);
+  combat.vitals.hurt(20,false,null,true);
+  player.forced=knockedDown({x:0,z:-1},{knock:1.5});
+  tick(frames+2);
+  assert.ok(c.dock.z-player.position.z>1.72 && !player.downed);
+  assert.equal(c.saved,1);
+  assert.equal(c.loads[3],0);
+});
+
+test("a fall or departure before contact returns the load for another carrier",async t=>{
+  const {sim,states,c,sounds,tick,press,frames}=await crew(t,"statue");
   const runner=states[3];
   press(3,c.goods[0]); tick(30);
-  for (const stop of [()=>runner.input.keys.add("KeyD"),()=>runner.input.buttons.add(0),
-    ()=>runner.input.pressed.add("KeyX"),()=>runner.combat.vitals.hurt(3,false,null,true)]) {
-    press(3,c.dock); tick(frames);
-    assert.equal(runner.mission.channel?.handoff,c);
-    stop(); tick();
-    runner.input.keys.clear(); runner.input.buttons.clear();
-    assert.equal(runner.mission.channel,null);
-    assert.equal(c.loads[3],1);
-    assert.equal(c.saved|w.mask,0);
-    assert.deepEqual(sounds,[]);
-  }
-  tick(65);
   press(3,c.dock); tick(frames);
   runner.player.dead=true; tick();
   assert.equal(c.taken,0);

@@ -187,7 +187,7 @@ export const FIELD_FACTION_MACHINE = {
     scale: 10,
     // A separate crossing with the scouts overhead. No caller or drops.
     barracks: { cycle:10, waves:2, radius:48,
-      members:[...squad("signaller",1),...squad("shieldbearer",2),...squad("cannoneer",1)] },
+      members:[...squad("signaller",1),...squad("shieldbearer",1),...squad("trooper",1),...squad("cannoneer",1)] },
     groundEscort: Array(3).fill({ role: "groundDrone", profile: hound }),
     // User 2026-12-27: about twelve per field patrol. The signal goes
     // with one soldier. Keep the slower pair in the rear row.

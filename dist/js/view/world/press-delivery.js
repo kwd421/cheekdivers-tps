@@ -4,11 +4,23 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { smooth, random, lerp } from "../../engine/lib/math/scalar.js";
 import { NEWS_TOWER, PRESS_SECONDS } from "../../content/campaign/field-jobs.js";
 import { INSET, COIL, STEEL, EDGE, SIGNAL, WARN, IVORY, DEEP, factoryFinish } from "./geometry/factory-paint.js";
+import { deliveryHead } from "./geometry/utility-houses.js";
+import { SPINDLE, SUPPLY, bearing } from "./geometry/pressroom.js";
 import { sheet } from "./geometry/citadel.js";
 import { assembly } from "./geometry/props.js";
 
 const WHITE = "#fff7dc", HALF = Math.PI*.5;
 const COPIES = 432, LAYERS = 18, THICKNESS = .43/LAYERS;
+
+// The two low streams part around the dispatch desk. Sample the same
+// footprint for their resting height as for their path through the air.
+function aroundDesk(x,y,z,side) {
+  if(y>13.1 || z<2.786 || z>14.9 || side*x>4.47) return x;
+  const down=1-smooth(4.273,13.1,y);
+  const past=smooth(2.786,5.293,z)*(1-smooth(8.941,14.9,z));
+  const gap=3.027-side*x, push=.5*(gap+Math.hypot(gap,.647));
+  return x+side*push*down*past*(1-smooth(3.412,4.47,side*x));
+}
 
 // One batch for the aerial edition, the two roof rollers and street delivery.
 // The same bundle breaks up at three different distances. No per-copy bodies.
@@ -34,10 +46,14 @@ export function newspaperFan(parent,live,fold,print,ground,pitch,mouth) {
     const keep=street && i%12<2, proof=i===0;
     const dx=street ? side*(keep ? 2.55+5.21*rng() : 11.2*rng()-2) :
       roof ? side*(16.3*rng()-3.5) : reach*Math.sin(angle)+2.8;
-    const dz=street ? (keep ? 7.3+9*rng() : 14.8+9*rng()) :
+    // Near copies settle on the apron. The old low end fell behind
+    // the front windows when the slipstream curled back across the press.
+    const dz=street ? (keep ? 10.1+6.2*rng() : 14.8+9*rng()) :
       roof ? 11+16*rng() : reach*Math.cos(angle)+4.1;
     const distance=Math.hypot(dx-sx,dz-sz);
-    const floor=ground ? ground(parent.position.x+x+dx,parent.position.z+z+dz)-parent.position.y : 0;
+    const lane=street ? side : Math.sign(dx)||side;
+    const end=aroundDesk(dx,0,z+dz,lane);
+    const floor=ground ? ground(parent.position.x+x+end,parent.position.z+z+dz)-parent.position.y : 0;
     const n=street ? i : roof ? i-192 : i-288;
     const portion=(n+.31*rng())/(street ? 192 : roof ? 96 : 144);
     const at=proof ? stop-.44 : lerp(start,stop,portion);
@@ -46,7 +62,7 @@ export function newspaperFan(parent,live,fold,print,ground,pitch,mouth) {
     // Folded copies travel edge-to-edge until the slipstream separates them.
     const bank=street ? side*(.49+.73*Math.cos(portion*17)) : 0;
     return {sx,sy,sz,dx,dz,axis,angle,street,bank,at,duration,distance,floor,rise,
-      keep:keep && Math.abs(floor)<.14,proof,spin:rng()*2*Math.PI,
+      lane,near:keep,keep:keep && Math.abs(floor)<.14,proof,spin:rng()*2*Math.PI,
       size:(street ? .62 : roof ? .87 : 1.1)+.39*rng()};
   });
   return (time,kick)=>{
@@ -61,11 +77,14 @@ export function newspaperFan(parent,live,fold,print,ground,pitch,mouth) {
       const wave=Math.sin(spin), drift=peel*Math.sin(Math.PI*u)*(1-settle);
       const r=p.street ? 12.9*age : p.distance*spread, flap=peel*(1-settle);
       const px=p.sx+lerp(Math.sin(p.axis)*r,(p.dx-p.sx)*spread,peel)+drift*(1.24*wave-1.23);
-      const pz=p.sz+lerp(Math.cos(p.axis)*r,(p.dz-p.sz)*spread,peel)+drift*1.73*Math.cos(spin*.61);
+      // A short jet carries the sidewalk run over the press canopy.
+      const reach=p.near ? 1-(1-u)**9 : spread;
+      const pz=p.sz+lerp(Math.cos(p.axis)*r,(p.dz-p.sz)*reach,peel)+drift*(p.near?.58:1.73)*Math.cos(spin*.61);
       const y=lerp(p.sy+kick*(1-peel),p.floor+.03+.013*Math.sin(p.spin),fall)
         +lerp(p.street ? 4.32*age : p.rise*spread,p.rise*spread,peel)*(1-u)**3+.77*drift*wave;
       const fan=p.bank*smooth(.12,.48,age)*(1-smooth(.67,1.77,age));
-      pivot.position.set(x+px+1.48*fan,y+Math.abs(fan)*.91,z+pz);
+      const up=y+Math.abs(fan)*.91;
+      pivot.position.set(x+aroundDesk(px+1.48*fan,up,z+pz,p.lane),up,z+pz);
       const roll=p.spin<3.72 ? Math.PI*(smooth(.12,.37,u)+smooth(.62,.9,u)) : 0;
       pivot.rotation.set(-HALF+roll+(p.street ? .324 : Math.atan2(p.rise,p.distance))*(1-peel)+flap*(wave+.84*Math.cos(spin*.54)),
         lerp(p.axis,p.angle,peel)+p.spin*u*2*peel,flap*.76*Math.sin(spin*.82),"YXZ");
@@ -92,29 +111,36 @@ export function newspaperFan(parent,live,fold,print,ground,pitch,mouth) {
 }
 
 // Keep the load readable under the mast, including from the switch. Both
-// shutters are on one cross shaft. Nothing here takes over the camera.
+// shutters rise together, leaving the returning proof free to pitch up.
 export function streetDispatch(fixed,live) {
   const {x,z,dispatch,start,stop}=NEWS_TOWER;
-  const y=dispatch.y, lip=z+dispatch.z;
+  const y=dispatch.y, lip=z+dispatch.z, guide=lip-.439;
   const doors=new THREE.Group(), needle=new THREE.Group(), gauge=x+1.065;
   for (const side of [-1,1]) {
     const at=x+side*dispatch.x;
-    box(fixed,at,y,.566,2.085,1.62,.75,STEEL,.061);
-    box(fixed,at,y,.931,1.896,1.484,.114,IVORY,0);
-    box(fixed,at,y,.994,1.751,1.309,.094,INSET,0);
+    deliveryHead(fixed,at,y,lip-.518,false);
     for(const s of [-1,1]) {
-      cylinder(fixed,at,y+s*.427,lip-.01,.144,1.714,SIGNAL,12).rotation.z=HALF;
-      cylinder(fixed,at+s*.97,y-.293,.87,.062,1.558,SIGNAL,8);
-      box(fixed,at+s*.97,y-.493,.87,.194,1.277,.19,DEEP,0);
-      box(fixed,at+s*.97,y+.343,1.158,.107,.113,.119,EDGE,0);
+      const u=at+s*1.035;
+      // The lower loading tier crosses the guide just above the gate.
+      // Splice both channels behind the path of the lift forks.
+      for(const [lo,hi] of [[1.589,3.954],[4.393,6.049]]) {
+        box(fixed,u,(lo+hi)*.5,guide-.048,.112,hi-lo,.191,COIL,.018);
+        cylinder(fixed,u,(lo+hi)*.5,guide+.067,.049,hi-lo-.044,SIGNAL,8);
+      }
+      for(const v of [1.845,3.748,4.483,5.889]) {
+        sheet(fixed,u,guide,.148,[[-.557,v+.086],[-.083,v-.09],[.014,v+.047],
+          [-.037,v+.126],[-.459,v+.183]],STEEL);
+        cylinder(fixed,u,v,guide+.067,.064,.116,EDGE,8);
+      }
     }
-    box(fixed,at,y-.759,1.148,2.055,.108,.662,COIL,.018);
-    box(doors,at,-.639,.036,1.826,1.294,.129,DEEP,.03);
-    for (let i=0;i<3;i++) box(doors,at,-.32-.34*i,.104,1.722,.052,.044,SIGNAL,0);
-    box(doors,at,-1.287,.065,1.887,.117,.217,STEEL,0);
+    cylinder(doors,at,0,0,.068,1.913,EDGE,12).rotation.z=HALF;
+    sheet(doors,at,0,1.814,[[-.051,0],[-.049,-1.883],[.042,-1.893],
+      [.086,-1.736],[.082,-.132],[.048,-.014]],DEEP);
+    for (let i=0;i<4;i++) box(doors,at,-.37-.387*i,.094,1.721,.064,.052,SIGNAL,0);
+    box(doors,at,-1.883,.052,1.879,.094,.183,STEEL,0);
   }
-  const shutter=assembly(live,doors,1.34);
-  shutter.position.set(0,y+.643,lip+.172);
+  const shutter=assembly(live,doors,2.04);
+  shutter.position.set(0,y+1.012,guide);
   // The small proofing stand and a Bourdon pressure gauge sit on the desk.
   box(fixed,x-.55,2.64,7.31,1.644,.108,.285,STEEL,.012);
   box(fixed,x-.55,2.708,7.358,1.57,.061,.11,INSET,0);
@@ -130,6 +156,7 @@ export function streetDispatch(fixed,live) {
   box(needle,0,.109,0,.052,.426,.021,"#d24232",0);
   cylinder(needle,0,0,.012,.083,.049,INSET,12).rotation.x=HALF;
   const hand=assembly(live,needle);
+  hand.castShadow=false; // Keep the painted dial readable under the hood.
   hand.position.set(gauge,3.048,7.423);
   return (t,kick)=>{
     const load=.31*smooth(.12,1.14,t)+.27*smooth(1.18,2.55,t)+.42*smooth(2.88,4.04,t);
@@ -138,7 +165,8 @@ export function streetDispatch(fixed,live) {
     const open=smooth(start-.18,start,t)-smooth(stop+.06,stop+.174,t);
     const rebound=smooth(stop+.174,stop+.238,t)-smooth(stop+.238,stop+.38,t);
     hand.rotation.z=2.26-pressure*(4.29+.124*Math.sin(t*41))-.16*snap-1.32*kick;
-    shutter.rotation.x=-.096*snap-1.715*open+1.12*kick-.128*rebound;
+    // The stops keep the shutter out of the rollers on rebound.
+    shutter.position.y=y+1.012+Math.max(0,.112*snap+2.074*open-.477*kick+.162*rebound);
   };
 }
 
@@ -163,54 +191,63 @@ export function leaves(bottom) {
 // converge under the former, then the cut copies fan out towards the tray.
 function rotary(fixed,live) {
   const end = new THREE.Group(), stock = new THREE.Group(), jaw = new THREE.Group();
-  cylinder(stock,0,0,0,.224,2.56,WHITE,24).rotation.z=HALF;
+  cylinder(stock,0,0,0,SUPPLY.radius,2.56,WHITE,24).rotation.z=HALF;
   for (const s of [-1,1]) {
     const x=1.96*s;
     box(fixed,x,2.274,1.868,.866,1.31,.21,INSET,.053);
     for (const y of [1.91,2.665]) {
       cylinder(fixed,x,y,2.003,.351,.145,STEEL,18).rotation.x=HALF;
       cylinder(fixed,x,y,2.082,.283,.042,COIL,18).rotation.x=HALF;
-      cylinder(fixed,x,y,2.164,.089,.138,SIGNAL,8).rotation.x=HALF;
+      cylinder(fixed,x,y,2.151,.056,.132,STEEL,10).rotation.x=HALF;
+      cylinder(fixed,x,y,2.209,.089,.042,SIGNAL,8).rotation.x=HALF;
     }
     for (const edge of [-1,1]) {
       // Return belts, brass seam and two bearing cheeks.
       box(fixed,x+.326*edge,2.299,2.003,.074,.766,.102,STEEL,0);
       const pin=s*(1.377+edge*.074);
-      cylinder(fixed,pin,3.009,1.965,.265,.096,STEEL,16).rotation.z=HALF;
+      bearing(fixed,s*(1.392+edge*.066));
       cylinder(stock,pin,0,0,.169,.129,DEEP,16).rotation.z=HALF;
     }
     if(s===1) for (let i=0;i<5;i++){
       const a=i*2*Math.PI/5;
       box(end,.171*Math.cos(a),.171*Math.sin(a),0,.224,.076,.067,i===0?WARN:SIGNAL,0).rotation.z=a;
     }
-    box(fixed,1.382*s,2.339,2.005,.128,1.624,.136,EDGE,.023);
+    box(fixed,1.382*s,2.249,2.042,.128,1.429,.136,EDGE,.023);
     beam(fixed,[s*1.317,2.493,2.109],[s*.667,1.59,2.287],.066,STEEL);
     beam(fixed,[s*1.35,2.544,2.052],[s*1.1,2.176,2.141],.108,SIGNAL);
     // Arms travel along the bearing blocks. Paper exits below the knife.
     box(jaw,.704*s,.059,0,.159,.244,.233,DEEP,.018);
     cylinder(jaw,.706*s,.063,.143,.068,.064,SIGNAL,8).rotation.x=HALF;
-    box(fixed,s*.79,1.594,2.236,.154,.633,.163,STEEL,.014);
-    box(fixed,s*.783,1.55,2.35,.074,.504,.089,INSET,0);
+    box(fixed,s*.79,1.683,2.236,.154,.453,.163,STEEL,.014);
+    box(fixed,s*.783,1.634,2.35,.074,.337,.089,INSET,0);
   }
   box(jaw,0,0,0,1.387,.093,.123,STEEL,.011);
   box(jaw,0,-.038,.069,1.31,.03,.019,EDGE,0);
   const blade=assembly(live,jaw), roll=assembly(live,stock);
-  roll.position.set(0,3.009,1.965);
+  roll.position.set(0,SUPPLY.y,SUPPLY.z);
   const drive=assembly(null,end);
-  const fly=new THREE.InstancedMesh(drive.geometry,factoryFinish(true),4);
+  const fly=new THREE.InstancedMesh(drive.geometry,factoryFinish(true),5);
   live.add(fly);
   fly.receiveShadow=true;
-  fly.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,2.28,2.166),2.42);
+  fly.boundingSphere=new THREE.Sphere(new THREE.Vector3(-2.371,2.271,2.337),4.91);
   return (sheets,crop,pressure) => {
     roll.rotation.x=sheets*.967;
     roll.scale.y=roll.scale.z=1-.27*sheets/COPIES;
     blade.position.set(0,1.63+.055*Math.sin(crop*2*Math.PI)-.105*pressure,2.395);
+    drive.scale.set(1.135,1.135,1);
     for(let j=0;j<4;j++) {
       drive.position.set(j%2?1.96:-1.96,j>1?2.665:1.91,2.149);
       drive.rotation.z=(j>1?1:-1)*sheets*.261799+j;
       drive.updateMatrix();
       fly.setMatrixAt(j,drive.matrix);
     }
+    // A larger take-up wheel rides the same paper count as the four
+    // fine pulleys. Let it coast with the final copies and stop on bind.
+    drive.position.set(...SPINDLE);
+    drive.scale.set(1.715,1.715,1);
+    drive.rotation.z=-sheets*.0386;
+    drive.updateMatrix();
+    fly.setMatrixAt(4,drive.matrix);
     fly.instanceMatrix.needsUpdate=true;
   };
 }
@@ -245,12 +282,13 @@ function newsStream(live, print, stack) {
     u=(tile%3+.004)/3; v=1-(Math.floor(tile/3)+.007)/4;
     if (running) {
       const advance=travel/5%1;
+      const tangent=SUPPLY.z+SUPPLY.radius*(1-.27*travel/COPIES)+.007;
       for (let k=0;k<2;k++) {
         const from=advance-k;
         for (let i=0;i<=ROWS;i++) {
           const t=Math.min(1,Math.max(0,from+i/ROWS));
           const taper=smooth(.31,1,t);
-          row(start,1.248-.62*taper,3.005-1.501*t,2.162+.169*taper+.03*Math.sin(t*Math.PI),
+          row(start,1.248-.62*taper,SUPPLY.y+(1.504-SUPPLY.y)*t,tangent+(2.331-tangent)*taper+.016*Math.sin(t*Math.PI),
             .14,t-from,0,.2484*taper);
           start+=2;
         }

@@ -122,6 +122,11 @@ export function blastPushScale(distance, blast, launch) {
   const edge = launch && blast.pushSpeed ? .25 * Math.min(1, launch.speed / blast.pushSpeed) : .25;
   return Math.max(edge, 1 - distance / blast.radius);
 }
+// Same pressure at the nearest surface for intact fittings and loose material.
+export function blastPressure(distance, blast, launch, reach=shockwaveRadius(blast,launch)) {
+  if (distance>=reach || blast.overhead) return 0;
+  return Math.sqrt(reach*(blast.pushSpeed??reach))*blastPushScale(distance,blast,launch);
+}
 // Damage stops at radius, even when pressure can still displace the target.
 export function blastDamage(distance, blast = GRENADE) {
   if (blast.innerRadius !== undefined && distance <= blast.innerRadius) return blast.innerDamage ?? blast.damage;

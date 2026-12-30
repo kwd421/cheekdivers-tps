@@ -3,6 +3,7 @@
 // once, after erosion, together with the smaller outposts and supply stops.
 import { N, MISSION_R, radial, mulberry32, clamp, lerp, smoothstep, edt, blur } from "./util.js";
 import { STAMP_CELL, visitParts } from "./stamps.js";
+import { gradePads } from "./site-pads.js";
 
 // Both objectives are independent, so either may be the first or last stop.
 export function travelLegs({D, E, O, plots}) {
@@ -93,31 +94,9 @@ function siteRelief(s, x0, y0, width, rows) {
     const lip=ch==="A"?1.42:ch==="J"||ch==="S"?-.72:ch==="l"?-.11:.5;
     pads.push({x,y,w:w+lip,d:d+lip,h:lift(x-cx,y-cy)});
   });
-  // Only open ground can carry a grade. A line of adjoining foundations
-  // consumes the entire run even if the first and last are far apart.
-  const gaps=pads.map(a=>pads.map(b=>.30*Math.hypot(
-    Math.max(0,Math.abs(a.x-b.x)-a.w-b.w),Math.max(0,Math.abs(a.y-b.y)-a.d-b.d)
-  )));
-  for(let k=0;k<pads.length;k++) for(const row of gaps)
-    for(let j=0;j<row.length;j++) row[j]=Math.min(row[j],row[k]+gaps[k][j]);
-  // Hold the mission floor fixed, then fit the other pads in plan order.
-  for(let i=1;i<pads.length;i++) for(let j=0;j<i;j++) {
-    const h=pads[j].h, gain=gaps[i][j];
-    pads[i].h=clamp(pads[i].h,h-gain,h+gain);
-  }
   for(let j=0;j<rows;j++) for(let i=0;i<width;i++)
     ground[j*width+i]=lift(i+.5-cx,j+.5-cy);
-  for(const {x,y,w,d,h} of pads) {
-    const left=Math.max(0,Math.floor(x-w-13)), right=Math.min(width,x+w+13);
-    for(let j=Math.max(0,Math.floor(y-d-13));j<Math.min(rows,y+d+13);j++) {
-      const v=Math.max(0,Math.abs(j+.5-y)-d);
-      for(let i=left;i<right;i++) {
-        const u=Math.max(0,Math.abs(i+.5-x)-w), r=.30*Math.sqrt(u*u+v*v);
-        const k=j*width+i;
-        ground[k]=clamp(ground[k],h-r,h+r);
-      }
-    }
-  }
+  gradePads(ground,width,rows,pads);
   return blur(ground,width,rows,1);
 }
 

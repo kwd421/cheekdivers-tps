@@ -125,7 +125,10 @@ export function applyCombatEvent(combat, record) {
       life.alpha = b; life.fixedStep = c;
       combat.grenades.view.draw(a, life, e.live); break;
     }
-    case "grenade.explode": combat.grenades.view.explode(a, b, c); break;
+    case "grenade.explode":
+      combat.cover?.view?.pressure?.(a,c,combat.damage?.staggerRule?.blast);
+      combat.grenades.view.explode(a,b,c,d);
+      break;
     case "fire.ignite": combat.grenades.fire.view.ignite(a, b.y, c); break;
     case "fire.sound": combat.grenades.fire.view.sound(a); break;
     case "fire.update": combat.grenades.fire.view.update(a, b); break;

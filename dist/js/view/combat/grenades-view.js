@@ -400,8 +400,8 @@ export class GrenadesView {
   }
   // blast: grenades.js's (radius, muffin, look; drawn: the radius it is
   // drawn to, none: radius; scorch: its mark's half width, m, none: the grenade's).
-  explode(center, floorY, blast = GRENADE) {
-    const normal = this.slope(center), radius = blast.drawn ?? blast.radius;
+  explode(center, floorY, blast = GRENADE, face) {
+    const normal = face ? slopeNormal.copy(face) : this.slope(center), radius = blast.drawn ?? blast.radius;
     // A light shell can hit a truck or wall metres above the ground.
     // Keep the flash on that surface and out of the ground decal pass.
     if (blast.look === "impact") {
@@ -412,8 +412,8 @@ export class GrenadesView {
       } else this.fx.impact(this.blastAt, radius, normal, floorY);
       return;
     }
-    const raised = blast.weight && center.y - floorY > .55;
-    const at = this.blastAt.set(center.x, raised ? center.y - .2 : floorY, center.z);
+    const raised = center.y - floorY > .55 && (face || blast.weight || blast.look === "round");
+    const at = this.blastAt.set(center.x, raised ? center.y - (face ? 0 : .2) : floorY, center.z);
     // A heavy landing (a support pod): dust along the ground, no fire or glow.
     if (blast.look === "dust") {
       this.fx.particles.dust(at, normal, blast.puffs);
@@ -423,6 +423,8 @@ export class GrenadesView {
     if (blast.look === "beam") this.beamFx.spawn(at, radius, false, normal, this.heightAt, BEAM_PARTS, blast.pace);
     else this.fx.spawn(at, radius, blast.muffin !== false, normal, floorY, blast.scorch, blast.look, blast.cookoff,
       blast.weight, shockwaveRadius(blast, rulesOf(this.combat.ai.map).hitStagger?.blast));
+    if (face) this.fx.particles.fragments(at, blast.look === "round" ? 3 : 7, floorY, normal);
+    if (raised && !blast.weight) return;
     const glow = this.glowPool.take();
     if (!glow) return;
     glow.at.set(center.x, floorY, center.z);

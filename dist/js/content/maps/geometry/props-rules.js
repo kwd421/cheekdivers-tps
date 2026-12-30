@@ -1,3 +1,10 @@
+// The open lights, their render meshes and the break seams share the
+// same parked sash, mullion pitch, sill and header.
+export function barrackOpening(w) {
+  const count=w>11?3:2;
+  return {left:-w/2+.471,pitch:(w-2.774)/count,count,sill:1.104,top:2.49,depth:.72};
+}
+
 // Field pieces and support calls use the same sandbag wall footprint.
 export const SANDBAG_WALL = Object.freeze({ w: 4.2, d: 0.8, height: 1 });
 

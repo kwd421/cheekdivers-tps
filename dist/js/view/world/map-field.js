@@ -12,10 +12,13 @@ import { bakeShoreHeights } from "../../engine/render/water/shore-heights.js";
 import { triangleSet } from "../game/roof-data.js";
 import { compileStaticWorld } from "./static-world.js";
 import { addGroundCover } from "./ground-cover.js";
-import { apronFloor, hardstand } from "./geometry/yard-paving.js";
+import { hardstand } from "./geometry/yard-paving.js";
+import { builtGround } from "../../content/maps/ground-cover-rules.js";
 import { modelProp } from "./model-props.js";
 import { random } from "../../engine/lib/math/scalar.js";
 import { walkHulls } from "../../engine/lib/geometry/hull-points.js";
+import { stationShell } from "./geometry/station-roofs.js";
+import { repairSolids } from "./geometry/repair-hull.js";
 import { pathMaterial, padMaterial, textured } from "../../engine/world/materials.js";
 import { box, bridge, terrain, ribbon, crate, fortification, formation, treeBatch, rock, rockBatch, sandbags, fence } from "./geometry.js";
 import { fieldWaterLevel, fieldWater, fieldHeight, fieldTrees, createFieldData, collidersRecords, levelled, lineLevel, stoneRecords, stoneFoot, stoneTall } from "../../content/maps/map-field-rules.js";
@@ -189,9 +192,7 @@ export function createField(value, { only } = {}) {
   const coast = waters.find(line => atSea(line) && levelled(line.p));
   // Top of the earth block at the field's sides, at least half a metre below the grid.
   const under = Math.min(-3, (T.heights?.values ?? []).reduce((low, y) => Math.min(low, y), 0) - 0.5);
-  const h = T.outskirts ? fieldHeight(T.heights, doc.width, doc.depth, water.bed, T.outskirts)
-    : fieldHeight(T.heights, doc.width, doc.depth, water.bed);
-  const apron=apronFloor(root,T.surfaces?.paving,h);
+  const h = fieldHeight(T.heights, doc.width, doc.depth, water.bed, T.outskirts ?? 0, T.resolution);
   const data = {
     root, buildings: [], mapDocument: doc,
     ...createFieldData(doc, h, water, { colliders, loot, exits: layout.exits, landmarks: layout.landmarks, patrols: layout.patrols }),
@@ -254,13 +255,14 @@ export function createField(value, { only } = {}) {
       const y = r.y ?? h(r.x, r.z), rng = random(Math.round(r.x * 31 + r.z * 17) + 7);
       if (r.kind === "woods") { colliders.push(...woods(r, rng)); return; }
       const look = BLOCK_LOOKS[r.kind] ?? BLOCK_LOOKS.wall;
-      const made = look.draw?.({ root, r, y, h:r.kind==="booth"?apron:h, rng, surfaces: T.surfaces, under, colliders, mission: doc.mission, waves, data });
+      const made = look.draw?.({ root, r, y, h, rng, surfaces: T.surfaces, under, colliders, mission: doc.mission, waves, data });
       if (made?.userData.workLive) (data.worksites ??= {})[r.kind] = made.userData;
       if (look.solid) {
         const [solid] = collidersRecords(r.x, r.z, r.w, r.d, r.height, look.solid, r.rotation || 0, y);
         if (look.solid === "fence") solid.occludes = false;
         if (r.breakable && made) {
           solid.breakable = r.breakable;
+          stationShell(solid,r.kind,r.room);
           made.userData.breakable = r.breakable.id;
           made.userData.destructible = true;
           // A fixed hideable uses its original instance matrix even after
@@ -268,6 +270,7 @@ export function createField(value, { only } = {}) {
           if (made.fallApart) made.userData.liveMatrix = true;
         }
         colliders.push(solid);
+        if (r.kind==="service" && r.w>=12) repairSolids(r,y,colliders);
       }
     },
     // A bridge where it stands, turned as placed, reaching dry ground on both
@@ -326,7 +329,8 @@ export function createField(value, { only } = {}) {
     const moisture = T.moisture && ((x, z) => gridHeight(T.moisture, doc.width, doc.depth, x, z) / 100);
     const ground = terrain(root, doc.width, doc.depth, h, T.color, T.seed, T.resolution, T.tile, T.paint, T.outskirts, moisture,
       T.surfaces && { ...T.surfaces, blocks: layout.blocks });
-    if (T.surfaces?.paving) hardstand(root,ground,T.surfaces.paving);
+    const { pavedAt, reserved } = builtGround(layout.blocks,T.surfaces?.paving);
+    if (T.surfaces?.paving) hardstand(root,root.userData.groundSurfaceHeight,T.surfaces.paving);
     if (T.farHills) farHills(root, T.farHills, T.color, coast?.p[0][2]);
     const painted = T.paint && readPaint(T.paint, doc.width, doc.depth);
     // Reuse the decoded cover mask. The draw layer asks only on a foot
@@ -336,6 +340,7 @@ export function createField(value, { only } = {}) {
       const steps = painted.tiles.map(tile => tile === yard || tile === bank || tile === trail ? "stepEarth" : "stepHard");
       data.stepAt = (x, z) => {
         if (water.shallowAt(x, z)) return "stepWater";
+        if (pavedAt(x,z)) return "stepHard";
         const tile = paintedAt(painted, doc.width, doc.depth, x, z);
         return tile ? steps[tile - 1] : "stepGrass";
       };
@@ -343,15 +348,6 @@ export function createField(value, { only } = {}) {
     if (painted) data.groundCoverHoles.push({ at: (x, z) => paintedAt(painted, doc.width, doc.depth, x, z) > 0 });
     box(root, 0, under - 5, 0, doc.width, 10, doc.depth, T.under, 0.3);
     if (doc.grass !== false) {
-      // Service sheds have no painted apron. Include the cabinet on the
-      // outside wall and the overhang of the flowers in the grass cutout.
-      for (const {kind,x,z,w,d,rotation=0} of layout.blocks) if (kind === "substation" || kind === "depot" ||
-          kind === "service" || kind === "booth" || kind === "barracks" || kind === "skid") {
-        const c=Math.abs(Math.cos(rotation)), s=Math.abs(Math.sin(rotation));
-        const pad=kind==="skid" ? .19 : kind==="depot" || kind==="substation" ? 1.16 : .8;
-        const dx=(w*c+d*s)*.5+pad, dz=(w*s+d*c)*.5+pad;
-        data.groundCoverHoles.push({ x0:x-dx, x1:x+dx, z0:z-dz, z1:z+dz });
-      }
       // Reserve a strip across the station front for both packs, including
       // the overhang of the flower clusters beside the walking surface.
       for (const { x, z, rotation } of doc.supplySites ?? []) {
@@ -360,7 +356,7 @@ export function createField(value, { only } = {}) {
         data.groundCoverHoles.push({ x0: x - dx, x1: x + dx, z0: z - dz, z1: z + dz });
       }
       const inset = (T.grassInset ?? 0) * 2;
-      addGroundCover({ ...data, ground: ground.geometry, width: data.width - inset, depth: data.depth - inset }, () => 1e9,
+      addGroundCover({ ...data, reserved, ground: ground.geometry, width: data.width - inset, depth: data.depth - inset }, () => 1e9,
         { distanceDetail: true, allSides: rulesOf(data).thirdPerson, moisture,
           growth: moisture && painted && T.surfaces && { paint: painted, surfaces: T.surfaces, blocks: layout.blocks } });
     }

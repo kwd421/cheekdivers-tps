@@ -74,7 +74,9 @@ async function yard(t,job,size,seed=3) {
 
 // The market is either the first or second site. Check both directions
 // through the bends, including a warp behind the truck as it leaves.
-for (const [job,size,seed] of [["eldmart",1,3],["eldmart",4,79],["press",2,3],["press",3,930],["press",2,120],["press",4,79]])
+for (const [job,size,seed] of [["eldmart",1,3],["eldmart",4,79],["press",2,3],["press",3,930],["press",2,120],["press",4,79],
+  // Crest followed by a steep bank, and a narrow compound with a turn before the rocks.
+  ["eldmart",3,23],["press",1,34]])
 test("drive through the generated "+job+" yard "+seed+" with "+size,async t=>{
   const {world,v,w,c,states,driver,tick,guide,view,board}=await yard(t,job,size,seed);
   const {x,y,z,radius}=c.dock;

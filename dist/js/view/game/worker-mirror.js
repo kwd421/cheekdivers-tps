@@ -71,7 +71,8 @@ export function createWorkerMirror({ target: m, setup, session, boot }) {
   setup.actors(m);
   const c = m.combat = { player, ai, session: boot.viewSession, input: m.commands[0], browserInput: m.input,
     eventObjects: new Map(), weapons: new Map(), vitals: {}, aim: {}, grenades: {}, box: {}, shield: {},
-    enemyFire: { records: [], byId: new Map(), pauseTriggers: () => command('combat.enemyFire.pauseTriggers') }, cover: {}, damage: {},
+    enemyFire: { records: [], byId: new Map(), pauseTriggers: () => command('combat.enemyFire.pauseTriggers') }, cover: {},
+    damage: { staggerRule: rulesOf(m.map).hitStagger ?? null },
     equipSlot: slot => command('combat.equipSlot', slot), useQuick: n => command('combat.useQuick', n),
     focusWeapon: () => c.eventObjects.get(c.focusWeaponId),
   };

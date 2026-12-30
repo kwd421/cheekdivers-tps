@@ -1,4 +1,6 @@
 import { segmentDistance } from "../../engine/lib/math/scalar.js";
+import { shapeOverlaps } from "../../engine/areas.js";
+import { SpatialGrid } from "../../engine/spatial-grid.js";
 
 // Where grass tufts grow on an outdoor map. Two kinds, as in the original's
 // meadows: a fringe along both sides of every path that hides the cut
@@ -16,6 +18,35 @@ export const GRASS = {
     return [r * Math.cos(angle), r * Math.sin(angle)];
   }) },
 };
+
+// The slabs and the actual turned footprints, including an open hall's
+// roof and separate machinery, occupy the same ground in both grass layers.
+// Scatter batches (trees and stones) describe a whole cell, not a floor.
+export function builtGround(blocks, yards) {
+  const grid = new SpatialGrid(GRASS.cell);
+  const reserve = (x, z, w, d, angle, paved) => {
+    const rect = { x, z, w, d, angle, paved };
+    // Include the full spread of the largest scaled cluster (under 4 m)
+    // when its centre falls across a grid line from the footprint.
+    grid.set(rect, x, z, Math.hypot(w,d) / 2 + GRASS.cell / 2);
+  };
+  for (const { kind, x, z, w, d, rotation = 0 } of blocks) {
+    if (kind === "woods" || kind === "stones" || kind === "cliff") continue;
+    reserve(x, z, w, d, rotation, false);
+  }
+  for (const yard of yards ?? []) for (const [x,z] of yard) reserve(x,z,2,2,0,true);
+  const cluster = { position:{ x:0, y:0, z:0 }, radius:0, height:0 };
+  function touches(x, z, radius, pavedOnly) {
+    cluster.position.x = x; cluster.position.z = z; cluster.radius = radius;
+    for (const rect of grid.at(x,z))
+      if ((!pavedOnly || rect.paved) && shapeOverlaps(rect,cluster)) return true;
+    return false;
+  }
+  return {
+    pavedAt: (x,z) => touches(x,z,0,true),
+    reserved: (x,z,radius) => touches(x,z,radius,false),
+  };
+}
 
 function roadIndex(paths, width, depth) {
   const columns = Math.ceil(width / GRASS.cell), rows = Math.ceil(depth / GRASS.cell),
@@ -121,7 +152,10 @@ export function groundCoverPlacements(data, riverX, rng) {
     data.buildings.some((b) => Math.abs(x - b.x) < b.w / 2 + GRASS.building && Math.abs(z - b.z) < b.d / 2 + GRASS.building);
   const add = (x, z, scale, species = null) => {
     const y = data.height(x, z), rotation = rng() * Math.PI * 2;
-    if (!data.moisture) return items.push({ x, z, y, scale, rotation });
+    if (!data.moisture) {
+      if (!data.reserved?.(x,z,.7*scale)) items.push({ x, z, y, scale, rotation });
+      return;
+    }
     // The local tangent keeps the blades rooted across a tuft on hillsides.
     const dx = data.height(x + .5, z) - data.height(x - .5, z);
     const dz = data.height(x, z + .5) - data.height(x, z - .5);
@@ -131,6 +165,9 @@ export function groundCoverPlacements(data, riverX, rng) {
     if (species === "bloom" && (wet < .32 || slope > .2)) return;
     const variant = species ? .82 * noise(x / 12 - 53, z / 12 + 6) + .18 * hash(x, z) : 0;
     scale *= .77 + .42 * wet - .45 * slope;
+    // The fan can grow off-centre and lean into the doorway. Check its
+    // final spread after scaling, not only the centre of the patch.
+    if (data.reserved?.(x,z,scale * (data.turf || species ? 1.3 : 1.65))) return;
     if (data.turf) {
       // A tangent can cross a step or a painted edge between its samples.
       // Check the actual roots of this patch in their final orientation.

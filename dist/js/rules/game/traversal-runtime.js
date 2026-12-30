@@ -63,6 +63,7 @@ export class TraversalRuntime {
     // A moving mechanism shows its own progress. Keep the cast bar clear
     // of the operator's hands. Cancellation still belongs to the mission.
     const working = this.mission.channel?.workPoint || this.mission.channel?.handoff;
+    player.operating = !!this.mission.channel && !this.mission.channel.exit;
     this.combat.channel = working ? null : this.mission.channel;
     const inventoryStep = this.inventory.update(dt);
     const inventoryPrompt = inventoryStep?.next ? (yield* inventoryStep) : inventoryStep;
@@ -159,10 +160,10 @@ export class TraversalRuntime {
     if (this.combat.emoteAt != null && (!input.active || input.uiBlocked || input.callHeld || input.pressed.size ||
         input.buttons.size || input.clicks.length || input.singleFire || passing || this.boarding || this.mission?.channel))
       this.combat.emoteAt = null;
-    // X: drop whatever the cast bar shows (treatment, reload, mission work).
+    // X puts down a manual tool. One-press actions finish their stroke.
     if (input.consume("KeyX")) {
       this.combat.cancelCast();
-      this.mission?.cancel?.();
+      if (!player.operating || working?.gesture) this.mission?.cancel?.();
     }
     if (input.consume("KeyO")) {
       gameView(this, "game.toggleHelp");

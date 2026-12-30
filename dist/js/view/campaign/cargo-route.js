@@ -58,9 +58,15 @@ export function cargoRoute(work,frame,p,route,vehicles) {
         const length=truck.spec.d;
         const exit=work.departure?.at(-1);
         let next=work.departure?.find(point=>point.z>truck.z+2 && Math.abs(point.x-truck.x)<length*3);
-        if(exit && !next && truck.z<exit.z+length*.5+1 && Math.abs(exit.x-truck.x)<length*3)
-          next=work.apron ??= {x:exit.x,z:exit.z+length+1};
-        if (!next && exit && c.turn && truck.z>=exit.z && truck.z<c.turn.z+length &&
+        // A cross lane may be further out than the gate. Keep the driver
+        // on the approach until there is a truck length left to turn.
+        if(exit && !next && Math.abs(exit.x-truck.x)<length*3) {
+          const z=c.turn?.z ?? exit.z+length+1;
+          const turnIn=z-exit.z<1.65*length ? exit.z : z-length*.82;
+          if(truck.z<(c.turn ? turnIn : exit.z+length*.5+1))
+            next=work.apron ??= {x:exit.x,z};
+        }
+        if (!next && exit && c.turn && truck.z>=exit.z && truck.z<c.turn.z+3*length &&
             Math.abs(truck.x-exit.x)<Math.abs(c.turn.x-exit.x)-length) next=c.turn;
         route.first=next ?? c.warp;
         work.haul=next ? "출구로 운전하기" : groundDistance(c.warp,truck)<c.escape.parking ?

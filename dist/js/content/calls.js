@@ -217,7 +217,7 @@ export const CALLS = Object.freeze({
   eagleStrafe: {
     label: "요격기 기총소사", symbol: "총", cast: "flyover", kind: "strike", mapOnly: true, group: "eagle",
     code: ["up", "right", "right"], callSeconds: 1.4, cooldown: 15, uses: 4,
-    plane: { model: "eagleInterceptor", length: 12, height: 12.5, speed: 55, over: 1, course: "along", away: 120,
+    plane: { model: "eagleInterceptor", muzzle: [0, .058, .445], length: 12, height: 12.5, speed: 55, over: 1, course: "along", away: 120,
       // Last shot at 1.809 s. Level out just after the burst, then bank.
       path: { pass: 105, trail: 66, low: 29, dive: .36, climb: 1.18, pullTime: .64,
         entry: 80, exit: 36, bend: 113, bank: 48, tip: [.499, .14, -.109] } },
@@ -246,7 +246,7 @@ export const CALLS = Object.freeze({
   eagleRockets: {
     label: "정찰기 로켓", symbol: "로", cast: "flyover", kind: "strike", mapOnly: true, group: "eagle",
     code: ["up", "right", "up", "left"], callSeconds: 2.4, cooldown: 15, uses: 3,
-    plane: { model: "eagleScout", length: 10, height: 24, speed: 50, over: 1.5, course: "along", away: 120,
+    plane: { model: "eagleScout", rack: [.237, .017, .034], length: 10, height: 24, speed: 50, over: 1.5, course: "along", away: 120,
       path: { pass: 75, low: -11, dive: .44, climb: 1.02, entry: 61, exit: -6, bend: 92, bank: 47, tip: [.423, .005, -.026] } },
     run: { pattern: "rockets", search: 15, volleys: 3, per: 2, gap: 0.25, range: 40, speed: 160, spread: 1.2,
       direct: { damage: 600, tier: 7, reach: 1.2 },

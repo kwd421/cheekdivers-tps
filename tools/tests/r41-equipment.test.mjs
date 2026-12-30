@@ -27,13 +27,13 @@ const point = (object, ...xyz) => object.localToWorld(new THREE.Vector3(...xyz))
 const same = (a, b, what) => assert.ok(a.distanceTo(b) < .001, what + " " + a.distanceTo(b));
 
 test("field equipment preloads distinct kits and reserves two barracks details", () => {
-  const members = ["signaller", "shieldbearer", "shieldbearer", "cannoneer"].map(unit =>
+  const members = ["signaller", "shieldbearer", "trooper", "cannoneer"].map(unit =>
     ({ role: "guard", profile: { ...unitRow(unit), unit } }));
   const map = { id: SHOULDER, patrols: [], patrolWaves: { ...patrolWaves, barracks: { members } } };
   const roster = fieldRoster(map);
   const gear = modelPreloads([], { patterns: false, weaponLooks: roster.weaponLooks });
   for (const id of ["r41Helios", "r41Bell", "r41Aegis"]) assert.ok(gear.includes(id));
-  for (const id of ["taidaCaller", "allet", "layze"]) assert.ok(roster.looks.has(id));
+  for (const id of ["taidaCaller", "allet", "taida", "layze"]) assert.ok(roster.looks.has(id));
   assert.ok(!gear.includes("r41Nova"), "Layze's other kit isn't on this roster");
   const size = map => {
     const pool = new SpawnModelPool(() => ({ appearance: () => ({}) }));

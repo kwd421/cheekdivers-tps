@@ -49,6 +49,7 @@ export const CASTS = {
         c.cargo.pending = false;
       }
       c.cargo.descent = Math.max(0, 1 - c.age / c.call.castSeconds);
+      if (c.cargo.breach) support.deliveries.hitRoof(c, support.combat);
     },
     fire(support, c) {
       support.deliveries.land(c.cargo, support.combat);

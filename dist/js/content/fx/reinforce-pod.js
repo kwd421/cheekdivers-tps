@@ -1,5 +1,5 @@
 import { HELLPOD } from "./hellpod.js";
-import { REINFORCE_DROP, REINFORCE_POD } from "../combat/support-pod.js";
+import { REINFORCE_DROP, REINFORCE_POD, APOSTLE_FALL } from "../combat/support-pod.js";
 
 // The reinforcement pod's look (content/calls.js `reinforce`; view
 // view/combat/support-deliveries-view.js): the supply pod's fridge without
@@ -25,7 +25,7 @@ export const POD_LOOKS = { supply: HELLPOD, reinforce: REINFORCE_LOOK };
 // and four trails in the dive clip. No frames or cut-outs go in the build.
 export const APOSTLE_LOOK = {
   seat: "launchSeat",
-  fall: { entry: 84, acceleration: 24, forward: 30 }, // m/s, m/s², m/s
+  fall: APOSTLE_FALL,
   rim: [0x603530, 0xc6a483, 0xd9bfa0],
   trails: [0xfdc467, 0x5b64fb, 0x62baf3, 0x8182f3],
 };

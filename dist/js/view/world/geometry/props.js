@@ -1,4 +1,4 @@
-import { foldedFace } from "./factory-weather.js";
+import { foldedFace, pressedFace } from "./factory-weather.js";
 import { transportCase, restockCase } from "./field-quarters.js";
 import { failingBuilding, bakeStructure } from "./field-wreck.js";
 import { TRIM } from "./fortifications.js";
@@ -197,6 +197,7 @@ export function paintedParts(g, height = 0) {
     const end=next+(index?.count??src.position.count);
     const finish = height ? finishOf(color) : 0, plate = part.userData.print;
     const folded=finish>=.875 && finish<=1.25 && part.geometry.type==="BoxGeometry";
+    const die=finish>=.875 && finish<=1.25 && part.geometry.type==="ExtrudeGeometry";
     const slab = finish === .25 && part.geometry.type === "ExtrudeGeometry";
     // Each band of glass has its own lintel, including the upper gallery.
     const glazing = finish>1.5 && finish<2.5;
@@ -222,6 +223,7 @@ export function paintedParts(g, height = 0) {
         uv.setXY(i, u - 64, y);
       } else if (glazing) uv.setXY(i,finish,(position.getY(i)-sill)/Math.max(.001,lintel-sill));
       else if (folded) foldedFace(uv,i,part.geometry,finish,y,corner);
+      else if (die) pressedFace(uv,i,part.geometry,finish,y,corner);
       else if (height) {
         const flatWall = slab && Math.max(Math.abs(normal.getX(i)), Math.abs(normal.getZ(i))) > .96;
         uv.setXY(i, flatWall ? 0 : finish, y);

@@ -215,14 +215,22 @@ function cargoGate(job, escape, grid, doc, field) {
   // If the warp lies behind the gate, the direct bearing goes back
   // through the garrison. Find a wide cross lane beyond the boom using
   // the same buffered vehicle grid. Leave the rock field intact.
-  if (job.warp && job.warp.z<exit.z) {
+  if (!job.warp) return false;
+  // Some exits also face a bank just beyond the apron, with the portal
+  // well off to one side. Point into the cross lane before that bank.
+  const back=job.warp.z<exit.z;
+  let bend=back;
+  for(let dz=7;dz<=24 && !bend;dz++) bend=!!blocked[cell(exit.x,exit.z+dz)];
+  if (bend) {
     const side=Math.sign(job.warp.x-exit.x) || 1;
     const edge=job.origin.x+side*(job.yard.w/2+6);
+    const reach=back ? Math.abs(edge-exit.x) : 18;
     let longest=14;
-    for(const depth of [12,10,14,9,15]) {
+    for(const depth of [12,10,14,9,15,7,6,5]) {
+      if (depth<9 && job.yard.turn) break;
       let run=0;
       const z=exit.z+depth;
-      while(run<Math.abs(edge-exit.x)) {
+      while(run<reach) {
         const k=cell(exit.x+side*run,z);
         if(blocked[k] || blocked[k+W] || blocked[k-W] || dist[k]<0) break;
         run++;
@@ -232,7 +240,7 @@ function cargoGate(job, escape, grid, doc, field) {
       job.yard.turn={x:exit.x+side*(run-2)-job.origin.x,z:z-job.origin.z};
     }
   }
-  return !!job.warp;
+  return true;
 }
 
 // Put supply packs on each leg with a clear approach to either pack.

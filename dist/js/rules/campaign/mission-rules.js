@@ -164,7 +164,6 @@ export const EXIT_ZONE = 1.14;
 export const PROMPT_RADIUS = 3.8;
 export const TRANSMIT_RADIUS = 3;
 export const FLOOR_GAP = 2;
-export const CHANNEL_DRIFT = 0.65;
 export const CHANNEL_SOUND_GAP = 1;
 export const EXTRACT_SECONDS = Object.freeze({
   free: 4, repair: 4, powered: 6, radio: 10, fuel: 6,

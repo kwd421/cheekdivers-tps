@@ -8,52 +8,120 @@ import { shell, sheet, panel, plate } from "./citadel.js";
 import { face, grille, hatch, inset, pressing, stud, RIGHT } from "./field-cladding.js";
 import { R41 as P } from "./garrison-paint.js";
 
-function stair(g,lower,upper,z,sign) {
-  const rise=(upper-lower)/10, span=.231;
-  for(let k=0;k<10;k++){
-    const x=(k-4.5)*sign*span,y=lower+(k+1)*rise;
-    box(g,x,y-.042,z,.239,.074,.782,P.grey,0);
-    box(g,x-sign*.093,y-.12,z,.043,.194,.75,P.armour,0);
-    if((k===0 && sign>0) || k===9 || k===5)
-      box(g,x,y+.322,z+.343,.042,.762,.052,P.hinge,0);
+const threshold=2.003, run=2.202;
+
+function stair(g,lower,upper,z,sign,last) {
+  const count=Math.ceil((upper-lower)/.205), rise=(upper-lower)/count, step=run/count;
+  const edge=sign*run/2, hand=z-sign*.374;
+  for(let k=0;k<count;k++) {
+    const x=((k+.5)/count-.5)*run*sign,y=lower+(k+1)*rise;
+    // Open between folded tread noses. Light under the flights exposes
+    // the return flight rather than a pair of opaque diagonal slabs.
+    box(g,x,y-.031,z,step+.009,.062,.763,P.grey,0).userData.keepAtRange=true;
+    box(g,x-sign*(step*.5-.021),y-.062,z,.036,.101,.723,P.armour,0);
   }
-  box(g,sign*1.442,upper-.054,z,.604,.118,.912,P.housing,0);
-  for(const k of [-1,1])
-    beam(g,[-sign*1.209,lower-.033,z+k*.382],[sign*1.207,upper-.118,z+k*.382],.103,P.seal,0);
-  beam(g,[-sign*1.104,lower+.861,z+.342],[sign*1.089,upper+.691,z+.342],.063,P.zinc,0);
+  for(const s of [-1,1]) beam(g,[-edge,lower+.038,z+s*.371],[edge,upper-.089,z+s*.371],.092,P.carbon,0);
+  const stop=last ? .527 : 1;
+  for(const t of [0,stop*.5,stop])
+    box(g,edge*(2*t-1),lower+(upper-lower)*t+.398,hand,.041,.997,.051,P.hinge,0);
+  beam(g,[-edge,lower+.883,hand],[edge*(2*stop-1),lower+(upper-lower)*stop+.883,hand],.057,P.zinc,0);
+  // Intermediate landings connect BOTH lanes. The last landing sits
+  // just below the closed hatch rather than passing through the deck.
+  const x=sign*1.392;
+  box(g,x,upper-.056,last ? z : .776,.57,.112,last ? .789 : 1.66,P.housing,0);
+  if(last) return;
+  // The landing bears on the outside truss and on the chase, not
+  // just the two flights. The angle both ties down and hides the weld.
+  box(g,sign*1.674,upper-.146,.706,.224,.187,2.226,P.carbon,0);
+  box(g,sign*1.665,upper-.113,1.63,.266,.322,.262,P.hinge,0);
+  for(const k of [-1,1]) {
+    beam(g,[sign*1.661,upper-.321,.776+k*.371],[sign*1.133,upper-.089,.776+k*.371],.091,P.armour,0);
+    const u=.776+k*.781;
+    box(g,x,upper+.883,u,.628,.062,.053,P.zinc,0);
+    box(g,sign*1.677,upper+.433,u,.063,.942,.061,P.hinge,0);
+  }
+  box(g,sign*1.681,upper+.886,.783,.062,.058,1.582,P.zinc,0);
 }
 
-function stairCage(g) {
-  // The faces of the stair are visible past the cross-braces, with an
-  // equipment shaft behind them. The entry is sealed, no invisible tunnel.
-  panel(g,0,1.719,-.508,3.327,2.333,4.115,.181,P.housing);
-  grille(g,.138,3.19,.691,1.082,.676,5);
-  for(const x of [-1.226,-.89,.863,1.139]) {
-    cylinder(g,x,3.661,.754,.057,3.994,P.hinge,7);
-    for(const y of [2.439,4.833]) cylinder(g,x,y,.756,.096,.173,P.carbon,8);
+function stairCage(g,h) {
+  const end=h-.062, rise=end-threshold;
+  const runs=Math.max(2,Math.round(rise/2.08)), pitch=rise/runs;
+  const y=(threshold+h-.419)*.5;
+  // A narrow cable chase leaves a clear stair well in front. Its rear
+  // sheet and conduit saddles land on the same nodes as the truss.
+  panel(g,0,1.917,-.946,3.196,1.463,h-2.391,.158,P.carbon);
+  plate(g,0,y,-1.69,2.991,h-2.552,Math.PI,P.housing);
+  for(const x of [-1.146,-.907,.898,1.184]) {
+    cylinder(g,x,y,-.136,.055,h-2.245,P.hinge,7);
+    for(let j=0;j<runs;j++) cylinder(g,x,threshold+.433+pitch*j,-.139,.084,.14,P.seal,7);
   }
-  stair(g,2.05,3.961,1.256,1);
-  stair(g,3.961,5.852,1.259,-1);
-  for (let j=0;j<4;j++) face(g,0,0,0,j*RIGHT,()=>{
-    if (j) {
-      plate(g,0,3.764,1.698,3.107,3.757,0,P.seal);
-      for(const x of [-1.47,1.47]) box(g,x,3.826,1.686,.141,3.81,.158,P.armour,0);
-    }
-    for(const y of [1.98,3.935,5.748]) {
-      box(g,0,y,1.801,3.407,.179,.176,P.carbon,0);
-      box(g,0,y+.037,1.879,3.427,.058,.069,P.hinge,0);
-    }
-    for(const y of [2.01,3.957]) for(const s of [-1,1]) {
-      const z=1.807+s*.083;
-      beam(g,[s*1.574,y,z],[-s*1.577,y+1.796,z],.153,P.zinc,0);
-      for(const u of [-1,1]) {
-        const x=s*u*1.506,b=y+(u===1?.092:1.716);
-        hatch(g,x,b,z+.045,.332,.242,.069,.057,P.carbon);
-        stud(g,x,b,z+.087,.053);
+  for(let i=0;i<runs;i++){
+    const lower=threshold+pitch*i, upper=lower+pitch, sign=i%2===0?1:-1;
+    grille(g,.017,lower+.826,-.189,.985,.581,4);
+    stair(g,lower,upper,.776-sign*.414,sign,i===runs-1);
+  }
+  for(let j=0;j<4;j++) face(g,0,0,0,j*RIGHT,()=>{
+    // The columns have a single shared top datum, inside the splayed
+    // deck skirt. Alternate braces, leaving the front stairs visible.
+    box(g,1.739,y,1.748,.271,h-2.27,.282,P.armour,0);
+    box(g,1.714,y,1.873,.092,h-2.384,.078,P.grey,0);
+    if(j%2) plate(g,.941,y,1.609,1.246,h-2.532,0,P.armour);
+    for(let i=0;i<runs;i++) {
+      const first=threshold+i*pitch, sign=(i+j)%2===0?1:-1;
+      const top=i===runs-1 ? h-.664 : first+pitch;
+      box(g,0,first,1.796,3.381,.152,.164,P.carbon,0);
+      box(g,0,first+.028,1.877,3.411,.047,.059,P.hinge,0);
+      if(!j) {
+        for(const s of [-1,1])
+          pressing(g,0,0,1.792,[[s*1.713,first+.053],[s*.965,first+.053],
+            [s*1.623,first+.496],[s*1.725,first+.473]],.127,P.housing);
+        continue;
+      }
+      const depth=1.796+sign*.012;
+      beam(g,[sign*1.611,first,depth],[-sign*1.626,top,depth],.134,P.grey,0);
+      for(const k of [-1,1]) {
+        const x=k*sign*1.506,b=k>0 ? first+.117 : top-.143;
+        hatch(g,x,b,1.873,.327,.259,.084,.041,P.carbon);
+        stud(g,x,b,1.928,.052);
       }
     }
-    box(g,1.741,3.869,1.747,.261,4.206,.276,P.armour,0);
+    // Tapered corner knees transfer the wider lookout to the 4 m base.
+    for(const k of [-1,1])
+      pressing(g,0,h,1.773,[[k*1.589,-1.123],[k*1.841,-1.086],[k*2.158,-.507],
+        [k*1.633,-.461]],.235,P.grey);
   });
+  return .776-(runs%2 ? .414 : -.414);
+}
+
+// A real through-opening, with the access lid closed at foot level.
+// The lift of the skirt flares the perimeter only. The stair well is
+// straight through all three layers, independent of the tower height.
+function landing(g,h,z) {
+  for(const [a,b,cut,lo,hi,flare,paint] of [[1.982,1.982,.407,-.701,-.318,.416,P.carbon],
+    [2.431,2.426,.445,-.318,-.105,0,P.housing],[2.394,2.368,.421,-.105,0,0,P.grey]]) {
+    const v=(x,y)=>new THREE.Vector2(x,y);
+    const outline=new THREE.Shape([v(cut-a,-b),v(a-cut,-b),v(a,cut-b),v(a,b-cut),
+      v(a-cut,b),v(cut-a,b),v(-a,b-cut),v(-a,cut-b)]);
+    outline.holes.push(new THREE.Path([v(-1.707,-z-.425),v(-1.707,.425-z),
+      v(1.707,.425-z),v(1.707,-z-.425)]));
+    const form=new THREE.ExtrudeGeometry(outline,{depth:hi-lo,bevelEnabled:false});
+    form.rotateX(-RIGHT);
+    if(flare) {
+      const p=form.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        if(p.getY(i)<.001 || Math.max(Math.abs(p.getX(i)),Math.abs(p.getZ(i)))<1.827) continue;
+        p.setX(i,p.getX(i)*(1+flare/a));
+        p.setZ(i,p.getZ(i)*(1+flare/b));
+      }
+      form.computeVertexNormals();
+    }
+    mesh(form,material(paint),g,[0,h+lo,0]);
+  }
+  box(g,0,h-.029,z,3.422,.066,.857,P.seal,0);
+  for(const sign of [-1,1]) {
+    panel(g,sign*.846,h+.001,z,1.661,.798,.022,.053,P.armour);
+    box(g,sign*1.202,h+.023,z-.322,.341,.037,.087,P.hinge,0);
+  }
 }
 
 function ears(g,x,y) {
@@ -72,36 +140,50 @@ function ears(g,x,y) {
   });
 }
 
-function platform(g,h) {
-  shell(g,3.78,3.78,h-.701,h-.292,.377,P.carbon,-.345);
-  shell(g,4.477,4.49,h-.318,h-.069,.421,P.housing);
-  shell(g,4.411,4.391,h-.105,h,.398,P.grey);
-  shell(g,4.561,4.492,h+2.198,h+2.341,.438,P.seal,-.227);
-  shell(g,5.018,4.957,h+2.315,h+2.461,.613,P.armour,.197);
-  shell(g,4.252,4.197,h+2.403,h+2.574,.513,P.housing,.177);
-  shell(g,2.57,2.41,h+2.532,h+2.653,.307,P.carbon,.077);
-  ears(g,1.684,h+2.411);
+function platform(g,h,z) {
+  landing(g,h,z);
+  shell(g,4.943,4.912,h+2.198,h+2.341,.438,P.seal,-.227);
+  shell(g,5.412,5.357,h+2.315,h+2.461,.613,P.armour,.197);
+  shell(g,4.626,4.565,h+2.403,h+2.574,.513,P.housing,.177);
+  shell(g,2.945,2.823,h+2.532,h+2.653,.307,P.carbon,.077);
+  ears(g,1.819,h+2.411);
+  // Seen first from the road: ceiling stiffeners, cable trunking and
+  // two caged task lights. Keep the lookout's central sight line clear.
+  for(const s of [-1,1]){
+    box(g,0,h+2.177,s*1.882,3.917,.124,.123,P.housing,0);
+    box(g,s*1.891,h+2.162,0,.141,.13,3.706,P.housing,0);
+    beam(g,[s*1.796,h+2.171,-1.741],[0,h+2.166,-.266],.097,P.armour,0);
+    panel(g,s*1.271,h+2.067,.256,.257,1.516,.143,.069,P.carbon);
+    box(g,s*1.271,h+2.052,.256,.136,.047,1.282,P.ceramic,0);
+    for(const z of [-.196,.689])
+      box(g,s*1.271,h+2.041,z,.219,.059,.051,P.hinge,0);
+  }
+  panel(g,0,h+2.121,-.363,1.294,.937,.126,.166,P.housing);
+  panel(g,0,h+2.104,-.363,1.035,.757,.049,.108,P.carbon);
   for(let j=0;j<4;j++) face(g,0,h,0,j*RIGHT,()=>{
-    const z=j%2?2.239:2.246;
-    box(g,1.774,.936,1.774,.141,2.757,.181,P.carbon,0);
-    box(g,1.774,1.284,1.867,.088,1.824,.046,P.grey,0);
+    const edge=j%2 ? 2.434 : 2.429;
+    pressing(g,0,0,1.953,[[1.783,-.124],[2.016,-.124],[2.027,1.879],
+      [2.074,2.276],[1.664,2.277],[1.831,1.746],[1.831,.521]],.22,P.carbon);
+    box(g,1.955,1.294,2.067,.082,1.844,.044,P.grey,0);
     // Recess the rails and corner plates. Keep the muzzle free at the centre.
-    box(g,0,.067,1.966,3.695,.222,.215,P.armour,0);
+    box(g,0,.067,2.147,4.022,.222,.215,P.armour,0);
     if(j===2){
-      for(const y of [.343,.677]) box(g,0,y,1.947,3.501,.053,.057,P.hinge,0);
-      box(g,0,.319,1.933,.042,.694,.053,P.carbon,0);
+      for(const y of [.343,.677]) box(g,0,y,2.136,3.883,.053,.057,P.hinge,0);
+      box(g,0,.319,2.127,.042,.694,.053,P.carbon,0);
     }
     for(const s of [-1,1]) {
-      pressing(g,0,0,1.981,[[.689*s,.11],[1.018*s,.585],[1.842*s,.585],
-        [1.851*s,.025]],.206,P.housing,.022);
-      if(!j) inset(g,1.423*s,.348,2.116,.529,.098,.166*s);
-      pressing(g,0,0,z,[[.826*s,-.103],[1.184*s,-.249],[1.685*s,-.249],
+      pressing(g,0,0,2.149,[[.786*s,.11],[1.147*s,.585],[2.012*s,.585],
+        [2.017*s,.025]],.206,P.housing,.022);
+      pressing(g,0,0,2.264,[[.956*s,.162],[1.217*s,.51],[1.91*s,.51],
+        [2.002*s,.154]],.051,P.armour);
+      if(!j) inset(g,1.513*s,.348,2.301,.529,.098,.166*s);
+      pressing(g,0,0,edge,[[.826*s,-.103],[1.184*s,-.249],[1.685*s,-.249],
         [1.799*s,-.103]],.034,P.ceramic);
-      pressing(g,0,0,2.362,[[.144*s,2.21],[.432*s,2.426],[1.711*s,2.426],
+      pressing(g,0,0,2.559,[[.144*s,2.21],[.432*s,2.426],[1.711*s,2.426],
         [1.865*s,2.327],[1.68*s,2.21]],.156,P.armour);
-      pressing(g,0,0,2.444,[[.45*s,2.253],[.61*s,2.359],[1.685*s,2.359],
+      pressing(g,0,0,2.637,[[.45*s,2.253],[.61*s,2.359],[1.685*s,2.359],
         [1.553*s,2.253]],.028,P.ceramic);
-      if(s>0) hatch(g,s*1.728,2.069,1.788,.417,.306,.389,.085,P.housing);
+      if(s>0) hatch(g,s*1.909,2.069,1.954,.417,.306,.389,.085,P.housing);
     }
   });
   // A shaded rear hatch with a folding observation console at the rail.
@@ -121,8 +203,7 @@ export function guardDeck(g,w,h,d) {
     hatch(g,-.986,1.539,1.878,.51,.127,.045,.026,P.grey);
     for(const x of [-1.31,1.31]) stud(g,x,.749,1.864);
   });
-  stairCage(g);
-  platform(g,h);
+  platform(g,h,stairCage(g,h));
   hatch(g,-.827,1.114,1.821,1.326,1.827,.191,.137,P.rubber);
   hatch(g,-.842,1.113,1.92,1.136,1.797,.052,.119,P.grey);
   hatch(g,-.852,1.646,1.952,.749,.239,.051,.067,P.seal);
@@ -134,15 +215,19 @@ export function guardDeck(g,w,h,d) {
 
 // Form-tie impressions. The lower rim catches sky light, the upper lip
 // darkens. Bake these into the near wall, never into the distant mesh.
-const socket=new THREE.CircleGeometry(.038,8);
-socket.attributes.position.setZ(0,-.019);
+// A pair of concentric loops forms the sloped mouth of each tie
+// recess. A recessed plug faces out, below the warm cast shoulder.
+const socket=new THREE.RingGeometry(.023,.048,9);
+for(let i=0;i<socket.attributes.position.count;i++)
+  socket.attributes.position.setZ(i,i<10 ? -.011 : .005);
 socket.computeVertexNormals();
+const plug=new THREE.CircleGeometry(.024,9);
 export function revetment(g,w,h,d) {
   const high=h>1.2, toe=d/2-.066, neck=high?.218:.187, seat=high?1.115:.682;
   const count=Math.max(1,Math.round(w/2.8)), pitch=(w-.272)/count;
   // Sloping precast foot, thin upper web and a folded steel coping.
   // The bearing surface stays buried on both sides of a graded lane.
-  shell(g,w-.18,d-.042,-.698,.199,.091,P.toe,.054,h);
+  shell(g,w-.18,d-.042,-1.19,.199,.091,P.toe,.054,h).userData.footing=true;
   const faceAt=y=>toe-(toe-neck)*(y-.158)/(seat-.158);
   const skirt=(a,b,c,e)=>[[a,c],[b,e],[-b,e],[-a,c]];
   facade(sheet(g,0,0,w-.26,skirt(toe,neck,.158,seat),P.toe),h);
@@ -150,6 +235,7 @@ export function revetment(g,w,h,d) {
   sheet(g,0,0,w-.269,skirt(neck+.044,neck+.025,h-.148,h-.076),P.carbon);
   shell(g,w-.192,2*neck+.058,h-.082,h,.062,P.housing,.034);
   const tilt=Math.atan2(neck-toe,seat-.158);
+  const ties=h-seat<.9 ? [seat+(h-seat)*.42] : [seat+.268,h-.502];
   for(let i=0;i<=count;i++) {
     const x=(i-count*.5)*pitch;
     // A continuous clamp wrapped over the shoulder of both adjoining bays.
@@ -183,7 +269,10 @@ export function revetment(g,w,h,d) {
         const x=(i+.5-count*.5+k*.277)*pitch, z=faceAt(.354);
         box(g,x,.354,z,.357,.105,.046,P.armour,0).rotation.x=tilt;
         plate(g,x,.354,z+.037,.289,.065,0,P.rubber,null).rotation.x=tilt;
-        if(high) for(const y of [seat+.268,h-.502]) mesh(socket,material(P.toe),g,[x,y,neck+.022]);
+        if(high) for(const y of ties) {
+          mesh(socket,material(P.toe),g,[x,y,neck+.018]);
+          mesh(plug,material(P.seal),g,[x,y,neck+.006]);
+        }
       }
     });
   }

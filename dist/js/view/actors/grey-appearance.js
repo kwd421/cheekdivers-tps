@@ -36,6 +36,7 @@ function geometry(shape, size) {
   }
   return shapes.get(key);
 }
+export const machineGeometry = geometry;
 function addPart(parent, { shape, size, at, color, rot }, outline = true) {
   return mesh(parent, geometry(shape, size), color,
     { pos: at, scale: shape === "sphere" ? size : undefined, rot, outline });
@@ -128,11 +129,18 @@ export function greyAppearance(id, model, bodyProfile, skin, flagMaterial) {
     let flag;
     if (turret) { turret.position.set(turretX, -hips, turretZ); body.add(turret); }
     const onTurret = ([x, y, z]) => [x - turretX, y, z - turretZ];
+    const barrel = turret && bodyProfile.gunHinge && skin?.hinge ? new THREE.Group() : null;
+    if (barrel) {
+      barrel.position.fromArray(onTurret(skin.hinge));
+      turret.add(barrel);
+    }
+    const onBarrel = at => at.map((v, i) => v - skin.hinge[i]);
     const parts = skin?.parts ?? model.parts;
     if (skin) {
       assemblies ??= {
         body: paintedParts(parts.filter(p => !p.turret && !p.swing), above, skin.finishes),
-        turret: paintedParts(parts.filter(p => p.turret), onTurret, skin.finishes),
+        turret: paintedParts(parts.filter(p => p.turret && !(barrel && p.barrel)), onTurret, skin.finishes),
+        barrel: barrel && paintedParts(parts.filter(p => p.barrel), onBarrel, skin.finishes),
         wheel: running && paintedParts(running.wheel, null, skin.finishes).scale(scale, scale, scale),
         shoe: running && paintedParts(running.shoe, null, skin.finishes).scale(scale, scale, 1),
       };
@@ -140,6 +148,7 @@ export function greyAppearance(id, model, bodyProfile, skin, flagMaterial) {
         (plateFinish ??= paintedMetal(true, true)) : (trackFinish ??= paintedMetal(true));
       if (assemblies.body) mesh(body, assemblies.body, skin.ink, { material: paint });
       if (assemblies.turret) mesh(turret, assemblies.turret, skin.ink, { material: paint });
+      if (assemblies.barrel) mesh(barrel, assemblies.barrel, skin.ink, { material: paint });
       if (skin.flag && flagMaterial) {
         const { at, size, rot, stencil } = skin.flag;
         // Use the flag's white print as a cutout over the painted plate.
@@ -184,8 +193,8 @@ export function greyAppearance(id, model, bodyProfile, skin, flagMaterial) {
     const mounts = scale === 1 ? bodyProfile.fixedWeapons : model.fixedWeapons;
     const fixedMuzzles = mounts?.map(({ muzzle }) => {
       const point = new THREE.Object3D();
-      point.position.fromArray(turret ? onTurret(muzzle) : above(muzzle));
-      (turret ?? body).add(point);
+      point.position.fromArray(barrel ? onBarrel(muzzle) : turret ? onTurret(muzzle) : above(muzzle));
+      (barrel ?? turret ?? body).add(point);
       return point;
     });
     const wreckPart = skin?.wreck && turret ? new WreckPart(turret, {
@@ -210,6 +219,7 @@ export function greyAppearance(id, model, bodyProfile, skin, flagMaterial) {
           // A frozen or sparsely posed hull may not have shown the latest aim.
           // Keep the angle on screen when it breaks, even on later snapshots.
           const yaw = wreck ? turret.rotation.y : motion?.gunYaw ?? 0;
+          if (barrel && !wreck) barrel.rotation.x = motion?.gunPitch ?? 0;
           turret.rotation.set(wreck?.pitch ?? 0, yaw, wreck?.roll ?? 0, "YXZ");
           turret.position.set(turretX, -hips, turretZ);
           if (recoil) {
@@ -228,7 +238,7 @@ export function greyAppearance(id, model, bodyProfile, skin, flagMaterial) {
           if (flag) flag.visible = !wreck;
           if (wreck) for (const flash of flashes) if (flash.root.visible) flash.show(Infinity);
         }
-        if (wreck) body.rotation.set(0,0,0,"YXZ");
+        if (wreck || barrel) body.rotation.set(0,0,0,"YXZ");
         else body.rotation.set(-((motion?.swayPitch || 0) + (motion?.swayNod || 0) * headShare),
           -(motion?.swayTwist || 0), (motion?.swayLean || 0) + (motion?.swayTilt || 0) * headShare, "YXZ");
         const cue = name !== "death" && animator?.once ? animator.sample() : null;

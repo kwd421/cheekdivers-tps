@@ -1,6 +1,7 @@
 // Inside-facing fittings. Built once with the shell. Keep the broad load
 // across the repair sill at range and cull the tools and cloth as a set.
 import { box, beam, cylinder } from "../../../engine/world/geometry/primitives.js";
+import { repairHull, slungBogie } from "./repair-hull.js";
 import { pipe, sheet, plate } from "./citadel.js";
 import { face, hatch, pressing, stud, RIGHT } from "./field-cladding.js";
 import { R41 as P } from "./garrison-paint.js";
@@ -55,10 +56,20 @@ function tooling(g) {
   hatch(g,-.994,1.932,-1.451,2.412,.962,.093,.142,P.housing);
   detail(g,()=>{
     for(let k=0;k<7;k++){
-      const x=-1.851+.28*k,y=1.654+(k%4)*.054;
-      box(g,x,(2.157+y)/2,-1.359,.068,2.157-y,.085,k>4?P.plum:P.hinge,0);
-      stud(g,x,2.121,-1.283,k>4?.057:.082);
-      if(k<5) stud(g,x,2.121,-1.271,.044,P.seal);
+      const x=-1.851+.28*k,y=2.169, length=.419-(k%4)*.043;
+      // Forged open jaw above a narrowed shank. The ring on the other
+      // end catches light at an angle just above the toolboard.
+      const t=k<3? .11 : .087;
+      pressing(g,x,y,-1.349,[[-t,.058],[-t*.63,.102],[-t*.51,.024],
+        [t*.027,-.017],[t*.61,.014],[t*.748,.091],[t,.039],[t,-.038],
+        [.031,-.117],[.032,-length],[-.024,-length],[-.033,-.113],[-t,-.023]],.059,P.hinge);
+      if(k<5) {
+        stud(g,x,y-length,-1.348,.073,P.grey);
+        stud(g,x,y-length,-1.329,.041,P.rubber);
+      } else {
+        hatch(g,x,y-length+.067,-1.349,.087,.219,.092,.032,P.plum);
+      }
+      stud(g,x,y+.028,-1.337,.029,P.carbon);
     }
     for(const s of [-1,1]){
       box(g,1.142+s*.767,1.503,-1.269,.198,2.577,.298,P.grey,0);
@@ -110,9 +121,8 @@ function motorCradle(g) {
 }
 
 function trackHoist(g,span) {
-  // Partially stripped running gear on low shoes. The free end of the
-  // track unwinds off the sprocket. A removed wheel hangs from the trolley.
-  const a=span/2-.258;
+  // Keep the runner, trolley and the suspended axle on one load line.
+  const a=span/2-.258, hook=2.265;
   for(const s of [-1,1]){
     box(g,s*a,1.815,-.617,.24,3.522,.316,P.grey,0);
     beam(g,[s*a,2.571,-.647],[s*(a-.821),3.21,-.647],.143,P.hinge,0);
@@ -120,36 +130,24 @@ function trackHoist(g,span) {
   }
   box(g,0,3.144,-.583,2*a,.304,.289,P.plum,0);
   for(const s of [-1,1]) box(g,0,3.148+.141*s,-.583,2*a+.087,.059,.433,P.zinc,0);
-  hatch(g,2.08,3.177,-.508,.931,.443,.617,.093,P.grey);
-  cylinder(g,2.111,2.81,-.51,.211,.687,P.housing,9).rotation.z=RIGHT;
-  for(const s of [-1,1]) beam(g,[2.11+s*.218,2.783,-.479],[2.11+s*.12,1.772,-.413],.051,P.hinge,0);
-  const flank=[[-3.232,2.319],[-2.417,1.201],[.47,1.076],[1.248,1.69],
-    [1.266,2.436],[.69,2.641],[-2.718,2.671]];
-  pressing(g,0,0,-1.329,flank,.811,P.armour);
-  beam(g,[-3.241,2.39,-.828],[1.249,2.448,-.831],.23,P.grey,0);
-  for(const x of [-1.821,.327]){
-    hatch(g,x,.403,-.816,.717,.197,1.419,.065,P.seal);
-    for(const s of [-1,1]) beam(g,[x+s*.253,.413,-.651],[x,1.273,-.81],.146,P.plum,0);
+  hatch(g,hook,3.174,-.508,.931,.443,.617,.093,P.grey);
+  cylinder(g,hook,2.877,-.58,.184,.667,P.housing,9).rotation.z=RIGHT;
+  for(const s of [-1,1]) {
+    cylinder(g,hook+s*.262,2.876,-.576,.217,.059,P.hinge,10).rotation.z=RIGHT;
+    beam(g,[hook+s*.126,2.765,-.584],[hook+s*.049,2.653,-.589],.038,P.rubber,0);
   }
-  for(const [x,y,r] of [[-2.41,1.58,.653],[-1.337,1.125,.47],[-.239,1.121,.478],[2.11,1.655,.727]])
-    wheel(g,x,y,x>1?-.445:-.634,r);
+  slungBogie(g);
+  repairHull(g);
   detail(g,()=>{
-    for(let i=0;i<10;i++){
-      const x=-2.311+i*.311;
-      box(g,x,2.16,-.674,.277,.207,.631,P.rubber,0);
-      stud(g,x,2.172,-.34,.064,P.grey);
-    }
-    for(let i=0;i<17;i++){
-      const a=Math.min(i,6)*.443, k=Math.max(0,i-6);
-      const x=-2.506-.773*Math.sin(a)+k*.395;
-      const y=Math.max(.421,1.543+.789*Math.cos(a)-.188*k);
-      const shoe=box(g,x,y,-.602,.312,.167,.765,P.hinge,0);
-      shoe.rotation.z=i<7?a:(i===7?-.531:0);
-      stud(g,x,y,-.184,.064,P.seal);
-    }
-    cabinet(g,2.934,.757,-.453,.967,.832,P.plum);
-    pipe(g,[[3.647,2.183,-.504],[3.326,2.094,-.344],[3.51,.892,-.039],
-      [3.014,.34,.034],[2.534,.736,-.016],[2.664,1.276,-.304]],.048,P.rubber);
+    cabinet(g,2.954,.936,-.487,1.061,.821,P.plum);
+    hatch(g,3.126,1.464,-.511,.575,.179,.382,.05,P.armour);
+    checker(g,3.167,1.815,-.494);
+    // One service lead, under its own weight. Return to the socket on
+    // the cart, clear of both the drawer fronts and the lifted wheels.
+    pipe(g,[[3.637,2.183,-.503],[3.492,2.066,-.287],[3.591,1.284,-.148],
+      [3.482,.489,-.093],[3.133,.423,-.041],[2.818,.584,-.054],
+      [2.523,1.194,-.073],[2.513,1.309,-.383]],.041,P.rubber);
+    for(const s of [-1,1]) stud(g,2.947+s*.459,1.311,-.066,.044,P.hinge);
   });
 }
 
@@ -236,16 +234,27 @@ export function repairBench(g,w,z,span,room) {
   // The room is recessed far enough to see the return and its window
   // jamb in an oblique approach. Across the front sits a fixed hoist.
   face(g,0,0,z,0,()=>{
-    hatch(g,0,2.211,-1.736,span+.179,4.092,.251,.178,P.rubber);
-    plate(g,0,2.235,-1.597,span-.243,3.788,0,P.carbon);
-    for(const s of [-1,1]) box(g,s*(span*.5+.031),1.946,-.954,.152,3.819,1.396,P.carbon,0);
+    const depth=heavy ? 2.805 : 1.597;
+    hatch(g,0,2.211,-depth-.139,span+.179,4.092,.251,.178,P.rubber);
+    plate(g,0,2.235,-depth,span-.243,3.788,0,P.carbon);
+    for(const s of [-1,1]) box(g,s*(span*.5+.031),1.946,-depth/2-.1555,.152,3.819,depth-.201,P.carbon,0);
     if(heavy){
-      box(g,0,.251,-.826,span-.079,.15,1.727,P.hinge,0);
+      box(g,0,.251,-depth/2-.0275,span-.079,.15,depth+.13,P.hinge,0).userData.footing=true;
       trackHoist(g,span);
     }else{
       box(g,0,.68,-.665,span-.055,.87,1.256,P.seal,0);
       box(g,0,1.051,-.577,span-.061,.154,1.296,P.grey,0);
-      if(room==="radio") detail(g,()=>w>8 ? lineStore(g) : signalBench(g));
+      if(room==="radio") {
+        for(const s of [-1,1]) {
+          const x=s*(span*.5-1.049);
+          hatch(g,x,.607,.003,1.692,.584,.129,.093,P.housing);
+          hatch(g,x,.629,.069,1.526,.424,.073,.061,P.armour);
+          for(let i=0;i<3;i++)
+            box(g,x+s*.241,.549+i*.086,.124,.514,.043,.049,P.seal,0);
+          box(g,x-s*.479,.617,.145,.057,.281,.078,P.hinge,0);
+        }
+        detail(g,()=>w>8 ? lineStore(g) : signalBench(g));
+      }
       else if(w<10) motorCradle(g);
       else tooling(g);
     }

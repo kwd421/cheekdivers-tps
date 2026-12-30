@@ -426,25 +426,15 @@ test("a single team report enables the call and its immediate drop at every tick
   host.mission.interactExit(host.mission.exits[0]);
   assert.equal(host.mission.channel, null);
   assert.match(guest.tick(0), /작전 자료/);
-  function interrupt(actor, seconds) {
-    for (const cause of ["walking", "fire", "damage"]) {
-      actor.start = true; actor.tick(0); actor.start = false;
-      assert.equal(actor.mission.channel.duration, seconds);
-      actor.tick(seconds - .1); actor[cause] = 1; actor.tick(.2); actor[cause] = 0;
-      assert.equal(actor.mission.channel, null);
-      assert.ok(!shared.transmitted);
-    }
-  }
-  function finish(actor, seconds) {
-    actor.start = true; actor.tick(0); actor.start = false;
-    actor.tick(seconds);
-    assert.equal(actor.tick(0), "");
-  }
-  interrupt(guest, 8);
-  const interrupted = Array(3).fill([["mission:1", "radio:start"], ["mission:1", "radio:cancel"]]).flat();
+  guest.start = true; guest.tick(0); guest.start = false;
+  assert.equal(guest.mission.channel.duration, 8);
+  guest.tick(7.9); guest.downed = true; guest.tick(.2); guest.downed = false;
+  assert.equal(guest.mission.channel, null);
+  assert.ok(!shared.transmitted);
+  const interrupted = [["mission:1", "radio:start"], ["mission:1", "radio:cancel"]];
   assert.deepEqual(guest.cues(), interrupted);
   assert.deepEqual(host.cues(), []);
-  // Pressing F away from the console never starts a mission action.
+  // Pressing interact away from the console never starts a mission action.
   Object.assign(guest.position, { x: 24, z: 60 });
   guest.start = true;
   assert.equal(guest.tick(0), "");
@@ -452,7 +442,15 @@ test("a single team report enables the call and its immediate drop at every tick
   assert.equal(host.mission.extractionCommand(), null);
   Object.assign(guest.position, panel);
   guest.toasts.length = 0;
-  finish(guest, 8);
+  guest.start = true; guest.tick(0); guest.start = false;
+  const accepted = guest.mission.channel;
+  for (const cause of ["walking", "fire", "damage"]) {
+    guest[cause] = 1; guest.tick(2); guest[cause] = 0;
+    assert.equal(guest.mission.channel, accepted);
+    assert.ok(!shared.transmitted);
+  }
+  guest.tick(2);
+  assert.equal(guest.tick(0), "");
   // A teammate at the pad can already be calling. The HUD tracks that live.
   assert.deepEqual(guest.toasts, []);
   assert.equal(shared.transmitted, true);

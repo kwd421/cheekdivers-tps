@@ -48,6 +48,10 @@ export class EnemyFire {
       // Dedicated synchronous query scratch, separate from selected/committed aim.
       friendlyOrigin: new Vec3(),
       friendlyDelta: new Vec3(),
+      friendlyChest: new Vec3(),
+      friendlyLane: { flight: true, whole: true, padding: .08, maxDistance: 0, normalOut: new Vec3() },
+      allyBlockedTime: 0, allyBlocker: null,
+      pending: { ready: false, sampled: false, radial: 0, turn: 0, direction: new Vec3(), end: new Vec3(), origin: null, lift: 0 },
       weapons: [],
       barrelIndex: 0,
       get runtime() { return this.weapons[this.barrelIndex]?.runtime ?? null; },
