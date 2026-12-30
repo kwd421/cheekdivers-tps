@@ -110,6 +110,15 @@ export const fieldWater = recipe("field-water", (waters) => {
   };
   // A ford laid over deep water is waded: shallow wins.
   const shallowAt = (x, z, margin = 0) => Boolean(lineAt(shallow, x, z, margin));
+  // A ford can describe a crossing on top of an existing sheet. The channel
+  // there already follows the slope of the stream, including its shallows.
+  const crossings = boxed.map(({ p, shallow, cut }) => {
+    if (!shallow || cut || p.length !== 2) return false;
+    const [[x, z], [u, v]] = p;
+    return Boolean(lineAt(deep, (x + u) / 2, (z + v) / 2, 0));
+  });
+  const pools = boxed.filter((water, i) => water.shallow && !crossings[i]);
+  const surfaceAt = (x, z) => (lineAt(pools, x, z, 0) ?? lineAt(deep, x, z, 0))?.level(x, z);
   const deepLineAt = (x, z, margin) => {
     const water = lineAt(deep, x, z, margin);
     return water && !shallowAt(x, z) ? water : undefined;
@@ -141,7 +150,7 @@ export const fieldWater = recipe("field-water", (waters) => {
     const ford = reach(cutShallow, x, z);
     return -DEEP * reach(cutDeep, x, z) * (1 - ford) - FORD * ford;
   };
-  return { deepAt, deepLevelAt, shallowAt, slowZones, bed };
+  return { deepAt, deepLevelAt, shallowAt, crossings, surfaceAt, slowZones, bed };
 });
 
 // Test the triangulated ground drawn by terrain(), including its outlying mesh.

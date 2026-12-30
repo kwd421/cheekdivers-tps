@@ -4,6 +4,7 @@ export const NETWORK_ACTORS = 1024;
 const COLUMNS = ACTOR_ROW.length;
 const SCALES = [100, 100, 100, 1000, 1000, 100, 1, 100, 100, 100, 100, 100, 100, 100, 100,
   1, 10, 1, 1, 1000, 100, 100, 100, 1, 1000, 1000, 1000, 1000, 1000, 1000];
+export const NETWORK_GAIT_SCALE = SCALES[ACTOR_ROW.gaitPhase];
 const HEADER = 17;
 // A delta row's mask of changed columns: one bit a column, in whole bytes.
 const MASK = Math.ceil(COLUMNS / 8);

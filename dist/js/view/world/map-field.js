@@ -3,6 +3,7 @@ import { SUPPORT_POD } from "../../content/combat/support-pod.js";
 import { farHills } from "./geometry/far-hills.js";
 import * as THREE from "three";
 import { createRiverWater, createRiverWaves } from "./river-water.js";
+import { RiverLandscape } from "./river-landscape.js";
 import { FIELD_JOBS } from "../../content/campaign/field-jobs.js";
 import { eldmart } from "./eldmart.js";
 import { fieldStall, radioDesk, substation } from "./field-stalls.js";
@@ -137,7 +138,7 @@ const BLOCK_LOOKS = {
   } },
   // Stones where the block's parts ([[x, z, size, height, turn, solid, y], ...])
   // say, each at its y or on the ground there.
-  stones: { draw: ({ root, r, h, surfaces, under, colliders }) => {
+  stones: { draw: ({ root, r, h, surfaces, under, colliders, banks }) => {
     const visible = [], records = stoneRecords(r.parts, h);
     let next = 0;
     for (const part of r.parts ?? []) {
@@ -146,6 +147,7 @@ const BLOCK_LOOKS = {
       // Some decorative shelves sit entirely inside the earth after grading.
       // Their flat crowns can meet its lid (seed 773104630). Allow for cm rounding.
       if (r.formation && !solid && y + STONE_TOP * size * tall <= under + .01) continue;
+      banks?.rock(x, y, z, size, STONE_TOP * size * tall);
       visible.push({ x, y, z, s: size, turn, tall, collider: solid ? records[next++] : null });
     }
     const batch = rockBatch(root, visible, r.color ?? "#8d9486", r.formation, !!surfaces);
@@ -204,7 +206,8 @@ export function createField(value, { only } = {}) {
   const sheetLevel = (level, i) => typeof level === "number" ? level + (i + 1) * 0.001 : (x, z) => level(x, z) + (i + 1) * 0.001;
   // No grass tufts in water.
   data.groundCoverHoles = [{ at: (x, z) => water.deepAt(x, z, 1) || water.shallowAt(x, z, 1) }];
-  const waves = createRiverWaves();
+  const banks = !only && waters.length && T.riverShore !== "ribbon" ? new RiverLandscape() : null;
+  const waves = createRiverWaves(banks, water.surfaceAt);
   const elements = outdoorElements(root, layout, {
     rivers: (river, i) => {
       const line = waters[i];
@@ -220,6 +223,7 @@ export function createField(value, { only } = {}) {
       const shore = T.riverShore === "ribbon" ? null
         : bakeShoreHeights(bed, [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m], { near: nearLine(line.p, m), texel: Math.max(0.5, line.w / 40) });
       const look = createRiverWater({ width: line.w, flow: line.shallow ? 0.5 : 0.9, waves, shore,
+        ford: line.shallow, deep: line.deep, cut: !levelled(line.p), crossing: water.crossings[i],
         seaRadius: sea && coast && T.farHills?.rock ? seaRadius : 0 });
       // The sheet runs half a width past each end: the bed is round there
       // and the ground hides the corners.
@@ -255,7 +259,7 @@ export function createField(value, { only } = {}) {
       const y = r.y ?? h(r.x, r.z), rng = random(Math.round(r.x * 31 + r.z * 17) + 7);
       if (r.kind === "woods") { colliders.push(...woods(r, rng)); return; }
       const look = BLOCK_LOOKS[r.kind] ?? BLOCK_LOOKS.wall;
-      const made = look.draw?.({ root, r, y, h, rng, surfaces: T.surfaces, under, colliders, mission: doc.mission, waves, data });
+      const made = look.draw?.({ root, r, y, h, rng, surfaces: T.surfaces, under, colliders, mission: doc.mission, banks, waves, data });
       if (made?.userData.workLive) (data.worksites ??= {})[r.kind] = made.userData;
       if (look.solid) {
         const [solid] = collidersRecords(r.x, r.z, r.w, r.d, r.height, look.solid, r.rotation || 0, y);
@@ -278,6 +282,7 @@ export function createField(value, { only } = {}) {
     bridges: ({ x, z, rotation: a = 0, name, length }) => {
       const size = bridgeSize, half = length / 2, c = Math.cos(a) * half, s = Math.sin(a) * half;
       const from = h(x - c, z + s), rise = h(x + c, z - s) - from, deckY = from + rise / 2;
+      banks?.bridge(x, deckY, z, length, size.width, a, rise);
       data.surfaces.push(...bridgeRecords(x, z, size.deck, deckY + size.top, length, a, rise));
       colliders.push(...bridgeRailings(x, z, deckY, length, a, rise));
       layout.landmarks.push({ x, z, name, kind: "bridge" });
@@ -313,6 +318,8 @@ export function createField(value, { only } = {}) {
     // balls) or "cards" (camera-facing leaf cards).
     treeBatch(group, local(forest.trees), T.pine ?? "#4d5b28", true, { distanceDetail: true, look: T.pines ?? "model" });
     treeBatch(group, local(forest.broadleaf), T.leaf ?? "#7a984d", false, { distanceDetail: true, look: T.trees ?? "model" });
+    banks?.grove(forest.trees, true);
+    banks?.grove(forest.broadleaf, false);
     root.add(group);
     return forest.colliders;
   }
@@ -329,6 +336,7 @@ export function createField(value, { only } = {}) {
     const moisture = T.moisture && ((x, z) => gridHeight(T.moisture, doc.width, doc.depth, x, z) / 100);
     const ground = terrain(root, doc.width, doc.depth, h, T.color, T.seed, T.resolution, T.tile, T.paint, T.outskirts, moisture,
       T.surfaces && { ...T.surfaces, blocks: layout.blocks });
+    banks?.bake(ground.geometry);
     const { pavedAt, reserved } = builtGround(layout.blocks,T.surfaces?.paving);
     if (T.surfaces?.paving) hardstand(root,root.userData.groundSurfaceHeight,T.surfaces.paving);
     if (T.farHills) farHills(root, T.farHills, T.color, coast?.p[0][2]);

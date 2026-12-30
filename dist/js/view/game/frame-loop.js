@@ -37,7 +37,7 @@ export function createFrameLoop(flow) {
   hitches.attach(render, { storage: browserStorage, live: () => hitchLive(flow), context: () => hitchContext(flow) });
   function animate(dt) {
     profiler.enter("맵 애니메이션");
-    animateMap(flow.map, dt);
+    animateMap(flow.map, dt, flow.modes.traversal);
     animateGroundCover(flow.map.root, flow.modes.traversal, dt);
     // Advance visible rigs once per display step even between co-op snapshots.
     flow.modes.traversal?.combat.cover?.view?.animate(dt);

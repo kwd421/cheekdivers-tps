@@ -96,8 +96,7 @@ export class HorizonSky {
     this.tint = tint;
     const sunDir = new THREE.Vector3(0, 1, 0), noSun = new THREE.Color(0, 0, 0);
     this.air = { horizon: scene.fog.color, zenith: new THREE.Color(), rise, glow, tint, sunDir, sunColour: noSun };
-    this.uniforms = { ...fogSkyUniforms(), ...cloudShadowUniforms, ...cloudSkyUniforms, animeRealism, gouache,
-      skySunset: { value: new THREE.Vector2(1, 0) } };
+    this.uniforms = { ...fogSkyUniforms(), ...cloudShadowUniforms, ...cloudSkyUniforms, animeRealism, gouache };
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.uniforms,
       side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false, toneMapped: false,

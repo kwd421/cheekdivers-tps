@@ -8,6 +8,30 @@ import { WORLD_RECIPES } from "../../dist/js/content/maps/world-recipes.js";
 import { decodeValue, encodeValue } from "../../dist/js/engine/world/recipes.js";
 import { hd2FieldDocument } from "../../dist/js/content/maps/mapgen/hd2-field.js";
 
+test("a ford follows the sloping channel for contact but keeps the shallow crossing rules", () => {
+  const water = fieldWater([
+    { p: [[-12, 0, 1], [12, 0, 7]], w: 8, deep: 1.3 },
+    { p: [[-7, -8, 4], [7, 8, 4]], w: 5, shallow: true },
+    { p: [[20, -8, 2], [20, 8, 2]], w: 5, shallow: true },
+    { p: [[30, -8], [30, 8]], w: 5, shallow: true },
+  ]);
+  const blobs = [], copy = decodeValue(encodeValue(water, blobs), blobs, WORLD_RECIPES);
+  for (const w of [water, copy]) {
+    assert.deepEqual(w.crossings, [false, true, false, false]);
+    assert.equal(w.shallowAt(2, 2), true);
+    assert.equal(w.deepAt(2, 2), false);
+    assert.equal(w.deepLevelAt(2, 2), undefined);
+    assert.equal(w.surfaceAt(2, 2), 4.5);
+    assert.equal(w.surfaceAt(-2, -2), 3.5);
+    assert.equal(w.surfaceAt(-7, -8), undefined, "the ford path continues onto dry land");
+    assert.equal(w.surfaceAt(20, 0), 2, "an independent shallow stream still has water");
+    assert.equal(w.surfaceAt(30, 0), fieldWaterLevel(3));
+    assert.equal(w.surfaceAt(9, 9), undefined);
+    assert.equal(w.deepAt(-10, 0), true);
+    assert.ok(w.slowZones.length > 0);
+  }
+});
+
 test("both outlets reach their seed beds and inspection steps without crossing a defensive wall", () => {
   // The beds and end plates are ground dressing, not solids. A walkable
   // crank does not prove a full downstream run in a mirrored stronghold.

@@ -3198,10 +3198,33 @@ presentation material is active. Their outline thickness tapers between
 outline twin alone stops drawing. Lens zoom restores the line. The same
 level still supplies the body, its shadow and the original hit geometry.
 
-Outdoor builders can pass a shared `createRiverWaves()` instance to
-`createRiverWater` for strips that use the same ripple spectrum. Register every
-strip's `step` and `dispose` with `map.animated`. `animateMap` steps the shared
-spectrum once per tick after a visible draw, and the final strip releases it.
+Outdoor builders can pass a shared `createRiverWaves(banks, surfaceAt)` instance
+to `createRiverWater`. Both arguments are optional. Register every strip's
+`step` and `dispose` with `map.animated`. `animateMap(map, dt, traversal)`
+steps the shared water once per tick. The final strip releases the field's
+bank profile and spectrum. Each strip owns its own shore texture.
+
+With a baked shore, `gouache` uses [painted water](level-design/water-paint.md).
+The field collects tree, stone and bridge positions in a `RiverLandscape` and
+calls `banks.bake(terrain.geometry)` once. Its profile stores heights and
+clearances. Rays from the surface find nearby silhouettes, with colour from
+the current sky, clouds and lights. Low water quality keeps the bank, the
+sky gradient, highlights and foot contacts. High adds reflected clouds,
+shallows lit through the water, smaller glints and denser bank sampling.
+
+`fieldWater(lines).surfaceAt(x, z)` returns the height of the water sheet or
+`undefined`. Check it against the actor's foot height. The visual query
+includes shallow pools and follows the channel through a levelled crossing.
+`crossings[i]` flags a straight, levelled shallow path centred over a channel.
+Leave collision and movement on `deepLevelAt`, `shallowAt` and `slowZones`.
+The view reads the visible squad's existing gait. A footfall leaves a ring
+at its world position for 1.06 seconds. For a squad, compare landings at
+`NETWORK_GAIT_SCALE` from `rules/simulation/coop-snapshot.js`. The interval
+containing a planted foot counts on both screens even when the transmitted
+angle rounds down. Solo play keeps the full angle.
+
+The other styles and the mill share the original spectrum. It warms at
+first draw and updates only when a visible strip uses it.
 `setRiverWaterQuality("low" | "high")` applies to the shared FFT surface
 path. Low updates at 12 Hz and keeps one slope sample and the sky reflection.
 High updates at 30 Hz and includes the second slope sample, foam and sun glints.
@@ -3426,12 +3449,14 @@ PlayerVision shades its RGB with the same visibility and ambient field
 as other ground materials. The shader keeps its alpha and live uniforms
 and the marker comments are inert when the material is drawn outside a raid.
 
-The shared `createRiverWater({ width, color, flow, waves })` factory returns
-`{ material, attach, step, dispose }`. Call `attach(mesh)` to register
-the surface as a sight and sun shadow receiver and connect the wave animation
-to the renderer. Tick `step(dt)` in the map's animated list once per wave
-simulation and call `dispose()` for each water material at unload. Multiple
-strips of a field can share one simulation from `createRiverWaves()`.
+The shared `createRiverWater({ width, color, flow, waves, shore, seaRadius,
+deep, cut, ford, crossing })` factory returns `{ material, attach, step, dispose }`.
+Call `attach(mesh)` to register the surface as a sight and sun shadow receiver
+and connect the wave animation to the renderer. For a field, pass the line's
+deep-water threshold in metres, whether the bed was cut, its shallow flag
+and the crossing flag. The mill can omit all four and the shore.
+Tick `step(dt, traversal)` once per shared water simulation and call
+`dispose()` for each water material at unload.
 
 ### Vehicles
 

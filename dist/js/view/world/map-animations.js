@@ -1,14 +1,14 @@
 import { mapRotationStep, rainFall, rainWrap } from "./map-animation-rules.js";
 // A map's moving parts (map.animated), advanced by the frame's dt: harbor
 // beacons, water wheels, clinic rain, the sawmill river's wave sim.
-export function animateMap(map, dt) {
+export function animateMap(map, dt, raid) {
   let waterSteps;
   for (const animation of map.animated || []) {
     if (animation.type === "water") {
       waterSteps ??= new Set();
       if (waterSteps.has(animation.step)) continue;
       waterSteps.add(animation.step);
-      animation.step(dt);
+      animation.step(dt, raid);
     }
     if (animation.type === "figure") animation.step(dt);
     if (animation.type === "beacon") animation.object.rotation.y += mapRotationStep(animation.type, dt);

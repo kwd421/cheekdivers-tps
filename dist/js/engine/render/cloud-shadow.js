@@ -38,6 +38,7 @@ export const cloudShadowUniforms = {
 // The drawn clouds' own: x: height m, y: rim m, z: reach m, w: bend; the lit and the
 // shaded colour; the sun's direction (the sky sets it from the scene's sun).
 export const cloudSkyUniforms = {
+  skySunset: { value: new THREE.Vector2(1, 0) }, // daylight and moon, shared with the sky in the water
   cloudSkyLayer: { value: new THREE.Vector4(160, 8, 1000, 0) },
   cloudSkyLight: { value: new THREE.Color(1, 1, 1) },
   cloudSkyShade: { value: new THREE.Color(0.7, 0.75, 0.84) },
