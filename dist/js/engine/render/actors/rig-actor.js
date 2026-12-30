@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { rigMaterial, drawnBehind, lineBehind, overSight, drawnThrough } from "./rig-shaders.js";
+import { rigMaterial, drawnBehind, lineBehind, overSight, fringeMaterial } from "./rig-shaders.js";
 import { attachOutlines } from "./outline.js";
 import { contactShade } from "./rig-look.js";
 import { faceCentre } from "./face-light.js";
@@ -17,7 +17,7 @@ const indexOf = (i) => ArrayBuffer.isView(i) ? new THREE.BufferAttribute(i, 1) :
 
 // The rig's see-through layers draw before the scene's particles (renderOrder 2..3, engine/particles.js):
 // dust in front of her covers her blush and the eyes through her hair as it covers the rest (user 2026-12-09).
-const FACE_BEFORE = 20, THROUGH = .12; // (THROUGH: rig metres)
+const FACE_BEFORE = 20;
 
 // A rig file supplies bones, spring chains and skinned parts. Verlet
 // integrates the chains at 60 Hz in rig metres. Each display pose moves
@@ -107,7 +107,8 @@ export class RigActor {
     this.bound = this.boundTo && this.bones.map(() => new M4());
     this.palette = new BonePalette(this.bones.length * (this.boundTo ? 2 : 1)); // the matrices, then those of the standing pose's parts
     this.parts = [];
-    this.ghosts = [];
+    this.fringe = { value: 0 };
+    this.squeeze = { value: 0 };
     this.nearer = { value: 0 }; // how far the eye is behind her (0..1)
     this.blink = { value: 0 }; this.wink = { value: 0 }; this.gaze = { value: new THREE.Vector2() }; this.press = pressUniforms();
     this.dizzy = { value: new THREE.Vector2() };
@@ -142,7 +143,7 @@ export class RigActor {
       if (m.press) bent = pressed(bent, this.press, m.press);
       m.pars = bent ? bent.pars : RIGID_PARS;
       const shared = { nearer: this.nearer, flashAt: this.flashAt, ...bent?.uniforms, L: { value: this.light }, faceAt: this.faceAt, faceY: this.faceY };
-      if (m.blink) { g.setAttribute("lidDelta", new THREE.BufferAttribute(m.blink, 3)); shared.blink = this.blink; shared.wink = this.wink; }
+      if (m.blink) { shared.squeeze = this.squeeze; g.setAttribute("lidDelta", new THREE.BufferAttribute(m.blink, 3)); shared.blink = this.blink; shared.wink = this.wink; }
       if (m.gaze) { shared.gaze = this.gaze; shared.dizzy = this.dizzy; }
       const part = { m, g, rigid: rigidBone, meshes: [], low: bent?.uniforms.bendLow?.value, up: bent?.uniforms.bendUp?.value };
       const tex = m.tex ? textures[m.tex] : null;
@@ -179,12 +180,9 @@ export class RigActor {
         else if (m.over) object.userData.lineSight = { metres: overSight({ ...m.over, by: m.over.by - (m.over.line ?? 0) }),
           pars: "uniform float nearer;", uniforms: { nearer: this.nearer } };
       }
-      // The eyes seen through the hair (a faint ghost over what is at most THROUGH nearer: hair, not a wall).
-      if (/^(lash|lower|crease)/.test(m.k)) {
-        const gm = mat.clone();
-        Object.assign(gm.uniforms, mat.uniforms); // clone() copied them: link them again
-        gm.fragmentShader = mat.fragmentShader.replace(/(gl_FragColor=vec4\(.*?),(ac|al|1\.)\)/g, "$1,($2)*.20)"); // faint, flat parts too
-        Object.assign(gm, { alphaToCoverage: false, transparent: true, depthWrite: false, vertexShader: drawnThrough(mat, THROUGH).vertexShader });
+      const brow = m.k.startsWith("brow");
+      if (brow || /^(lash|lower|crease)/.test(m.k)) {
+        const gm = fringeMaterial(mat, this.fringe, brow ? .69 : .20);
         let gg = g;
         if (m.gn) { gg = new THREE.BufferGeometry(); gg.attributes = g.attributes; gg.setIndex(indexOf(m.i.slice(0, m.gn))); }
         const ghost = new THREE.Mesh(gg, gm);
@@ -192,7 +190,6 @@ export class RigActor {
         ghost.renderOrder = 9 - FACE_BEFORE; // after the face layers, still under the particles
         this.group.add(ghost);
         part.meshes.push(ghost);
-        this.ghosts.push(ghost);
       }
       if (rigidBone >= 0) for (const o of part.meshes) o.matrixAutoUpdate = false;
       if (bent) for (const o of part.meshes) {
@@ -387,6 +384,7 @@ export class RigActor {
     for (let i = 0; i < B.length; i++) {
       const b = B[i], m = M[i], e = m.elements;
       m.makeRotationFromQuaternion(b.wq);
+      if (b.scale) m.scale(b.scale);
       e[12] = b.w.x - (e[0] * b.o.x + e[4] * b.o.y + e[8] * b.o.z);
       e[13] = b.w.y - (e[1] * b.o.x + e[5] * b.o.y + e[9] * b.o.z);
       e[14] = b.w.z - (e[2] * b.o.x + e[6] * b.o.y + e[10] * b.o.z);
@@ -456,9 +454,13 @@ export class RigActor {
     group.updateWorldMatrix(true, false);
     this.light.copy(this.ownLight).transformDirection(group.matrixWorld);
     s.up.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(this.inverse.copy(group.matrixWorld).invert());
-    const h = Math.hypot(s.up.x, s.up.z) || 1, front = s.up.z / h > .86 && Math.atan2(s.up.y, h) < .5;
-    for (const o of this.ghosts) o.visible = front;
-    this.nearer.value = THREE.MathUtils.smoothstep(-s.up.z / h, 0, .5);
+    // The head can turn independently of the root. Visibility is a
+    // uniform so it changes on this draw, even on a sudden camera cut.
+    const head = this.bones[this.id.Head];
+    if (head) s.up.sub(head.w).applyQuaternion(s.tw.copy(head.wq).invert());
+    const h = Math.hypot(s.up.x, s.up.z) || 1, front = s.up.z / h;
+    this.fringe.value = THREE.MathUtils.smoothstep(front,.67,.91) * (1-THREE.MathUtils.smoothstep(Math.abs(s.up.y)/h,.52,1));
+    this.nearer.value = THREE.MathUtils.smoothstep(-front, 0, .5);
   }
   dispose() {
     this.glow?.dispose();

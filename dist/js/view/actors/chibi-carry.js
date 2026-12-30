@@ -1,7 +1,7 @@
 // The moving hold precedes IK. Apply one transform to the model and to
 // both grips so a wrist never has to chase an independently moving mesh.
 import { BLEND_SECONDS, CARRY, STRIKE } from "../../content/anim/chibi-humanoid.js";
-import { carryHold, holdPose } from "./weapon-hold-poses.js";
+import { carryHold, holdPose, strikeHold } from "./weapon-hold-poses.js";
 import { shotResponse, magTravel } from "./actor-animator.js";
 
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
@@ -93,7 +93,6 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
     }
     const free = f.free, shot = ease(age/.135);
     const recoil = kick * (gun ? .87 - .35*f.brace : plate ? 1.21 : 1) * (weapon.kick && !offhand ? .28 : 1);
-    const press = plate ? 0 : drive;
     // Pull the dominant hand in as the shield shoulder passes it.
     const bash = plate ? drive : 0, sink = plate && motion.strikePhase != null
       ? ease(motion.strikePhase/.48) * (1-ease((motion.strikePhase-1.35)/.62)) : 0;
@@ -101,11 +100,12 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
     const returning = !offhand && !reload ? h.drawSupport*(1-h.drawSupport)*4 : 0;
     carryHold(weapon,h,
       a[0]*shot - .085*sink - .052*free + (left ? 0 : reach) - .036*returning,
-      a[1]*shot - .134*sink + (left ? 0 : lift) - .042*returning + STRIKE.lift*press + .024*recoil - .095*free,
-      a[2]*shot - .11*bash - (left ? 0 : withdraw) + STRIKE.thrust*press - CARRY.recoil*recoil,
+      a[1]*shot - .134*sink + (left ? 0 : lift) - .042*returning + .024*recoil - .095*free,
+      a[2]*shot - .11*bash - (left ? 0 : withdraw) - CARRY.recoil*recoil,
       a[3]*shot + .066*sink - CARRY.lift*recoil + .43*free - (left ? 0 : cant) + .31*returning,
       a[4]*shot - .112*bash - .32*free + (offhand ? .864 : -.767)*right - .21*returning - .024*recoil,
       a[5]*shot - .101*bash - .438*right - .084*recoil - .136*returning);
+    if (f.gunStrike) strikeHold(weapon,h,f.gunStrike);
     if (offhand) {
       const ageL = gun?.offShot ?? Infinity, back = shotResponse(ageL), mix = ease(ageL/.135);
       const arms = left ? reload : 0;

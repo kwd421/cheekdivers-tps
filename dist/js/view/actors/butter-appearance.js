@@ -57,6 +57,14 @@ export function createChibiAppearance({ root, animator, context, options }, look
   // The look's clips on the engine (clip-set.js; the fade's source key, hasClip).
   let clipSet = null, eyes = null, bodyFit = null;
   const last = ["idle", 0, EMPTY, null, null], animated = {};
+  // The GLB and the dressed rig share this visual joint, never a hit volume.
+  const headRest = new THREE.Vector3();
+  let deformed = null, rollPlane = null;
+  function resetStretch() {
+    if (rollPlane) rollPlane.set(0, 0, 0, 1);
+    if (deformed) deformed.scale.copy(headRest);
+    deformed = null;
+  }
   // Where the arms' IK last put each hand (model space; the akimbo re-reach after the fade).
   const armHold = { L: new THREE.Vector3(), R: new THREE.Vector3() };
   const clock = new Float64Array(1), akimboGoal = new Float64Array(6);
@@ -103,7 +111,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
     if (look.dress) dress = createRigDress({ look, skin, wrapper, root, animator, rig: kind.rig, ops: kind.ops, pose: chibi.pose });
     if (look.eyes) eyes = skinEyes(visual, look.eyes, animator, flash);
     if (look.bodyFit) bodyFit = bindBodyFit(visual, bones.get("Chest"), look.bodyFit);
-    if (context?.player || options?.portal) bindFallPlane(wrapper, root, cutMaterials);
+    if (context?.player || options?.portal) rollPlane = bindFallPlane(wrapper, root, cutMaterials);
     clipSet = kind.clipSet;
     fade = createOutputFade(kind.rig.count, BLEND_SECONDS);
     // Its ragdoll (chibi-ragdoll.js): the look's shared rig sized to the model's top.
@@ -141,6 +149,17 @@ export function createChibiAppearance({ root, animator, context, options }, look
     return THREE.MathUtils.lerp(root.position.y, floor(x, z) - d.depth, d.stand);
   };
   function setPose(name = "idle", phase = 0, motion = EMPTY, heldWeapon = null, offhand = null) {
+    resetStretch();
+    // Only sample the slope while a shoulder, bow or hem bears weight.
+    // Keep a ledge or a nearby high step from becoming a vertical plane.
+    const t = motion.rollPhase;
+    if (rollPlane && t > .29 && t < .935) {
+      const { x,y,z } = root.position;
+      const slope = (a,b) => THREE.MathUtils.clamp((floor(a,b)-y)/.33,-.5,.5);
+      const dx = floor ? slope(x+.33,z) : 0, dz = floor ? slope(x,z+.33) : 0;
+      const fade = Math.max(0, .37-t, t-.84);
+      rollPlane.set(-dx,1,-dz,x*dx+z*dz-y+fade*5);
+    }
     // Release the displayed grip. Legs and hip height were already saved
     // before grounding, and will receive the next sample of terrain.
     if (options?.thirdPerson && last[3] && !heldWeapon && list)
@@ -216,7 +235,14 @@ export function createChibiAppearance({ root, animator, context, options }, look
     const draw = heldWeapon?.hold?.drawSupport < 1 ? heldWeapon : Boolean(options?.thirdPerson && !heldWeapon);
     fade.source(clock, 0, key || draw, upper, dancing ? name : idle);
     profiler.enterDetail(S.fade);
-    fade.apply(pose, clock, 0);
+    fade.apply(pose, clock, 0, motion.rollPhase != null ? .046 : BLEND_SECONDS);
+    const stretch = chibi.stretch;
+    if (stretch !== 1) {
+      deformed = bones.get("Head");
+      headRest.copy(deformed.scale);
+      const cross = 1 / Math.sqrt(stretch);
+      deformed.scale.set(headRest.x*cross,headRest.y*stretch,headRest.z*cross);
+    }
     // The arms and the gun must follow the same chest through the crossfade.
     if (heldClip) {
       profiler.lapDetail(S.ik);
@@ -241,13 +267,14 @@ export function createChibiAppearance({ root, animator, context, options }, look
       profiler.lapDetail(S.ik);
       const atWindow = motion.rider?.seat.role === "window" && motion.gunPose?.sighted;
       if (motion.rider) chibi.ride(motion.rider, atWindow);
+      else if (motion.handwheel?.angling) chibi.footing.ride(motion.handwheel);
       else if (floor) support = chibi.footing.ground(floor, now, rise || motion.handwheel?.bend);
       if (motion.handwheel) chibi.grip(motion.handwheel);
       // A walk/idle crossfade moves the shoulders even on flat ground.
       // Keep the grip through it, leaving carried clips to the hand layer.
-      const brace = (motion.gunPose?.brace || 0) * (1 - (heldWeapon?.reloadPose?.returning || 0));
+      const brace = motion.strikePhase != null ? 0 : (motion.gunPose?.brace || 0) * (1 - (heldWeapon?.reloadPose?.returning || 0));
       // The sill, like a stride, can pull a shoulder off the fore-end.
-      const carry = (!motion.rider || atWindow) && (motion.gunPose?.sighted || options?.thirdPerson && motion.alert) &&
+      const carry = (!motion.rider || atWindow) && (motion.strikePhase != null || motion.gunPose?.sighted || options?.thirdPerson && motion.alert) &&
         !offhand && heldWeapon?.supportPoint && !heldWeapon.reloadPose?.active;
       // A draw can finish closing the support hand several frames before
       // the sling transition ends. Keep both wrists with the moving gun.
@@ -307,12 +334,14 @@ export function createChibiAppearance({ root, animator, context, options }, look
     // A ragdoll for a fall or knock (actor-animator.js): true when it took the body.
     ragdoll(values, seconds) {
       if (!ragdoll?.start(chibi.pose, values, seconds)) return false;
+      resetStretch();
       animator?.posed?.(); // its held gun put away now (a knock sends no pose events)
       return true;
     },
     // Down in its ragdoll or rising from it (the rules' lying roll and the held gun wait).
     ragdolled:() => Boolean(ragdoll?.shown),
     reset() {
+      resetStretch();
       bodyFit?.(clock[0], true);
       ragdoll?.reset();
       fade?.reset();
@@ -370,6 +399,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
 // The stock skin and its ink hulls use Three's transformed vertex instead.
 // One plane per player, including two players wearing the same outfit.
 function bindFallPlane(wrapper, root, owned) {
+  const contact = { value: new THREE.Vector4(0,0,0,1) };
   const plane = { value: root.userData.fallPlane = new THREE.Vector4(0, 0, 0, 1) };
   const copies = new Map();
   attachOutlines(wrapper);
@@ -395,14 +425,25 @@ function bindFallPlane(wrapper, root, owned) {
     mat.onBeforeCompile = (shader, renderer) => {
       before.call(mat, shader, renderer);
       shader.uniforms.fallPlane = plane;
+      shader.uniforms.rollPlane = contact;
       const rig = mat.isShaderMaterial;
       if (!rig) shader.vertexShader = "varying float fallDistance; uniform vec4 fallPlane;\n" +
         shader.vertexShader.replace("#include <project_vertex>",
           "#include <project_vertex>\nfallDistance = dot(fallPlane, modelMatrix * vec4(transformed,1.));");
+      // Same skinned surface and outline pass. The last 7 cm compress
+      // continuously instead of pulling the entire player up by the hair.
+      const projected = shader.vertexShader.includes("#include <project_vertex>") ?
+        "#include <project_vertex>" : "gl_Position=projectionMatrix*mvPosition;";
+      const world = rig ? "vec4(W,1.)" : "modelMatrix*vec4(transformed,1.)";
+      shader.vertexShader = "uniform vec4 rollPlane;\n" + shader.vertexShader.replace(projected,
+        projected + `\nfloat hRoll=dot(rollPlane,${world});
+        if(hRoll<.07) gl_Position+=projectionMatrix*viewMatrix[1]*(.0049/(.14-hRoll)-hRoll);
+        `);
       shader.fragmentShader = (rig ? "uniform vec4 fallPlane;" : "varying float fallDistance;") + "\n" +
         shader.fragmentShader.replace(/void main\s*\(\s*\)\s*\{/, rig
           ? "$& if(dot(fallPlane, vec4(W, 1.))<0.) discard;"
           : "$& if(fallDistance<0.) discard;");
     };
   });
+  return contact.value;
 }

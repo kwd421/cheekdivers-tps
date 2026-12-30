@@ -3,6 +3,8 @@
 | 확인하려는 것 | 먼저 볼 곳 |
 |---|---|
 | 현재 들판, 주둔, 지형 | [현재 배치](../level-design/README.md)와 [지형 조사](../level-design/tps-field-reference.md#3-지형과-거점의-모양) |
+| 다이브롤·총기 근접 | [Origins Parkour 7분 47초](https://youtu.be/m-rIsUMjq5U?t=467)부터, 특히 8분 2초 뒤 짚는 손과 엇갈린 발을 본다. [개머리판 동작](https://animations.games/moves/cb_rifle_butt_strike)에서 당겨 모으는 팔과 어깨가 멎는 순서를 본다. |
+| 물가 낚시 | 사용자가 준 낚시 그림과 X자 접이식 의자 사진. [닌텐도 낚시 안내](https://play.nintendo.com/news-tips/tips-tricks/fishing-new-horizons-tips-and-tricks/)의 예신과 본신, [낚시 영상 43초](https://youtu.be/_xcT78UnuHA?t=43)의 찌·물보라·건져 올리는 순간을 대조한다. |
 | 걷기·달리기 | [걷기 연속화](https://bridgetharveyani210.wordpress.com/2014/12/17/walk-cycle-richard-williams-animators-survival-kit/)에서 뒤꿈치 접촉 직후 하강, [달리기 연속화](https://cloytoons.files.wordpress.com/2016/01/run_cycle_1.jpg) 2→4→5에서 압축·밀기·양발 체공을 대조한다. [GDC의 절차적 애니메이션 발표 개요](https://www.gdcvault.com/play/1020583/)도 참고했다. TPS의 16분할 자세와 급정지 시간은 자체 조정값이다. |
 | 총기·근접·투척 | [소총 휴대 자세](https://www.reallusion.com/ContentStore/iClone/pack/iClone7-Motion-Rifle-Combat-Patrol/default.html)에서 이동과 조준의 총구 방향, [C·ASE 연속 자세](https://frank-zy-dou.github.io/projects/CASE/index.html)에서 방패와 발 디딤을 대조한다. [투척 연속화](https://iwanttobeananimator.wordpress.com/2017/07/31/tutorial-07-how-to-animate-a-throw/)의 1.44~1.68초에서 몸통이 먼저 돌고 손끝이 늦게 빠지는 차이를 본다. 접촉과 발사 시점은 게임 판정을 따른다. |
 | 임무와 원전 영상 | [다섯 현장](../level-design/tps-field-reference.md#다섯-현장)과 [연출](../level-design/field-feel-scenes.md) |

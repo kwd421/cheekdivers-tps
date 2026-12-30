@@ -1,5 +1,5 @@
 import { MELEE_COOLDOWN, UNARMED_DAMAGE, UNARMED_WEAK_DAMAGE } from "../../content/inventory/items.js";
-import { MELEE_WEAPONS } from "../../content/weapons.js";
+import { MELEE_WEAPONS, WEAPONS } from "../../content/weapons.js";
 import { Vec3 } from "../../engine/lib/math/vec3.js";
 
 // Player strike rules; seconds, world metres, yaw in radians (Three r180 order).
@@ -18,21 +18,33 @@ const ARMED = Object.fromEntries(Object.entries(MELEE_WEAPONS).map(([kind, { rul
     reach: rules.reach, land: rules.land, penetration: rules.penetration,
     action: visual.action, clipFrom: visual.clipFrom ?? 0, clipUntil: visual.clipUntil ?? 1,
     cue: "blade", sound: rules.hitSound ?? null })]));
-// The strike of the melee item (its kind), or bare hands.
+// Use the equipped gun's identity on the same contact event as axes and
+// fists. It keeps its model and grip, so it needs no separate upper clip.
+for (const [id, { traits }] of Object.entries(WEAPONS)) {
+  ARMED[id] = Object.freeze({ ...FISTS, id, firearm: true, action: null,
+    swing: traits.bayonet ? "swing:bayonet" : "swing:stock",
+    reach: traits.bayonet ? 2 : FISTS.reach, cue: traits.bayonet ? "blade" : FISTS.cue,
+    sound: traits.bayonet ? null : FISTS.sound });
+}
 export const meleeStrike = (kind) => ARMED[kind] || FISTS;
-export function createMelee() { return { cooldown: 0, land: 0 }; }
+export function createMelee() { return { cooldown: 0, land: 0, strike: null }; }
 export function startMelee(state, strike = FISTS) {
   if (state.cooldown > 0) return false;
+  state.strike = strike;
   state.cooldown = strike.cooldown;
+  state.land = strike.land;
   return true;
 }
-// Called only after swish, action clip and aim twist.
-export function scheduleMelee(state, strike = FISTS) { state.land = strike.land; }
 export function stepMeleeCooldown(state, dt) {
-  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
+  state.cooldown = Math.max(0, state.cooldown - dt);
+  if (!state.cooldown && state.land <= 0) state.strike = null;
 }
-export function stepMeleeLand(state, dt, active) {
-  return state.land > 0 && (state.land -= dt) <= 0 && !active();
+export function stepMeleeLand(state, dt) {
+  return state.land > 0 && (state.land -= dt) <= 0;
+}
+// Both the host and a guest reach the contact key at land, then recover.
+export function strikePhase(strike, age) {
+  return age < strike.land ? age/strike.land : 1 + (age-strike.land)/(strike.cooldown-strike.land);
 }
 export function selectMeleeTarget(position, yaw, enemies, blocked, reach = MELEE_RULES.reach) {
   const p = new Vec3().copy(position);

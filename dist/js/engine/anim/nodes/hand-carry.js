@@ -2,15 +2,15 @@ import { multiply4, invert4, composeAffine, decomposeAffine } from "../../lib/ma
 import { qSlerp, qMultiply, qFromAxisAngle, vApplyQuat, vApplyMatrix } from "../pose-math.js";
 
 // A held thing carried by a hand through a clip (Unreal's attach to a hand
-// socket, Unity's parenting to a bone, with the offset kept): the courier's
-// followHand arithmetic to the bit (three r187's Matrix4 / Quaternion /
-// Vector3 order), on flat numbers. One record per hand:
+// socket, Unity's parenting to a bone, with the offset kept): the
+// followHand arithmetic uses three r187's Matrix4 / Quaternion /
+// Vector3 order, on flat numbers. One record per hand:
 //   capture(hand, item, rootInverse): in an ordinary pose, the item's place
 //     on the hand (offset = hand^-1 x item) and on the body (actor space, its
 //     forward part dropped: a roll ends with the hands over the feet);
 //   carry(hand, toss, main, parentInverse): the item where the offset puts it
 //     on the hand now, on a toss (toss.s 0..1) thrown from the hand to where
-//     the hand will be, tumbling, caught at CATCH; out = the item's local
+//     the hand will be, tumbling whole turns, closing from CATCH; out = the item's local
 //     position (0..2), rotation (3..6) and scale (7..9) under its parent;
 //   keep(at): where the ease back to the hold starts (at: position 0..2,
 //     rotation 3..6, numbers); startFade(start, seconds) starts it,
@@ -19,7 +19,7 @@ import { qSlerp, qMultiply, qFromAxisAngle, vApplyQuat, vApplyMatrix } from "../
 //     at (same layout) eased from the start, in place;
 //   cancelFade(): no ease; stop(): no ease, no toss under way; reset(): nothing kept (a new life).
 // Matrices are 16 numbers (column-major) at offset 0; vectors x, y, z.
-export const CATCH = 0.85;
+export const CATCH = 0.735;
 const UP = [0, 1, 0];
 
 export function createHandCarry() {
@@ -55,24 +55,24 @@ export function createHandCarry() {
         landing[0] += toss.landing.x; landing[1] += toss.landing.y; landing[2] += toss.landing.z;
         const ease = 1 - (1 - s) ** 3;
         flight[0] = launch[0] + (landing[0] - launch[0]) * ease;
-        flight[1] = launch[1] + (landing[1] - launch[1]) * ease;
         flight[2] = launch[2] + (landing[2] - launch[2]) * ease;
         flight[1] = (1 - s) * launch[1] + s * landing[1] + toss.height * 4 * s * (1 - s);
-        axis[0] = toss.axis.x; axis[1] = toss.axis.y; axis[2] = toss.axis.z; axis[3] = Math.PI * 2 * (main ? toss.turns : -toss.turns) * s;
-        qFromAxisAngle(spin, 0, axis, 0);
-        qMultiply(spin, 0, spin, 0, launch, 3);
-        // Caught: the last stretch closes onto the hand.
-        k[0] = s > CATCH ? ((s - CATCH) / (1 - CATCH)) ** 2 : 0;
-        const c = k[0];
+        // Close on the moving palm, including when a wall cut the roll short.
+        const t = Math.max(0, (s - CATCH) / (1 - CATCH));
+        const c = k[0] = t * t * (3 - 2*t);
         now[0] = flight[0] + (now[0] - flight[0]) * c;
         now[1] = flight[1] + (now[1] - flight[1]) * c;
         now[2] = flight[2] + (now[2] - flight[2]) * c;
-        // Never drawn back against the roll while being caught.
-        const sin = Math.sin(toss.yaw), cos = Math.cos(toss.yaw);
-        const back = (now[0] - flight[0]) * sin + (now[2] - flight[2]) * cos;
-        if (back < 0) { now[0] += sin * -back; now[1] += 0 * -back; now[2] += cos * -back; }
-        qSlerp(spin, 0, now, 3, k, 0);
-        now[3] = spin[0]; now[4] = spin[1]; now[5] = spin[2]; now[6] = spin[3];
+        // Blend the two grips first. Slerping from a spinning item can
+        // reverse the shortest arc midway through the catch. Add whole
+        // revolutions on top, coming to rest exactly at the hand.
+        const turn = 1 - (1 - s) * Math.sqrt(1 - s);
+        axis[0] = toss.axis.x; axis[1] = toss.axis.y; axis[2] = toss.axis.z;
+        axis[3] = Math.PI * 2 * (main ? toss.turns : -toss.turns) * turn;
+        qFromAxisAngle(spin, 0, axis, 0);
+        for (let i = 0; i < 4; ++i) axis[i] = launch[i + 3];
+        qSlerp(axis, 0, now, 3, k, 0);
+        qMultiply(now, 3, spin, 0, axis, 0);
         composeAffine(inHand, 0, now, 0, now, 3, now, 7);
       } else if (s <= 0) carry.launchReady = false;
       multiply4(m, 0, parentInverse, 0, inHand, 0);

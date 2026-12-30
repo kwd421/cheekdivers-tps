@@ -240,8 +240,8 @@ export function createChibiFooting(kind, copy, pose) {
   // Feet stay on the platform while the weight shifts. At a window
   // fold the legs into the cabin, away from the sill and road.
   function ride(rider) {
-    const inside = rider.seat.role === "window", scale = copy.look.scale ?? 1;
-    const deck = rider.seat.role === "bed", driving = rider.seat.steering;
+    const inside = rider.seat?.role === "window", scale = copy.look.scale ?? 1;
+    const deck = rider.seat?.role === "bed", driving = rider.seat?.steering;
     if (deck) {
       w[4] = rider.x; w[5] = rider.y; w[6] = rider.z;
       w[8] = 0; w[9] = 1; w[10] = 0;
@@ -256,12 +256,17 @@ export function createChibiFooting(kind, copy, pose) {
       goal[0] += (inside ? -.8 * rider.x : .046 * side) / scale;
       goal[1] += (driving ? .23 : inside ? .3 : 0) / scale;
       goal[2] += (driving ? .29 : inside ? -.8 * rider.z : (rider.gun ? .033 : .055) * side) / scale;
+      if (rider.angling) {
+        const t = rider.seated;
+        goal[1] += (rider.hop + (.039+Math.max(0,side*rider.kick))*t)/scale;
+        goal[2] += (.257-goal[2]*scale+side*rider.kick)*t/scale;
+      }
       if (deck) {
         vApplyQuat(goal, 0, w, 12);
         qMultiply(turn, 0, w, 12, turn, 0);
       }
       // Pull the boots inside but keep each knee forward on its own side.
-      goal[3] = (driving ? .1 : .34) * side; goal[4] = driving ? .7 : 0; goal[5] = 1;
+      goal[3] = (driving ? .1 : .34) * side; goal[4] = driving || rider.angling ? .7 : 0; goal[5] = 1;
       ik.reach(pose, c, goal, 0);
       ops.modelRotation(pose, c.lower, w, 4);
       w[4] = -w[4]; w[5] = -w[5]; w[6] = -w[6];

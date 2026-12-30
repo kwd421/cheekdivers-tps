@@ -22,7 +22,7 @@ export const ACTIONS = [
   { id: "whistle", label: "휘파람", code: "Backquote" },
   { id: "cancel", label: "동작 취소", code: "KeyX" },
   { id: "help", label: "조작 안내", code: "KeyO" },
-  { id: "melee", label: "근접 무기", code: "KeyV" },
+  { id: "melee", label: "근접 공격 / 근접 무기", code: "KeyV" },
   { id: "interact", label: "상호작용 · 승하차", code: "KeyE", command: "KeyF" },
   { id: "shoulder", label: "어깨 전환 · 운전 중 정면 보기", code: "KeyY", command: TPS_CAMERA.shoulderKey },
   { id: "horn", label: "차량 경적", code: "KeyF", command: "KeyT" },

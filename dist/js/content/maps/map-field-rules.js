@@ -125,7 +125,11 @@ export const fieldWater = recipe("field-water", (waters) => {
   };
   const deepAt = (x, z, margin = 0) => Boolean(deepLineAt(x, z, margin));
   // The height ground must be below to be deep water here (the surface less the line's `deep`).
-  const deepLevelAt = (x, z) => { const water = deepLineAt(x, z, 0); return water && water.level(x, z) - (water.deep ?? 0); };
+  const deepLevelAt = (x, z, surface = false) => {
+    if (surface) return surfaceAt(x, z);
+    const water = deepLineAt(x, z, 0);
+    return water && water.level(x, z) - (water.deep ?? 0);
+  };
   // Shallow lines as circles along them (the slow zones' shape).
   const slowZones = shallow.flatMap((water) => water.p.flatMap((p, j) => {
     if (!j) return [];
@@ -172,10 +176,17 @@ export const fieldDeepWater = recipe("field-deep-water", (deepLevelAt, height, w
     );
     return vertices[i];
   };
-  return (x, z) => {
+  const submerged = (x, z) => {
     const level = deepLevelAt(x, z);
     return level !== undefined && groundSurfaceHeight(x, z, meshWidth, meshDepth, sx, sz, vertexHeight) < level;
   };
+  // Rebuilt with the same worker recipe. The float rests on the surface,
+  // not at the wading threshold. No second copy of the river index.
+  submerged.surfaceAt = (x, z, depth = 0) => {
+    const level = deepLevelAt(x, z, true);
+    if (level != null && groundSurfaceHeight(x, z, meshWidth, meshDepth, sx, sz, vertexHeight) < level - depth) return level;
+  };
+  return submerged;
 });
 
 // On a matching metre grid the drawn diagonal is also a tyre contact,

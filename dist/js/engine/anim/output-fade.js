@@ -33,9 +33,9 @@ export function createOutputFade(count, seconds = 0.15) {
       return changed;
     },
     // Eases `pose` (PoseBuffer) out of the held output while fading.
-    apply(pose, clock, at) {
+    apply(pose, clock, at, duration = seconds) {
       if (!fade.active) return;
-      const w = Math.max(0, Math.min(1, (clock[at] - num[0]) / seconds)), k = w * w * (3 - 2 * w);
+      const w = Math.max(0, Math.min(1, (clock[at] - num[0]) / duration)), k = w * w * (3 - 2 * w);
       num[1] = k;
       if (w >= 1) { fade.active = false; return; }
       const q = pose.q, p = pose.p;

@@ -1,6 +1,6 @@
 // The engine's hand-carry node and decomposeAffine against three r187: the
-// courier's old followHand arithmetic (written here with three objects, as it
-// was before card A4b) bit for bit, on seeded random hands, items and tosses.
+// reference calculation with three objects, bit for bit, on seeded
+// random hands, items and tosses.
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { createHandCarry, CATCH } from "../../dist/js/engine/anim/nodes/hand-carry.js";
@@ -24,9 +24,9 @@ for (let i = 0; i < 200; i++) {
   same(out, [p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z], `decompose ${i}`);
 }
 
-// The old followHand: capture, then a carried clip with a toss.
+// The three reference: capture, then a carried clip with a toss.
 const UP = new THREE.Vector3(0, 1, 0);
-function oldCarry(state, hand, item, root, torso, toss, main) {
+function referenceCarry(state, hand, item, root, torso, toss, main) {
   if (item) {
     state.offset.copy(hand).invert().multiply(item);
     const inHand = new THREE.Matrix4().copy(hand).multiply(state.offset);
@@ -42,12 +42,11 @@ function oldCarry(state, hand, item, root, torso, toss, main) {
     const landing = state.onBody.clone().applyAxisAngle(UP, toss.yaw).add(toss.landing);
     const flight = new THREE.Vector3().lerpVectors(state.launchP, landing, 1 - (1 - s) ** 3);
     flight.y = THREE.MathUtils.lerp(state.launchP.y, landing.y, s) + toss.height * 4 * s * (1 - s);
-    const spin = new THREE.Quaternion().setFromAxisAngle(toss.axis, Math.PI * 2 * (main ? toss.turns : -toss.turns) * s).multiply(state.launchQ);
-    const k = s > CATCH ? ((s - CATCH) / (1 - CATCH)) ** 2 : 0;
+    const turn = 1 - (1 - s) * Math.sqrt(1 - s);
+    const spin = new THREE.Quaternion().setFromAxisAngle(toss.axis, Math.PI * 2 * (main ? toss.turns : -toss.turns) * turn);
+    const k = THREE.MathUtils.smoothstep(s, CATCH, 1);
     now.p.lerpVectors(flight, now.p, k);
-    const back = (now.p.x - flight.x) * Math.sin(toss.yaw) + (now.p.z - flight.z) * Math.cos(toss.yaw);
-    if (back < 0) now.p.addScaledVector(new THREE.Vector3(Math.sin(toss.yaw), 0, Math.cos(toss.yaw)), -back);
-    now.q.copy(spin.slerp(now.q, k));
+    now.q.copy(spin.multiply(state.launchQ.clone().slerp(now.q, k)));
     inHand.compose(now.p, now.q, now.s);
   } else if (s <= 0) state.ready = false;
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
@@ -61,14 +60,33 @@ for (let run = 0; run < 20; run++) {
   const rootInv = new Float64Array(16), torsoInv = new Float64Array(16);
   invert4(rootInv, 0, flat(root), 0); invert4(torsoInv, 0, flat(torso), 0);
   const hand0 = matrix(), item = matrix();
-  oldCarry(old, hand0, item, root, torso);
+  referenceCarry(old, hand0, item, root, torso);
   carry.capture(flat(hand0), flat(item), rootInv);
   const toss = { yaw: rand() * 6, landing: vec(3), height: rand(), axis: vec(1).normalize(), turns: 1 + Math.floor(rand() * 3), s: 0 };
   for (let f = 0; f <= 24; f++) {
     toss.s = f === 24 ? 1 : f / 23;
     const hand = matrix(), tossNow = run % 5 === 4 ? null : toss;
-    same(carry.carry(flat(hand), tossNow, main, torsoInv), oldCarry(old, hand, null, root, torso, tossNow, main), `carry ${run}:${f}`);
+    same(carry.carry(flat(hand), tossNow, main, torsoInv), referenceCarry(old, hand, null, root, torso, tossNow, main), `carry ${run}:${f}`);
   }
+}
+
+// When a wall stops the roll, the grip can be behind the predicted landing.
+// Finish each full turn and close that gap before the carried frame resumes.
+for (const turns of [-2, 1, 2]) {
+  const hand = flat(new THREE.Matrix4()), grip = createHandCarry();
+  grip.capture(hand, hand, hand);
+  const toss = { yaw: 0, landing: new THREE.Vector3(0,0,2), height: 1, axis: UP, turns };
+  let last = new THREE.Quaternion();
+  for (let i = 1; i <= 24; ++i) {
+    toss.s = i / 24;
+    const frame = grip.carry(hand, toss, true, hand);
+    const next = new THREE.Quaternion().fromArray(frame, 3);
+    assert.ok(last.angleTo(next) < Math.PI / 3, "no reversed half-turn on catch");
+    last = next;
+  }
+  toss.s = 1 - 1e-6;
+  const end = grip.carry(hand, toss, true, hand);
+  assert.ok(Math.hypot(...end.slice(0,3)) < 1e-6 && Math.abs(end[6]) > .999999);
 }
 
 // The ease back to the hold = the old lerpVectors / slerp by smoothstep.

@@ -55,6 +55,8 @@ export function interactionViewEvent(mode, stack, pick, missionPrompt, inventory
         continue;
       }
       m.label = "타기"; m.y += target.spec.height;
+    } else if (entry.kind === "fish") {
+      m.label = "낚시하기";
     } else if (entry.kind === "loot") {
       m.id = target.id; m.label = target.name;
     } else {

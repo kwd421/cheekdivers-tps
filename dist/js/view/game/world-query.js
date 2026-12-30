@@ -14,7 +14,7 @@ export class WorldQuery extends QueryRules {
     super({ get width() { return map.width; }, get depth() { return map.depth; }, interiors: map.interiors, surfaces: map.surfaces,
       height: (x, z) => map.height(x, z),
       groundSurfaceHeight: map.root?.userData?.groundSurfaceHeight,
-      waterAt: (x, z) => map.waterAt?.(x, z),
+      waterAt: map.waterAt,
       walkable: (x, z) => map.walkable?.(x, z),
       roofs: roofData(map.buildings).concat(map.decks ?? []) });
     this.map = map;

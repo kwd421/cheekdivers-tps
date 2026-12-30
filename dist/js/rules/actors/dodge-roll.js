@@ -2,11 +2,10 @@ import { random as simulationRandom } from "../simulation/context.js";
 import { emitView } from "../simulation/view-events.js";
 import { poseBody } from "../simulation/hit-pose.js";
 import { Vec3 } from "../../engine/lib/math/vec3.js";
-import { Roll, ROLL_RULES, rollProgress, diveProgress, diveLie, diveHold } from "../simulation/roll.js";
+import { Roll, ROLL_RULES, ROLL_TOSS as TOSS, rollProgress, diveProgress, diveLie, diveHold } from "../simulation/roll.js";
 import { angleDelta } from "../../engine/lib/math/scalar.js";
 import { payRollStamina, holdRollStamina, refundRollStamina } from "../simulation/player-stamina.js";
 
-const TOSS = Object.freeze({ to: 0.86, chance: 0.1 });
 // The player's dodge by the game's rules (rules.dodge, roll.js Roll): the
 // roll, or a dive that ends lying and gets up (rules `dive`), without the
 // gun toss.
@@ -34,10 +33,10 @@ export class DodgeRoll {
     const u = simulationRandom() * 2 - 1;
     const c = Math.sqrt(1 - u * u);
     this.toss.axis.set(c * Math.cos(theta), u, c * Math.sin(theta));
-    this.toss.turns = (1.3 + simulationRandom() * 1.2) * (simulationRandom() < 0.5 ? -1 : 1);
+    this.toss.turns = (simulationRandom() < 1/6 ? 1 : 2) * (simulationRandom() < 0.5 ? -1 : 1);
     this.toss.height = 0.9 + simulationRandom() * 0.3;
     const rules = this.state.rules, progress = rules.dive ? diveProgress : rollProgress;
-    const travel = rules.distance * this.state.burden(p.loadWeight, p.carryLimit) * progress(TOSS.to, rules);
+    const travel = rules.distance * this.state.burden(p.loadWeight, p.carryLimit) * progress(TOSS.to, rules) + TOSS.lead;
     this.toss.landing.copy(p.position).add({ x: this.state.direction.x * travel, y: 0, z: this.state.direction.z * travel });
     this.toss.yaw = Math.atan2(this.state.direction.x, this.state.direction.z);
     this.state.commitStart();

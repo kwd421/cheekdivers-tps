@@ -185,6 +185,12 @@ const hits = [
     ["aftershock", 1.09, 1, .012], ["shelfCrash", .19, .89, .305, .247]],
 ];
 export const SFX_VARIANTS = {
+  // Butt and thrust. Existing cloth and air transients crest just before
+  // the 240 ms contact. Impacts still depend on the actual hit.
+  swipe: [
+    [["swipe", .29, .85, .044], ["throw", .94, 1.21, .024]],
+    [["throw", .67, 1.63, .061], ["swipe", .41, 1.46, .159]],
+  ],
   // Air compression leads the impact. The latch hits several frames after the sub hit.
   diveRush: [[["diveRush", .79, 1.83, 0, .19, .026], ["throw", .56, 1.35, .077]]],
   // A housing buckles, then the loose pieces scatter. Reuse the same

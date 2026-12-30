@@ -46,6 +46,17 @@ export const drawnBehind = (shader, metres) => alongSight(shader, metres.toFixed
 export const lineBehind = (metres) => `${metres.toFixed(4)}*smoothstep(-.46,-.42,at.y)`;
 // Nearer: seen through what is less than `metres` in front of it.
 export const drawnThrough = (shader, metres) => alongSight(shader, (-metres).toFixed(4));
+// Lift only the near fringe in depth (12 cm in rig space), with the
+// front-facing weight shared by brows and lashes. Keep depth testing.
+export function fringeMaterial(mat, fringe, opacity) {
+  const gm = mat.clone();
+  Object.assign(gm.uniforms, mat.uniforms); // clone() copied them: link them again
+  gm.uniforms.fringe = fringe;
+  gm.fragmentShader = "uniform float fringe;\n" + mat.fragmentShader.replace(/(gl_FragColor=vec4\(.*?),(ac|al|1\.)\)/g, `$1,($2)*fringe*${opacity.toFixed(2)})`); // faint, flat parts too
+  Object.assign(gm, { alphaToCoverage: false, transparent: true, depthWrite: false, vertexShader: drawnThrough(mat, .12).vertexShader });
+  return gm;
+}
+
 // Nearer by the uniform `nearer` (0..1, how far the eye is behind her): long hair over the clothes it lies on.
 // over: { by: metres, from, full: heights where it starts and is whole, line: how much less its outline is moved }. By height, not by place along the hair:
 // layers at one height move alike, so an inner one never comes out through the outer.
@@ -223,6 +234,9 @@ export function surfaceShader(m, shade) {
     c = mix(c,vec3(1.,.998,.967),lit);
   }`;
   if (m.iris || m.gaze) f = "uniform vec2 dizzy;varying vec2 rigIris;\n" + f + DIZZY;
+  // Keep warm creases and liner in the same atlas untouched.
+  if (m.closedInk && m.blink) f = "uniform float squeeze;\n" + f +
+    `c=mix(c,vec3(${n3(m.closedInk)}),smoothstep(.57,.97,squeeze)*(1.-smoothstep(.045,.14,c.r-c.b)));`;
   if (m.acut) f += "float ac=texture2D(t,U).a;ac=clamp((ac-.5)/max(fwidth(ac),.001)+.5,0.,1.);if(ac<.02)discard;";
   if (m.flat && !m.alpha) f += m.acut ? "gl_FragColor=vec4(lookHaze(lookLit(c,n)*lookTint),ac);return;" : "gl_FragColor=vec4(lookHaze(lookLit(c,n)*lookTint),1.);return;"; // flat parts (eye pieces) sit in the light and the air too
   f += m.alpha ? `float al=texture2D(t,U).a*${(m.opacity ?? 1).toFixed(4)};if(al<.02)discard;` : "float al=1.;";

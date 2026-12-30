@@ -170,6 +170,7 @@ export function applyWorkerState(m, packet, actorsOnly = false) {
   }
   for (const p of s.players) {
     const member = m.partyById.get(p.id);
+    if (!actorsOnly) member.fishing = p.fishing;
     if (!actorsOnly && p.hands) {
       member.partyGap = member.partyAge;
       member.partyAge = 0;

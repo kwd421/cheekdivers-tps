@@ -131,11 +131,72 @@ test("each guest sees both melee starts, only the attacked guest takes the shiel
   }
 });
 
+test("V strikes with the drawn gun once on its contact frame, without firing or holstering", async t => {
+  for (const weapon of ["carbine", "polanMusket"]) {
+    const sim = await raid(t, { id: "shoulder-random", weapon });
+    const { combat, input, player } = sim.playerStates[0];
+    input.active = true;
+    for (let i = 0; i < 60; ++i) sim.step(dt);
+    const gun = combat.active, loaded = gun.instance.rounds;
+    assert.equal(gun.instance.kind, weapon);
+    input.pressed.add("KeyV");
+    const start = sim.step(dt);
+    assert.deepEqual(types(start,"actor.animation").filter(e => e.signal === "melee").map(e => e.kind), [weapon]);
+    const strike = combat.melee.strike;
+    assert.equal(strike.cue, weapon === "carbine" ? "punch" : "blade");
+    let hits = 0;
+    for (let i = 1; i <= 32; ++i) {
+      input.buttons.add(0);
+      const frame = sim.step(dt);
+      assert.equal(combat.active, gun);
+      assert.equal(gun.instance.rounds, loaded);
+      if (types(frame,"melee.strike").length) {
+        ++hits;
+        assert.equal(i, Math.ceil(strike.land/dt));
+        close(player.snapshotPose.upper.strikePhase,1,.06);
+      }
+    }
+    assert.equal(hits,1);
+    input.cancelButtons();
+    for (let i = 0; i < 30; ++i) sim.step(dt);
+    assert.equal(player.snapshotPose.upper.strikePhase, undefined);
+    input.pressed.add("KeyV"); sim.step(dt);
+    input.pressed.add("Digit0"); sim.step(dt);
+    for (let i = 0; i < 25; ++i) assert.equal(types(sim.step(dt),"melee.strike").length, 0);
+    input.pressed.add("KeyV"); sim.step(dt);
+    assert.ok(combat.fists);
+  }
+});
+
+test("V near the end of a draw strikes once unless the input expires or is interrupted", async t => {
+  for (const interrupt of ["none", "landing", "shove", "early", "holster", "roll", "inactive"]) {
+    const sim = await raid(t, { id: "shoulder-random", weapon: "carbine" });
+    const { combat, input, player } = sim.playerStates[0];
+    input.active = true;
+    for (let i = 0; i < 60; ++i) sim.step(dt);
+    combat.drawRemaining = interrupt === "early" ? .3 : .067;
+    if (interrupt === "landing" || interrupt === "shove")
+      player.forced = { seconds: .12, dir: { x: 0, z: 1 }, speed: 1, push: .1, stride: interrupt === "landing" ? .17 : 0 };
+    input.pressed.add("KeyV");
+    sim.step(dt);
+    assert.equal(combat.melee.strike, null);
+    if (interrupt === "holster") input.pressed.add("Digit0");
+    if (interrupt === "roll") input.pressed.add("Space");
+    if (interrupt === "inactive") input.active = false;
+    let hits = 0;
+    for (let i = 0; i < 60; ++i) {
+      hits += types(sim.step(dt), "melee.strike").length;
+      input.active = true;
+    }
+    assert.equal(hits, ["none", "landing"].includes(interrupt) ? 1 : 0, interrupt);
+  }
+});
+
 test("a flinch preserves a pending punch, but a blast, shove, weapon change or death interrupts it", async t => {
   for (const hit of ["flinch", "blast", "shove", "swap", "death"]) {
     const sim = await raid(t, { id: "shoulder-random" }), { combat, player } = sim;
     combat.holdMelee();
-    combat.unarmedStrike();
+    combat.swing();
     if (hit === "blast") combat.grenades.explode({ x: 0, y: 1, z: 0 }, { radius: 3, damage: 5, tier: 6 });
     else if (hit === "shove") player.forced = { seconds: .1, push: .1, dir: { x: 0, z: 1 }, speed: 6 };
     else if (hit === "swap") combat.equipSlot("sidearm");

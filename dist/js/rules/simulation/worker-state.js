@@ -140,6 +140,8 @@ export class WorkerViewState {
     for (const state of s.playerStates) {
       const frame = out.players[state.index] ||= {};
       frame.id = state.player.eventActor;
+      if (state.player.fishing) copyViewValues(frame.fishing ||= {}, state.player.fishing);
+      else if (frame.fishing) frame.fishing = null;
       frame.active = state.input.active; frame.blurred = state.input.blurred;
       frame.extracted = Boolean(state.player.extracted);
       if (frame.extracted) frame.launchSeat = state.player.launchSeat;

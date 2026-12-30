@@ -123,7 +123,11 @@ export function preloadRigSkin(look) {
       }
       if (dress.eyes) requireRigFace(look.name, channels, iris);
       if (dress.atlas) packFlatLayers(rig, dress.atlas);
+      // The brow shares its atlas and draw with the lid and socket. Only
+      // the brow indices belong in the fringe pass (batchRigParts prefix).
+      for (const m of rig.data.meshes) if (/^(lid|socket)/.test(m.k)) m.gn = 0;
       rig.data.meshes = batchRigParts(rig.data.meshes, dress.batches);
+      for (const m of rig.data.meshes) if (m.k.startsWith("lash")) m.closedInk = dress.closedInk;
       return Object.assign(skin, skeleton, { rig });
     }, error => {
       console.warn(`${look.name}: ${dress.bin ?? dress.rig} not loaded; the skeleton look stays`, error);

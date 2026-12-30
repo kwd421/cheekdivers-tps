@@ -1,4 +1,5 @@
 import { Euler, Quaternion } from "three";
+import { weaponTraits } from "../../content/weapons.js";
 import { meleeStrike } from "../../rules/simulation/melee.js";
 import { LIMBS } from "../../content/anim/chibi-humanoid.js";
 import { actionPoses, rollKeys } from "../../content/anim/action-poses.js";
@@ -32,13 +33,14 @@ export function createChibiActions(kind, copy, pose, f, arms) {
   // before the upstroke. Never carry a call into another actor's shot.
   let calling = 0, last = -Infinity, gesture = null;
   const previous = new Float64Array(6);
-  function body(motion, clip) {
+  function body(motion, clip, gun) {
+    f.gunStrike = null;
     f.free = 0;
     f.striking = false;
     gesture = null;
     let name = motion.action, time = motion.clipTime || 0;
     if (motion.strikePhase != null) {
-      name = "bash";
+      name = !gun || gun.shove ? "bash" : weaponTraits(gun.kind).bayonet ? "bayonet" : "stock";
       time = motion.strikePhase;
       calling = 0;
     } else if (!clip && motion.tossPhase != null) {
@@ -64,6 +66,15 @@ export function createChibiActions(kind, copy, pose, f, arms) {
       }
     }
     const frame = tracks[name].evaluate(time);
+    if (name === "stock" || name === "bayonet") {
+      f.gunStrike = frame;
+      const carried = 1 - Math.max(0,Math.min(1,frame[15]));
+      f.bodyTurn *= carried;
+      f.pitch *= carried;
+      f.lean *= carried;
+      f.ads *= carried;
+      f.stretch = frame[16];
+    }
     const share = name === "signal" && !motion.signalWindup ? 1-ease((f.t-last)/.19) : 1;
     if (name === "signal" || name === "toss") {
       gesture = frame;
@@ -127,19 +138,66 @@ export function createChibiActions(kind, copy, pose, f, arms) {
     axis[3] = angle;
     ops.rotate(pose,bone,axis,0);
   }
-  function tumble(phase) {
-    const frame = roll.evaluate(phase);
-    // Bank the entire silhouette, curl the chin, open the lead knee first.
-    bend(hip/3,2,frame[0]*rad);
-    bend(spine,1,frame[1]*rad);
-    bend(spine,0,frame[2]*rad);
-    bend(head,0,frame[3]*rad);
-    bend(kind.legs[0]?.upper,0,frame[4]*rad);
-    bend(kind.legs[1]?.upper,0,frame[5]*rad);
-    bend(kind.legs[0]?.lower,0,frame[6]*rad);
+  // Free locks part around the shoulders as the back touches down.
+  // The dressed rigs already simulate their own strands.
+  const locks = LIMBS.map(({side}) => Math.max(rig.index("Fall1_"+side),rig.index("Lock0"+side)));
+  const tail = rig.index("Wag0");
+  function tumble(phase, flight) {
+    // Flick up at release, then reach over the leading knee before the catch.
+    // Absorb its weight with both elbows on the way back to the grip.
+    const flick = flight == null ? 0 : ease((flight+.14)/.14) * (1-ease(flight/.14));
+    const gather = flight == null ? 0 : ease((flight-.63)/.29) * (1-ease((flight-1)/.18));
+    const row = roll.evaluate(phase);
+    const spread = ease((phase-.45)/.2) * (1-ease((phase-.775)/.195));
+    bend(tail,1,-.99*spread);
+    bend(tail,2,1.02*spread);
+    // Pose the limbs in the upright frame. Let the hip carry them through
+    // the somersault so the knees can fold independently of the rotation.
+    for (let i=0; i<2; i++) {
+      const leg = kind.legs[i], {k,side} = LIMBS[i], arm = kind.chains[side];
+      bend(locks[i],0,.42*row[13]-.42*spread);
+      bend(locks[i],2,k*1.55*spread);
+      bend(leg?.end,0,row[9]*rad);
+      bend(leg?.lower,0,row[6+2*i]*rad);
+      bend(leg?.upper,0,row[5+2*i]*rad);
+      bend(leg?.upper,2,k*.13);
+      if (!arm) continue;
+      bend(shoulders[i],2,k*.28*row[13]);
+      ops.modelPosition(pose,arm.upper,a,0);
+      a[0] += k*span[i]*(row[10]+.12*gather);
+      a[1] += span[i]*(row[11]+.92*gather+.82*flick);
+      a[2] += span[i]*(row[12]+.24*gather+.24*flick);
+      a[3] = k*.55; a[4] = -.62; a[5] = -.25;
+      ik.reach(pose,arm,a,0);
+      bend(arm.end,0,-.64*row[13]);
+    }
+    bend(neck,0,row[2]*rad);
+    bend(spine,1,row[4]*rad);
+    bend(spine,0,row[1]*rad);
+    bend(hip/3,0,row[0]*rad);
+    bend(hip/3,2,row[3]*rad);
+    // Keep the centre travelling forward when the shoulder rolls under.
+    pose.p[hip+1] -= .133 * ease((phase-.8)/.19) / scale;
+    const centre = Math.sin((row[0]+row[1])*rad);
+    pose.p[hip+2] -= (.32*centre+.12*ease((phase-.68)/.12)*(1-ease((phase-.82)/.11)))/scale;
+    f.stretch = row[14];
+    return Math.min(1, Math.max(0, row[13]));
   }
-
   function operate(grip, parcel) {
+    if (grip.angling) {
+      // Keep the hips on the canvas while the legs kick and the spine
+      // counters the pull. The seat height is in metres on every rig.
+      ops.modelPosition(rig.rest,hip/3,a,0);
+      pose.p[hip+1] += (grip.hop + grip.seated*(.394-a[1]*scale))/scale;
+      pose.p[hip+2] -= grip.seated*(.116+a[2]*scale)/scale;
+      f.stretch = grip.stretch;
+      f.lean += grip.lean;
+      f.swaying = true;
+      f.swayNod += grip.nod;
+      f.bodyTurn += grip.turn*.37;
+      bend(neck,1,grip.turn*.74);
+      return;
+    }
     const reach = grip.reach ?? 1, turn = grip.twist || 0;
     const load = Math.min(1, (grip.bend || 0) * 5);
     f.lean += grip.lean || 0;

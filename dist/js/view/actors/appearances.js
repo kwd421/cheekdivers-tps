@@ -37,6 +37,7 @@ const UROS = Object.freeze({ url: UROS_FILES.bin, name: "Uros", idleArmSplay: 1.
   aim: urosFace.aim,
   stowPlaces: Object.freeze({ back: acrossBack(-1, -.14), back2: acrossBack(1, -.189) }),
   dress: Object.freeze({ rig: UROS_FILES.rig, bin: UROS_FILES.bin, textures: UROS_FILES.textures, skeleton: COMMON,
+    closedInk: [.37,.105,.145], // closed-eye smile, on the existing silvery lash
     atlas: ["usocket", "ufill", "ubrow", "ubt", "uline2"],
     collarFit: { parts: ["robe", "tasselL", "tasselR", "sleeveL", "sleeveR", "lining1", "lining-1"],
       height: [-.225, .015], front: [.01, .147], width: [.045, .163], inset: .041 },

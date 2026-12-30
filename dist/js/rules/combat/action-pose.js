@@ -1,10 +1,13 @@
 import { weaponTraits } from "../../content/weapons.js";
+import { strikePhase } from "../simulation/melee.js";
 export const actionPoseMethods = {
   actionPose() {
     const clips = this.frameInput.clips, clip = (name, t, extra = {}) =>
       ({ action: name, clipTime: t * clips[name], clipUpper: true, ...extra });
     const throwPose = this.grenades.poseClip();
     if (throwPose) return throwPose;
+    const { strike, cooldown } = this.melee;
+    if (strike?.firearm) return { strikePhase: strikePhase(strike, strike.cooldown - cooldown) };
     // The reload under way; the akimbo left pistol's plays mirrored.
     const left = !this.active?.runtime?.reloading && this.offhand?.runtime?.reloading,
       weapon = left ? this.offhand : this.active, runtime = weapon?.runtime;

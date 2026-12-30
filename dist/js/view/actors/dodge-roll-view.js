@@ -1,13 +1,10 @@
 import * as THREE from "three";
-import { rollPhase, rollProgress, diveLie, diveHold, FLIP_FROM, DIVE_DISTANCE } from "../../rules/simulation/roll.js";
-import { PRONE_PIVOT } from "../../rules/simulation/hit-pose.js";
-// Retargeted Quaternius UAL "Roll": its dive-to-crouch part (seconds) is
-// played over the roll's duration; the stand-up after it is left out.
-const ROLL_CLIP_END = 0.9;
+import { rollProgress, ROLL_TOSS as TOSS, diveLie, diveHold, FLIP_FROM, DIVE_DISTANCE } from "../../rules/simulation/roll.js";
+import { PRONE_PIVOT, rollLift } from "../../rules/simulation/hit-pose.js";
 // Now and then (chance per roll: 10%, user 2026-10-28) the held gun is tossed
 // from the hand at `from` and caught at `to` (shares of the roll): thrown
 // ahead to where the hand will be, outrunning the roll, tumbling.
-const TOSS = Object.freeze({ from: 0.12, to: 0.86, chance: 0.1 });
+
 // Forward lean (rad) with the hands on the ground, where the flip begins.
 const PLANT_LEAN = 0.6;
 // The vertices that can be a skin's lowest point however its bones turn: per
@@ -53,37 +50,27 @@ export class DodgeRollView {
     player.root.add(this.pivot);
     this.pivot.add(this.content);
     for (const child of children) this.content.add(child);
-    // Each skin's lowest-point candidates now (load), not at the first roll.
-    this.content.traverse((mesh) => { if (mesh.isSkinnedMesh) lowestCandidates(mesh.geometry); });
+    // The shared tumble needs no skinned-vertex search. Only a fallback
+    // rig has to prepare its support vertices for the legacy somersault.
+    if (!player.model.hasAction?.("roll")) this.content.traverse(mesh => {
+      if (mesh.isSkinnedMesh) lowestCandidates(mesh.geometry);
+    });
   }
   pose() {
     // How far she lies (0..1), read by the camera that lowers with her (tps-camera.js proneDrop).
     this.player.lying = 0;
     if (this.state.rules.dive) return this.dive();
-    // Hits lift the body by the baked roll-lift table at this roll time
-    // (rules/simulation/hit-pose.js); the pivot below grounds the drawn skin
-    // live, which wall-clock tail sway, the start pose and the gun move.
-    // A skin with a roll clip plays it (dive, tucked roll, crouch); the
-    // procedural roll below is the fallback.
+    // The common rig gives the shoulder its own turn and projects the
+    // weapon onto the chest. Grounding hair or a tail here would add a
+    // second, different jump to each appearance.
     if (this.player.model.hasAction?.("roll")) {
       const t = Math.min(1, this.state.elapsed / this.state.rules.duration);
       this.pivot.rotation.set(0, 0, 0);
-      this.pivot.position.y = 0.88;
+      this.pivot.position.y = 0.88 + rollLift(t);
       this.toss.s = (t - TOSS.from) / (TOSS.to - TOSS.from);
-      const phase = rollPhase(t);
-      this.player.model.setPose("roll", 0, { action: "roll", clipTime: phase * ROLL_CLIP_END, rollPhase: phase, carryWeapon: true,
+      this.player.model.setPose("roll", 0, { action: "roll", rollPhase: t, carryWeapon: true,
         toss: this.toss.active ? this.toss : null });
       this.player.root.updateMatrixWorld(true);
-      // The big head would sink through the floor at the clip's hip height:
-      // lift the body until its lowest point is on the ground, and bring it
-      // down to it where the clip dives through the air (up to 0.6 m over
-      // it), so a roll goes low along the ground.
-      const gap = this.lowestPoint() - this.player.root.position.y;
-      if (gap) {
-        this.pivot.position.y -= gap;
-        this.player.root.updateMatrixWorld(true);
-        this.player.model.refreshAttachments?.();
-      }
       return;
     }
     const t = Math.min(1, this.state.elapsed / this.state.rules.duration),

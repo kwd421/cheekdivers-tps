@@ -5,7 +5,7 @@ import { ANIMATION } from "../simulation/animation-signals.js";
 // ongoing ones (reload, heal, throw), the gun pose layer, and the punch.
 import { MELEE_SLOT } from "../../content/inventory/items.js";
 import { FALL_PUSH } from "../../content/combat/fall-push.js";
-import { startMelee, scheduleMelee, selectMeleeTarget, rawDamage, meleeStrike, MELEE_RULES } from "../simulation/melee.js";
+import { startMelee, selectMeleeTarget, rawDamage, meleeStrike, MELEE_RULES } from "../simulation/melee.js";
 
 // A shot kicks the shoulders back this long (s).
 const SHOT_KICK = 0.25;
@@ -65,33 +65,38 @@ export const combatActionMethods = {
     pose.sighted = Boolean(weapon.runtime.sighted);
     return pose;
   },
-  // The V slot's strike: its melee weapon's, or bare hands.
-  meleeStrike() { return meleeStrike(this.session.equipment[MELEE_SLOT]?.kind); },
+  meleeStrike() { return meleeStrike(this.active?.instance.kind ?? this.session.equipment[MELEE_SLOT]?.kind); },
   get strikeBlocked() {
     const { player } = this;
     return this.vitals.dead || player.forced || player.vehicle || player.rolling ||
-      this.active || this.grenades.held || this.box.worn || this.vitals.treatment;
+      player.downed || this.grenades.held || this.box.worn || this.vitals.treatment ||
+      (this.melee.strike && this.melee.strike !== this.meleeStrike());
   },
   cancelStrike() {
     this.melee.land = 0;
-    if (this.action?.name === this.meleeStrike().action) this.action = null;
+    if (this.action && this.action.name === this.melee.strike?.action) this.action = null;
+    this.melee.strike = null;
   },
-  unarmedStrike() {
-    if (this.strikeBlocked) return;
+  swing() {
+    if (this.strikeBlocked || this.active && this.drawRemaining > 0) return;
     const strike = this.meleeStrike();
     if (!startMelee(this.melee, strike)) return;
-    playerSound(this, "swish", 0.9);
+    if (strike.swing) playerSound(this, "cue", strike.swing, { at:this.player.position });
+    else playerSound(this, "swish", 0.9);
     // The strike reaches its contact frame at land, then recovers until the next swing.
-    this.playAction(strike.action, strike.cooldown, { from: strike.clipFrom, until: strike.clipUntil });
+    if (strike.firearm) {
+      this.cancelCast();
+      this.action = null;
+      this.fireBuffer.clear();
+      this.altFireBuffer.clear();
+    } else this.playAction(strike.action, strike.cooldown, { from: strike.clipFrom, until: strike.clipUntil });
     this.player.signalAnimation(ANIMATION.melee, { lead: strike.land, kind: strike.id });
     this.aim.twist();
-    // The blow lands when the fist is out (the strike's land s into the swing).
-    scheduleMelee(this.melee, strike);
   },
   landStrike() {
     // A punch with the crosshair on a weak point is a weak point hit.
     this.aim.refreshWeakTargets();
-    const p = this.player.position, strike = this.meleeStrike();
+    const p = this.player.position, strike = this.melee.strike;
     const selected = selectMeleeTarget(p, this.player.yaw, this.ai.enemies,
       (from, to) => this.ai.sight.trace(from, to, { vision: false }), strike.reach);
     combatEvent(this, "melee.strike", strike.cue, selected?.enemy.id);

@@ -380,18 +380,26 @@ test("Uros drives the live face, cab controls, grips and sights on the retargete
     assert.ok(Math.hypot(gaze.x / .029, gaze.y / .022) < .001, "irises steady while sighted");
   }
   const roll = view.roll({ root: view.root, model: view.model });
-  roll.state = { elapsed: 0, rules: { duration: .9 } }; roll.toss = { active: false };
+  roll.state = { elapsed: 0, rules: { duration: .55 } }; roll.toss = { active: false };
   for (const carried of [gun, createWeaponModel("cannaCannon")]) {
     view.model.setWeapon(carried);
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i <= 33; i++) {
       tick();
       roll.state.elapsed = i / 60;
       roll.pose();
       joints();
-      assert.ok(Math.abs(roll.lowestPoint()) < .001, "grounded roll");
+      if (i === 8) assert.ok(roll.lowestPoint() > .29, "chest and heels clear the ground");
+      if (i === 13) assert.ok(pos("Hand_L").y < .22 && pos("Hand_L").y < pos("Head").y, "plant palm before face");
+      if (i === 18) assert.ok(pos("Foot_R").y > pos("Head").y, "heels over shoulder");
+      if (i === 33) assert.ok(Math.abs(roll.lowestPoint()) < .06, "step out on a foot");
       const right = pos("Hand_R"), left = pos("Hand_L");
       near(right, carried.root.localToWorld(carried.gripPoint.clone()), "roll grip", .001);
-      near(left, carried.root.localToWorld(carried.supportPoint.clone()), "roll support", .001);
+      const fore = carried.root.localToWorld(carried.supportPoint.clone());
+      if (i >= 1 && i < 19) {
+        if (i === 10) assert.ok(left.distanceTo(fore) > .1, "let go for contact");
+        continue;
+      }
+      near(left, fore, "roll support", .001);
       const centre = bone("Chest").worldToLocal(right.lerp(left, .5));
       centre.applyQuaternion(body.getObjectByName("Chest").getWorldQuaternion(new Quaternion()));
       assert.ok(centre.y > 0 && centre.z > .24, "grips clear of lap during roll");

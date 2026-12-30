@@ -17,7 +17,7 @@ function fieldHelp() {
     </section><section><b>전투</b>
       <span><kbd>좌클릭</kbd>사격</span><span><kbd>우클릭</kbd>조준</span>
       ${pair("reload", "재장전")}${pair("shoulder", "어깨 전환")}${pair("grenade", "수류탄")}${pair("care", "회복")}
-      ${pair("melee", "근접 무기")}${pair("cancel", "동작 취소")}
+      ${pair("melee", "근접 공격")}${pair("cancel", "동작 취소")}
     </section><section><b>분대</b>
       <span class="call-code"><kbd>Ctrl</kbd>을 누른 채 방향키로 지원 호출</span>
       ${pair("emote", "감정 표현")}${pair("whistle", "휘파람")}
@@ -122,7 +122,7 @@ export const traversalUiMethods = {
         lastLocal = local;
         lastKey = key;
         const localPrompt = key ? local.replace("{interact}", key) : local;
-        this.promptElement.classList.toggle("seated", Boolean(key));
+        this.promptElement.classList.toggle("seated", Boolean(key || this.player?.fishing));
         lastPrompt = screenMission && localPrompt ? `${localPrompt}  /  ${screenMission}` : screenMission || localPrompt || "";
         setPrompt(this.promptElement, lastPrompt);
       },

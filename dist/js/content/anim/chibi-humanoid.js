@@ -21,9 +21,9 @@ export const EMOTES = [
 export const emoteFor = new Map(EMOTES.map(e => [e.id, e]));
 // Standing-still loop (retargeted KayKit Idle_A).
 export const IDLE_CLIP = "Idle_A";
-// The armed lunge lifts the front arm. A shield has its own travel.
+// A shield has its own travel.
 export const STRIKE = Object.freeze({
-  thrust: .235, lift: .092, shield: { reach: .481, lift: .088 },
+  shield: { reach: .481, lift: .088 },
 });
 // Locomotion clips (KayKit) by gait and direction; blended by the travel
 // direction in the body's frame and played at the gait phase.

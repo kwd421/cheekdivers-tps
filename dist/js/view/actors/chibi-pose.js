@@ -103,7 +103,7 @@ export function createChibiPose(kind, copy) {
   // The graph's parameters (the view's only input to it).
   const params = { fullClip: false, walk: false, roll: false, prone: false, crouch: false, run: 0.5 };
   const f = { duck: 0.5, prone: 0.5, fold: 0.5, walk: false, run: 0.5, flinch: 0.5, s: 0.5, c: 0.5, t: 0.5, stride: 0.5, loco: false,
-    gun: false, ads: 0.5, kick: 0.5, pitch: 0.5, brace: 0.5, lean: 0.5, bodyTurn: 0.5, followTurn: 0, dx: 0, dz: 0, fit: null,
+    gun: false, gunStrike: null, ads: 0.5, kick: 0.5, pitch: 0.5, brace: 0.5, lean: 0.5, bodyTurn: 0.5, followTurn: 0, dx: 0, dz: 0, fit: null,
     quiet: 0, reload: 0, tap: 0, pull: 0, rack: 0, exchange: 0, striking: false, footShare: 1, free: 0, stop: 0, beat: 0, rise: 0, bow: 0, pump: 0, lag: 0, bounce: 0, stepping: false, low: false, loose: 0.5, idle: false, turn: 0.5, swing: 0.5,
     swaying: false, swayPitch: 0.5, swayLean: 0.5, swayTwist: 0.5, swayNod: 0.5, swayTilt: 0.5 };
   const rollGoal = new Float64Array(6), head = new Float64Array(3), knee = new Float64Array(3);
@@ -118,6 +118,7 @@ export function createChibiPose(kind, copy) {
   // (then fullBody plays it, else compute).
   function select(name, motion, t) {
     const clip = motion.clip && clipSet.get(motion.clip);
+    f.stretch = 1;
     const crouch = name === "crouch", roll = name === "roll";
     const walk = !roll && (name === "walk" || Boolean(motion.walking));
     // The gun mount already eases the change of height. The pre-fade
@@ -220,7 +221,7 @@ export function createChibiPose(kind, copy) {
     f.followTurn = gun && !upper ? motion.followTurn || 0 : 0;
     const left = offhand && motion.hand === "L";
     const loading = (left ? offhand : heldWeapon)?.reloadPose, returning = loading?.returning || 0;
-    const brace = f.brace = (gun?.brace || 0) * (1 - returning);
+    const brace = f.brace = motion.strikePhase != null ? 0 : (gun?.brace || 0) * (1 - returning);
     f.ads *= 1 - brace;
     f.loose = f.stepping && !upper && !loading?.active && !returning
       ? 1 - Math.max(aimNow, aimShare[0], brace) : 0;
@@ -231,7 +232,7 @@ export function createChibiPose(kind, copy) {
     carry.service(upper || roll ? null : loading, motion.action === "reloadOneHand" || offhand, left);
     f.pitch = gun && !upper ? (gun.pitch || 0)*(1-f.reload) : 0;
     const drive = motion.drive || 0;
-    const action = actions.body(motion, upper && clip);
+    const action = actions.body(motion, upper && clip, gunHold && heldWeapon);
     // Ease the resting pace out before bracing or reaching. Lower-body
     // shifts during a shot would move the camera and hit volumes apart.
     const quiet = onFoot && !walk && !upper && !action && !motion.handwheel && !loading?.active ? 1-aimNow : 0;
@@ -254,7 +255,7 @@ export function createChibiPose(kind, copy) {
       fingers(curl, curl, true);
     } else fingers(offhand ? holds : holds * Math.max(f.exchange * .82, (gunHold?.support ?? 0) * (1 - f.free)), holds, offhand, heldWeapon?.hands, gun);
     profiler.exitDetail();
-    if (action && action.length > 12) actions.hands(action,motion);
+    if (action && !f.gunStrike && action.length > 12) actions.hands(action,motion);
     else if (upper) {
       profiler.enterDetail(S.clip);
       row[0] = clamp(motion.clipTime || 0, 0, clip.duration);
@@ -308,16 +309,19 @@ export function createChibiPose(kind, copy) {
     profiler.enterDetail(S.clip);
     row[0] = clamp(motion.clipTime || 0, 0, clip.duration);
     const last = !hugging && row[0] === clip.duration;
-    if (last && endedClip === clip && endedMask === src.fullBody.mask) { pose.copy(ended); endedReuses++; }
+    if (motion.rollPhase != null) {
+      endedClip = null;
+      hug.release = actions.tumble(motion.rollPhase, motion.toss?.s);
+    } else if (last && endedClip === clip && endedMask === src.fullBody.mask) { pose.copy(ended); endedReuses++; }
     else {
       sampleClip(clip, row, 0, pose, src.fullBody.mask);
       if (last) { ended.copy(pose); endedClip = clip; endedMask = src.fullBody.mask; } else endedClip = null;
     }
     profiler.lapDetail(S.procedural);
-    if (motion.rollPhase != null) actions.tumble(motion.rollPhase);
     if (src.tailBody) { f.t = t; procedural.tail(pose, f, false); }
     if (hugging) {
       grasp.fill(1);
+      grasp[0] -= hug.release;
       procedural.curl(pose, grasp, false, heldWeapon.hands);
     } else fingers(0, 0, false);
     profiler.exitDetail();
@@ -387,7 +391,7 @@ export function createChibiPose(kind, copy) {
     arms.oppose(pose, grasp, true);
   }
   // lying: the frame's state is lying with the gun up (prone): not on its feet, so no footing.
-  return { kind, pose, select, compute, fullBody, reachSide, footing, ride, grip, dive, signal: actions.signal, replant: arms.replant, source,
+  return { get stretch() { return f.stretch; }, kind, pose, select, compute, fullBody, reachSide, footing, ride, grip, dive, signal: actions.signal, replant: arms.replant, source,
     emote: (seconds, slot) => procedural.emote(pose, seconds, slot, kind, arms, palm, grasp),
     get walking() { return params.walk; }, get lying() { return params.prone; }, get endedReuses() { return endedReuses; } };
 }

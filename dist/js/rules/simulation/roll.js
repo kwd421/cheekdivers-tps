@@ -19,22 +19,21 @@ export const ROLL_RULES = Object.freeze({
   justTo: 0.14,
   justRefund: 0.5,
 });
-// Shoulder compresses, hips whip over, one boot catches the weight.
-// Only the drawn clip and its lift table use this clock. Distance,
-// stamina, aim lockout and the dodge window stay on simulation time.
-export function rollPhase(t) {
-  return t + .058 * Math.sin(2*Math.PI*(t-.39)) * Math.sin(Math.PI*t);
-}
-// The first part of the roll's time is the dive (reach, then hands on the
-// ground); the flip fills the rest at a steady turn (design 2026-10-25).
+// Optional gun toss. Send it a forearm ahead of the landing so the
+// receiver can reach over the leading knee without crossing the face.
+export const ROLL_TOSS = Object.freeze({ from: .12, to: .86, chance: .1, lead: .33 });
+// Feet load first, then extend. The shoulder and heel coast to a finish.
 export const FLIP_FROM = 0.18;
-// The dive covers this share of the distance at an even speed; the flip
+// The dive covers this share of the distance with a short push-off; the flip
 // covers the rest, slowing steadily to FLIP_END_SPEED of its starting speed
 // (never to a stop, so the end is no roll on the spot).
 export const DIVE_DISTANCE = 0.3, FLIP_END_SPEED = 0.3;
 // Share of the roll's distance travelled by t (0..1 of the duration).
 export const rollProgress = (t) => {
-  if (t < FLIP_FROM) return DIVE_DISTANCE * t / FLIP_FROM;
+  if (t < FLIP_FROM) {
+    const push = t / FLIP_FROM;
+    return DIVE_DISTANCE * push * push * (2 - push);
+  }
   const u = (t - FLIP_FROM) / (1 - FLIP_FROM),
     v0 = 2 * (1 - DIVE_DISTANCE) / (1 + FLIP_END_SPEED);
   return DIVE_DISTANCE + v0 * u - v0 * (1 - FLIP_END_SPEED) * u * u / 2;

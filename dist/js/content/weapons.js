@@ -311,6 +311,7 @@ const BASE_WEAPONS = {
   // 조준 이동 0.4, 소리 범위 38.8, 탄환 속도 175, 조준 시간 0.75, 무게 3.92, 가치 7993.
   polanMusket: {
     extends: "marksman",
+    traits: { bayonet: true },
     rules: {
       coreBasis: "reference-mosin-sniper-mosin-normal",
       capacity: 5, fireRate: 0.35, cycle: 1 / 0.35, referenceCycle: 1 / 0.5, reload: 0.9, damage: 20, critMultiplier: 3.3, critRate: 0.65,

@@ -1,3 +1,4 @@
+import { strikePhase } from "../../rules/simulation/melee.js";
 import { shotPose } from "../../rules/combat/combat-actions.js";
 import { occupiedSeat } from "../../rules/game/vehicle-drive.js";
 import { drawRoll, poseDue } from "./view-events.js";
@@ -95,12 +96,15 @@ export function renderPartyFrame(mode, dt = 0, viewTime) {
     const reload = weapon?.model?.reloadPose;
     if (reload?.active && motion.action?.startsWith("reload"))
       reload.phase = motion.clipTime / BUTTER_ACTION_DURATIONS[motion.action];
+    motion.strikePhase = null;
     const strike = actor.partyStrike;
     if (strike) {
       actor.partyStrikeTime += dt;
       const t = actor.partyStrikeTime / strike.cooldown;
-      if (t >= 1 || hands?.action || actor.partyCharge || gun || actor.remoteForced || actor.vehicle || actor.dead || frame.name === "death" || frame.name === "roll")
+      const wrongHand = strike.firearm ? weapon?.model?.kind !== strike.id : gun;
+      if (t >= 1 || hands?.action || actor.partyCharge || wrongHand || actor.remoteForced || actor.vehicle || actor.dead || frame.name === "death" || frame.name === "roll")
         actor.partyStrike = null;
+      else if (strike.firearm) motion.strikePhase = strikePhase(strike, actor.partyStrikeTime);
       else {
         motion.action = strike.action;
         motion.clipUpper = true;

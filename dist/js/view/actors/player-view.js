@@ -6,6 +6,7 @@ import { occupiedSeat, vehicleSeatPoint } from "../../rules/game/vehicle-drive.j
 import { copyPoseMotion } from "./actor-animator.js";
 import { createCourier } from "./courier.js";
 import { PLAYER_APPEARANCE } from "./appearances.js";
+import { createFishingView } from "./fishing-view.js";
 import { DodgeRollView } from "./dodge-roll-view.js";
 
 export class PlayerView {
@@ -29,6 +30,7 @@ export class PlayerView {
     this.mouse = new THREE.Vector2();
     this.rider = { seat: null, x: 0, y: 0, z: 0, gun: null, grips: null, swing: 0, yaw: 0,
       headScale: new THREE.Vector3() };
+    if (thirdPerson) this.angler = createFishingView(this.root, floor);
     this.seated = {};
     this.mounted = { rider: this.rider };
   }
@@ -88,6 +90,7 @@ export class PlayerView {
     }
     this.root.rotation.set(rotation.x, yaw, this.model.ragdolled() ? 0 : rotation.z);
     this.shownYaw = yaw;
+    if (!this.player.fishing || this.player.dead) this.stopFishing(dt);
   }
   hide(hidden) {
     // Boarding a pod hides and reuses the fallen model. The solo game
@@ -100,6 +103,12 @@ export class PlayerView {
   aimRay(pointer) {
     const { origin: p, direction: d } = this.render.worldUI.ray(pointer.x, pointer.y, this.raycaster.ray);
     return { x: p.x, y: p.y, z: p.z, dx: d.x, dy: d.y, dz: d.z };
+  }
+  stopFishing(dt = 0) {
+    if (!this.angler?.group.visible) return;
+    const p=this.player;
+    this.angler.putAway(dt, !p || p.dead || p.vehicle || p.rolling || p.forced || p.extracted);
+    this.model.rig.torso.visible = true;
   }
   pose(name, phase, motion) {
     // The delivery slot supplies this pose, including the cloth simulation.
@@ -117,6 +126,12 @@ export class PlayerView {
       r.seat = r.gun = r.grips = null;
       r.swing = 0;
     }
+    if (this.angler && this.player?.fishing && !seat && !this.player.dead) {
+      this.model.rig.torso.visible = false;
+      this.model.setPose("idle",0,this.angler.pose(this.player.fishing));
+      return;
+    }
+    this.stopFishing();
     if (seat?.role === "gunner" || seat?.steering) return;
     if (this.packing) { this.model.rig.torso.visible=true; this.packing=false; }
     const crank = this.handwheel;
@@ -239,6 +254,7 @@ export class PlayerView {
   }
   dispose() {
     this.render.movingRoots?.delete(this.root);
+    this.angler?.dispose();
     this.model.dispose();
   }
 }

@@ -70,7 +70,7 @@ export const weaponEquipmentMethods = {
     if (item && item.id === this.offhand?.instance.id) return combatEvent(this, "hud.weapons");
     if (item) this.equip(item.id, Boolean(this.active));
   },
-  // V: fists. The guns are put away (stowed on the body).
+  // Empty hand + V selects the dedicated melee item (or fists).
   holdMelee() {
     if (this.fists) return;
     this.holster();
@@ -110,6 +110,8 @@ export const weaponEquipmentMethods = {
   // A gun put away mid-reload starts the reload again when drawn back
   // (user 2026-11-05); akimbo counts either pistol.
   putAway() {
+    this.meleeBuffer.clear();
+    if (this.melee?.strike) this.cancelStrike();
     const runtime = this.active?.runtime;
     if (!runtime) return;
     runtime.resumeReload = runtime.reloading || this.offhandReload || Boolean(this.offhand?.runtime?.reloading);

@@ -1,6 +1,5 @@
 import { CROUCH_DROP } from "../../content/combat/drawn-body.js";
 import { packedArray } from "../../engine/lib/object-shape.js";
-import { rollPhase } from "./roll.js";
 import { ROLL_LIFT } from "./roll-lift.js";
 
 // Hit pose as numbers (sim-worker-plan W1): where the hit volumes' anchors
@@ -101,10 +100,10 @@ const PRONE_MOUNT = Object.freeze([0.5, 0.52]);
 // Lying flat (lie 1): the head turned back up (rad) to look ahead.
 const LIE_HEAD = 0.9;
 
-// The roll lifts the logical body by the baked table (roll-lift.js), the same
+// The roll lifts the logical body along the same arc as the skin (roll-lift.js), the same
 // for every start, gun and frame rate.
 export function rollLift(t) {
-  const x = rollPhase(Math.min(1, Math.max(0, t))) * (ROLL_LIFT.length - 1), i = Math.min(ROLL_LIFT.length - 2, Math.floor(x));
+  const x = Math.min(1, Math.max(0, t)) * (ROLL_LIFT.length - 1), i = Math.min(ROLL_LIFT.length - 2, Math.floor(x));
   return ROLL_LIFT[i] + (ROLL_LIFT[i + 1] - ROLL_LIFT[i]) * (x - i);
 }
 

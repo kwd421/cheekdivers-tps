@@ -45,7 +45,8 @@ export function createRigDress({ look, skin, wrapper, root, animator, rig, ops, 
   shown = pose;
   let clock = performance.now() / 1000, speed = 0, settled = false;
   const eyes = dressEyes(actor, look.dress.eyes);
-  const origin = actor.bones[rigIndex.get(MIXAMO_NAMES.Head)]?.o;
+  const head = actor.bones[rigIndex.get(MIXAMO_NAMES.Head)], origin = head?.o;
+  if (head) head.scale = wrapper.getObjectByName("Head").scale;
   const last = root.position.clone(), velocity = new THREE.Vector3(), delta = new THREE.Vector3();
   // The ground in the rig's metres: the rig is lifted off it with the body (a roll), a height along the
   // world's up in the rig's space (actor.up: the body laid down by its group, a dive's lean, dodge-roll-view.js).
@@ -221,7 +222,8 @@ export function dressEyes(actor, fit) {
       blink = -2.6 - cycle * 2.8;
       glance = .52;
     }
-    const squeezed = motion.dive?.wince ?? 0;
+    const squeezed = motion.shut ?? motion.dive?.wince ?? 0;
+    if (actor.squeeze) actor.squeeze.value = motion.shut || 0;
     if (!fit) { actor.blink.value = Math.max(close, squeezed); return; }
     const aim = Math.max(gun?.ads || 0, firing || motion.alert ? 1 : 0);
     focus += (aim - focus) * (1 - Math.exp(-18 * dt));

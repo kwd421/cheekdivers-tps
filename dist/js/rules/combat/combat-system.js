@@ -113,6 +113,7 @@ export class CombatSystem {
 
     this.elapsed = 0;
     this.fireBuffer = new InputBuffer();
+    this.meleeBuffer = new InputBuffer();
     // Akimbo: right click fires the second pistol.
     this.altFireBuffer = new InputBuffer();
     this.tracers = ports.tracers?.(this);
@@ -264,9 +265,9 @@ export class CombatSystem {
   *update(dt, clickMovement, coordinated = false) {
     this.elapsed += dt;
     stepMeleeCooldown(this.melee, dt);
-    if (this.melee.land > 0 && this.strikeBlocked) this.cancelStrike();
+    if (this.melee.strike && this.strikeBlocked) this.cancelStrike();
     if (this.dead) { this.shield.update(dt); return; }
-    if (stepMeleeLand(this.melee, dt, () => this.active)) this.landStrike();
+    if (stepMeleeLand(this.melee, dt)) this.landStrike();
     // A roll starting: its tumble sound, and it sheds burn stacks.
     if (this.player.rolling && !this.wasRolling) {
       playerSound(this.player, "roll", 1, this.player.position, this.player.dodge.state.direction);
@@ -328,10 +329,22 @@ export class CombatSystem {
     const treating = this.vitals.treatment?.kind;
     if (treating && (equipment.length || quick.some(index => this.session.quickSlots[index] !== treating)))
       this.vitals.cancelTreatment();
+    let strikeWith = null;
     for (const slot of equipment) {
       if (slot === null) this.holster();
-      else if (slot === MELEE_SLOT) this.holdMelee();
+      else if (slot === MELEE_SLOT && this.active) strikeWith = this.active;
       else this.equipSlot(slot);
+    }
+    // The scripted step out of the landing hole can outlast the draw.
+    // It alone has a stride. A shove or roll must discard the tap.
+    this.meleeBuffer.update(dt, !!strikeWith && strikeWith === this.active);
+    if (this.meleeBuffer.pending) {
+      if (!active || !this.active || player.inventoryOpen || (this.strikeBlocked && !player.forced?.stride))
+        this.meleeBuffer.clear();
+      else if (!player.forced && this.drawRemaining <= 0) {
+        this.meleeBuffer.clear();
+        this.swing();
+      }
     }
     for (const index of quick) this.useQuick(index);
     if (care) this.useItem(rulesOf(this.player.map).loadout.care);
@@ -349,6 +362,7 @@ export class CombatSystem {
       rightGun = this.offhand ? this.akimboGun(1) : null;
     if (leftGun?.runtime) leftGun.runtime.triggerPressed = mainPressed;
     if (rightGun?.runtime) rightGun.runtime.triggerPressed = altPressed;
+    const ready = this.drawRemaining <= 0 && !this.melee.strike?.firearm;
     const fire =
       active &&
       !this.grenadeInputLock &&
@@ -366,7 +380,7 @@ export class CombatSystem {
     // nothing stops it: a roll that cut its reload short leaves it to start
     // again here. Guns wait for R (weapon-cycle.js fire).
     const empty = this.active?.runtime?.rules.autoReload && !this.active.instance.rounds && !this.active.runtime.reloading;
-    if ((reload || empty || this.active?.runtime.resumeReload) && !player.rolling && this.drawRemaining <= 0) {
+    if ((reload || empty || this.active?.runtime.resumeReload) && !player.rolling && ready) {
       if (this.active?.runtime) this.active.runtime.resumeReload = false;
       const right = character.reload();
       if (this.offhand) {
@@ -387,13 +401,13 @@ export class CombatSystem {
     // A cast (treatment) breaks on firing, rolling and aiming; running
     // neither breaks it nor starts while it runs.
     if (this.player.aiming) this.vitals.cancelTreatment();
-    if (fire && !this.grenades.held && !this.player.sprinting && this.drawRemaining <= 0) {
+    if (fire && !this.grenades.held && !this.player.sprinting && ready) {
       // A click during a treatment only stops it (the hands are empty).
       if (this.vitals.treatment) {
         // Eaten in a blink, the shot waits for it instead.
         if (!this.vitals.eating) this.fireBuffer.clear();
         this.vitals.cancelTreatment();
-      } else if (!this.active) this.unarmedStrike();
+      } else if (!this.active) this.swing();
       else if (this.offhand) {
         // Akimbo: left click is the slot 1 pistol.
         if (character.fire(this.akimboGun(0))) this.fireBuffer.clear();
@@ -401,7 +415,7 @@ export class CombatSystem {
     }
     if (this.offhand && (this.altFireBuffer.pending || (altHeld && rightGun.runtime?.dry)) && !this.grenadeInputLock && !this.grenades.held && !this.box.worn &&
         active && !player.inventoryOpen && !player.rolling && !player.sprinting && !this.vitals.eating &&
-        this.drawRemaining <= 0 && character.fire(this.akimboGun(1))) {
+        ready && character.fire(this.akimboGun(1))) {
       this.vitals.cancelTreatment();
       this.altFireBuffer.clear();
     }

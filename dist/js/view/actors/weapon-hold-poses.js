@@ -172,6 +172,25 @@ export function carryHold(weapon, h, x, y, z, pitch = 0, yaw = 0, roll = 0) {
   slot.matrixWorldNeedsUpdate = true;
 }
 
+// Reach the same contact from low ready, jogging or ADS. Both wrists
+// and the rigid gun follow one rotation about the actual trigger grip.
+const blow = new THREE.Quaternion();
+export function strikeHold(weapon, h, frame) {
+  const k = Math.min(1,Math.max(0,frame[15])), rad = Math.PI/180;
+  if (!k || !weapon.modelSlot) return;
+  tilt.setFromRotationMatrix(h.matrix);
+  blow.setFromEuler(angles.set(frame[12]*rad,frame[13]*rad,frame[14]*rad,"YXZ"));
+  tilt.slerp(blow,k);
+  shift.set(frame[9]*.01,frame[10]*.01,frame[11]*.01);
+  h.grip.lerp(shift,k);
+  shift.copy(weapon.gripPoint).applyQuaternion(tilt).negate().add(h.grip);
+  h.matrix.makeRotationFromQuaternion(tilt).setPosition(shift);
+  h.supportPoint.copy(weapon.supportPoint).applyMatrix4(h.matrix);
+  const slot = weapon.modelSlot;
+  slot.matrix.copy(h.matrix).multiply(base.compose(slot.position,slot.quaternion,slot.scale));
+  slot.matrixWorldNeedsUpdate = true;
+}
+
 // The gun back as built: put away, taken from its pool, or carried by a
 // full-body clip (the roll) whose pose owns it. The next hold starts afresh.
 export function releaseHoldPose(weapon) {

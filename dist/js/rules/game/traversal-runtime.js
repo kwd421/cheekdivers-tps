@@ -6,6 +6,7 @@ import { doorAccessible, interactionStack, interactionViewEvent } from "./intera
 import { vehicleInReach, availableSeat } from "./vehicle-drive.js";
 import { rulesOf } from "../../content/games/rules-of.js";
 import { breaksSprint } from "./move-command.js";
+import { fishingSpot, beginFishing, tickFishing, fishingPrompt } from "../simulation/fishing.js";
 import { vehicleRuntimeMethods } from "./vehicle-runtime.js";
 import { mixin } from "../../engine/lib/mixin.js";
 import { traversalControlMethods } from "./traversal-controls.js";
@@ -57,13 +58,14 @@ export class TraversalRuntime {
     const sprintBlocked = breaksSprint(input);
     // A rider's interact key exits even inside a mission or loot interaction area.
     const alight = player.vehicle && input.active && input.consume("KeyF");
+    if (player.fishing) tickFishing(this, dt);
     const missionStep = this.mission.update(dt);
     const missionPrompt = missionStep?.next ? (yield* missionStep) : missionStep;
     yield;
     // A moving mechanism shows its own progress. Keep the cast bar clear
     // of the operator's hands. Cancellation still belongs to the mission.
     const working = this.mission.channel?.workPoint || this.mission.channel?.handoff;
-    player.operating = !!this.mission.channel && !this.mission.channel.exit;
+    player.operating = !!player.fishing || !!this.mission.channel && !this.mission.channel.exit;
     this.combat.channel = working ? null : this.mission.channel;
     const inventoryStep = this.inventory.update(dt);
     const inventoryPrompt = inventoryStep?.next ? (yield* inventoryStep) : inventoryStep;
@@ -149,7 +151,7 @@ export class TraversalRuntime {
     if (player.vehicleSeat > 0) this.seatRider();
     yield;
     if (input.consume("Backquote")) this.whistle();
-    if (input.pressed?.size && rulesOf(this.map).thirdPerson) for (const code of input.pressed) {
+    if (input.pressed?.size && !player.fishing && rulesOf(this.map).thirdPerson) for (const code of input.pressed) {
       const selected = emoteFor.get(code);
       if (!selected) continue;
       input.consume(code);
@@ -175,20 +177,25 @@ export class TraversalRuntime {
     // Inventory/mission upkeep stays above movement. Only local F targeting is
     // deferred so its prompt and action share the current position/aim result.
     const multiple = !!rulesOf(this.map).thirdPerson;
-    const canInteract = input.active && !working && !player.inventoryOpen && !player.vehicle && !passing && !this.boarding;
+    const canInteract = input.active && !player.fishing && !working && !player.inventoryOpen && !player.vehicle && !passing && !this.boarding;
     const door = canInteract && !player.rolling
       ? query.nearestDoor(position, 2.7, candidate => doorAccessible(this, candidate)) : null;
     const vehicle = canInteract && !player.rolling && !player.downed ? vehicleInReach(query.vehicles || [], position, 1.4, multiple) : null;
     const stack = canInteract ? interactionStack(this.inventory.inReach(), door, vehicle) : [];
+    if (canInteract && multiple && !stack.length && !missionPrompt && !this.mission.channel) {
+      const spot = fishingSpot(this);
+      if (spot) stack.push({ kind: "fish", target: spot });
+    }
     this.interactionStack = stack;
     this.interactionPick = stack.length ? Math.min(this.interactionPick || 0, stack.length - 1) : 0;
     const interaction = stack[this.interactionPick] || null;
-    interactionViewEvent(this, stack, this.interactionPick, player.vehicle ? "" : missionPrompt, this.vehiclePrompt() || inventoryPrompt);
+    interactionViewEvent(this, stack, this.interactionPick, player.vehicle ? "" : missionPrompt, player.fishing ? fishingPrompt(player.fishing) : this.vehiclePrompt() || inventoryPrompt);
     if (player.vehicle && input.active) {
       if (alight) this.leaveVehicle();
     }
     else if (input.consume("KeyF") && interaction) {
-      if (interaction.kind === "vehicle") this.enterVehicle(interaction.target, availableSeat(interaction.target, position, multiple));
+      if (interaction.kind === "fish") beginFishing(this, interaction.target);
+      else if (interaction.kind === "vehicle") this.enterVehicle(interaction.target, availableSeat(interaction.target, position, multiple));
       else if (interaction.kind === "loot") this.inventory.interact(interaction.target);
       else if (passageDoor(interaction.target.spec)) this.beginPassage(interaction.target);
       else {

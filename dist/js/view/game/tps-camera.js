@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { directLookEnabled, settings, hipGain } from "../../rules/settings/settings.js";
 import { emoteFor } from "../../content/anim/chibi-humanoid.js";
 import { TPS_CAMERA } from "../../content/camera/tps.js";
-import { angleDelta, smoothDamp } from "../../engine/lib/math/scalar.js";
+import { frameWork, placeWork } from "./camera-work.js";
+import { smoothDamp } from "../../engine/lib/math/scalar.js";
 import { SpatialCandidates } from "../../engine/spatial-grid.js";
 import { occupiedSeat } from "../../rules/game/vehicle-drive.js";
 import { frameDriver, frameFall, frameShoulder, fitShoulder, overSeat, roadRise, seatAnchor } from "./camera-framing.js";
@@ -181,15 +182,7 @@ export class TpsCamera {
     // The held map lets her walk, but takes the aim and fire buttons.
     this.mapHeld = uiBlocked;
     const tool = !paused && !uiBlocked && !player.dead && this.mode?.mission?.view?.tool;
-    // Let the hands clear the silhouette from the shoulder in use. Keep
-    // the player's actual aim so a hit or a release gives it back.
-    if (tool) {
-      tool.move(input,dt);
-      this.work.rise = tool.rise; this.work.back = tool.back;
-      this.work.yaw = angleDelta(this.yaw, (tool.point.angle ?? 0) + (tool.side || this.side)*tool.angle);
-      this.work.pitch = tool.pitch * DEG - this.pitch;
-    }
-    if (dt > 0) smoothDamp(this.work, tool ? 1 : 0, .135, dt);
+    const fishing = frameWork(this, player, tool, render, input, dt);
     this.uiBlocked = uiBlocked || !!tool;
     // Keep the lock through a held map so closing it cannot jump the view.
     input.centredPointer = true;
@@ -201,7 +194,7 @@ export class TpsCamera {
     const wasDown = this.fall.active;
     frameFall(this, player, paused ? 0 : dt);
     const waiting = (wasDown || this.fall.active) && !this.spectating;
-    this.look(render, input, paused, this.uiBlocked || player.inventoryOpen || waiting, dt);
+    this.look(render, input, paused, fishing || this.uiBlocked || player.inventoryOpen || waiting, dt);
     // Use held edges: workers and co-op clear presses before the view runs.
     const held = Boolean(input.keys?.has(this.n.shoulderKey));
     if (held && !this.shoulderHeld && !paused && !uiBlocked && !this.fall.active) {
@@ -322,7 +315,7 @@ export class TpsCamera {
     const ride = this.riding, seated = ride.mix, foot = 1 - seated;
     const show = this.fall.active || this.ride ? 0 : this.gesture.value * (1-a);
     frameShoulder(this, c, s, foot, show);
-    this.hand.y += this.work.rise * focus;
+    placeWork(this, focus);
     const gunner = ride.passenger?.role === "gunner";
     const adsDistance = gunner ? n.vehicle.gunnerAdsDistance : n.adsDistance;
     const distanceFit = show > .0001 ? n.gesture.halfFrame / Math.tan((settings.general.tpsFov ?? n.fov) * DEG / 2) : n.distance;

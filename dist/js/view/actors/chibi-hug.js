@@ -30,7 +30,9 @@ export function createChibiHug({ wrapper, bones, byName, scale, inv, ik, chains,
     for (let i = q; i < q + 4; i++) pose.q[i] = restQ[i];
   }
   return {
+    release: 0,
     rest(pose) {
+      this.release = 0;
       pose.writeBones(bones);
       poseRefresh(wrapper, true, true);
       inv.copy(wrapper.matrixWorld).invert();
@@ -65,7 +67,11 @@ export function createChibiHug({ wrapper, bones, byName, scale, inv, ik, chains,
       weapon.root.updateMatrix();
       poseRefresh(weapon.root, false, false);
       reach(pose, "R", target.copy(weapon.gripPoint).applyMatrix4(weapon.root.matrixWorld).applyMatrix4(inv));
-      if (weapon.supportPoint) reach(pose, "L", target.copy(weapon.supportPoint).applyMatrix4(weapon.root.matrixWorld).applyMatrix4(inv));
+      if (weapon.supportPoint && this.release < 1) {
+        target.copy(weapon.supportPoint).applyMatrix4(weapon.root.matrixWorld).applyMatrix4(inv);
+        if (this.release) target.lerp(a.setFromMatrixPosition(bones[chains.L.end].matrixWorld).applyMatrix4(inv), this.release);
+        reach(pose, "L", target);
+      }
     },
   };
 }
