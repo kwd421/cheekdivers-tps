@@ -58,9 +58,9 @@ test("deck bindings take Tab only for active controls and dispatch launch slots 
   const kit = { deck: "갑판", missionCalls: [], callSlots: 0, factions: [], players: SHOULDER_GAME.kit.players };
   const room = readyRoom({ game: { kit }, stage, act: {} });
   const root = document.body.children.at(-1), floor = root.querySelector(".deck-floor");
-  assert.ok(kit.players.find(p => p.id === "butter").retired);
-  assert.ok(!root.querySelector(".rr-card").children.some(c => c.className === "rr-players"),
-    "a retired second appearance does not create a player picker");
+  const picker = root.querySelector(".rr-card").children.find(c => c.className === "rr-players");
+  assert.ok(picker);
+  assert.deepEqual(picker.children.filter(c => c.textContent).map(c => c.textContent), ["우로스", "버터", "흑뉴아"]);
   document.pointerLockElement = floor;
   assert.equal(press("Tab"), true);
   assert.equal(document.pointerLockElement, null);

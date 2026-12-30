@@ -11,6 +11,7 @@ import { EmoteWheel } from "./emote-wheel.js";
 import { actionKey, eventCode } from "../../rules/settings/settings.js";
 import { callMark as mark } from "../combat/call-menu.js";
 import { setText } from "../../engine/ui/core/dom.js";
+import { bodyFitControl } from "./body-fit-control.js";
 // Local actor first. The seat IDs and loadouts still belong to ready-flow.
 const SEATS = 4, CODE = /^[A-Z0-9]{6}$/;
 const GEAR = [["primary", "1", "weapon1"], ["sidearm", "2", "weapon2"], ["grenade", "G", "grenade"]];
@@ -114,14 +115,17 @@ export function readyRoom({ game, stage, act }) {
   }
 
   // Card zero always belongs to the local player, including guests.
-  const looks = [], selectable=kit.players?.filter(p=>!p.retired);
-  if (selectable?.length>1) {
+  const looks = [], selectable = kit.players?.filter(p => !p.retired);
+  let showFit;
+  if (selectable?.length > 1) {
     const group = document.createElement("div");
     group.className = "rr-players";
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "캐릭터 선택");
+    if (selectable.some(p => p.bodyFit)) showFit = bodyFitControl(group, selectable);
     for (const { id, name } of selectable) {
       const b = document.createElement("button");
+      b.dataset.player = id;
       b.textContent = name;
       b.onclick = e => { turn = 0; act.pick("player", id); if (e.detail) b.blur(); };
       group.append(b);
@@ -365,6 +369,7 @@ export function readyRoom({ game, stage, act }) {
     const privateWait = deck && room && players.length === 1 && tab === "launch" ? "친구를 기다리는 중" : "";
     const hint = code.hasAttribute("aria-invalid") && state.canInvite ? "방 코드 6자리를 입력해 주세요" : "";
     setText($(".rr-status"), hint || status || (state.matching ? `${deck ? "" : "랜덤 매칭  "}${players.length}/${SEATS} · ${progress}` : privateWait));
+    showFit?.(mine.player, mine.ready || Boolean(picking));
     for (const [b, id] of looks) {
       b.disabled = mine.ready || Boolean(picking);
       b.setAttribute("aria-pressed", String(id === mine.player));

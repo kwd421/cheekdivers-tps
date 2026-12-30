@@ -447,7 +447,8 @@ export function attachOutlines(root, skip = () => false) {
     let geometry = mesh.geometry;
     const ownHull = Boolean(mesh.userData.ownHull);
     const blended = mesh.isSkinnedMesh && !isRigidSkin(geometry);
-    if (ownHull || blended) {
+    const liveMorphs = mesh.userData.liveMorphs && mesh.morphTargetInfluences;
+    if (ownHull || blended || liveMorphs) {
       // Preserve every joint weight on blended skin and add smooth normals.
       if (!geometry.attributes.outlineSmooth) geometry.setAttribute("outlineSmooth", smoothNormals(geometry));
     } else {
@@ -462,6 +463,7 @@ export function attachOutlines(root, skip = () => false) {
       : mesh.isInstancedMesh ? new THREE.InstancedMesh(geometry, material, mesh.count) : new THREE.Mesh(geometry, material);
     // A skinned twin culls with its mesh's sphere (its own would be the hull's at one pose).
     if (mesh.isSkinnedMesh) { twin.bind(mesh.skeleton, mesh.bindMatrix); twin.boundingSphere = mesh.boundingSphere; }
+    if (liveMorphs) twin.morphTargetInfluences = liveMorphs;
     if (mesh.isInstancedMesh) {
       twin.instanceMatrix = mesh.instanceMatrix;
       twin.count = mesh.count;

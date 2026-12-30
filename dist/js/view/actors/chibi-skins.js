@@ -255,8 +255,26 @@ export function preloadSkin(url, lodRange, options = {}) {
     });
     skin.scene = gltf.scene;
     skin.clips = sourceSkin?.clips ?? gltf.animations;
-    if (options.rigFace && sourceSkin)
+    if (options.rigFace && sourceSkin) {
       skin.clips = fitHipTravel(skin.clips, sourceSkin.scene.getObjectByName("Hips").position, skin.scene.getObjectByName("Hips").position);
+      // pack-r41 only exports rotations on joints absent from the common rig.
+      // fitHipTravel cloned the clips, so a second outfit cannot inherit them.
+      if (gltf.animations.length) {
+        const follow = new Set();
+        for (const extra of gltf.animations) {
+          const clip = skin.clips.find(c => c.name === extra.name);
+          if (!clip) continue;
+          for (const track of extra.tracks) {
+            const bone = track.name.split(".")[0];
+            if (!track.name.endsWith(".quaternion") || sourceSkin.scene.getObjectByName(bone))
+              throw new Error(`${options.name}: conflicting accessory track ${track.name}`);
+            follow.add(bone);
+            clip.tracks.push(track);
+          }
+        }
+        skin.accessories = [...follow];
+      }
+    }
     return skin;
   });
   return skin.pending;

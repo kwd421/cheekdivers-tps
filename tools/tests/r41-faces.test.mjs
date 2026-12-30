@@ -8,6 +8,9 @@ import { SHOULDER_ENEMIES } from "../../dist/js/content/games/shoulder-enemies.j
 import { simClock } from "../../dist/js/engine/core/sim-clock.js";
 import { skins } from "../../dist/js/view/actors/chibi-skins.js";
 import { dressEyes } from "../../dist/js/view/actors/rig-dress.js";
+import { createMemoryStorage } from "../../dist/js/engine/platform/memory-storage.js";
+import { initializeSettings, setBodySize } from "../../dist/js/rules/settings/settings.js";
+import { RENEWA_FIT } from "../../dist/js/content/games/body-fits.js";
 
 test("a new character cannot opt into an unrelated shader or omit a named expression", () => {
   assert.throws(() => requireRigLook({ name: "new", eyes: GLB_EYES }), /shared character/);
@@ -41,7 +44,7 @@ test("Uros opens the mouth and both lids in the wind and braces for the landing"
   assert.equal(step(.1, { dive: { ...dive, takeoff: true } }, 0).shout, 0);
 });
 
-test("R41 near and far soldiers share the dressed shader and independent expressions on a pooled skin", async t => {
+function loadLocalSkins(t) {
   const clock = simClock.time;
   simClock.time = 1;
   globalThis.self = globalThis;
@@ -51,6 +54,53 @@ test("R41 near and far soldiers share the dressed shader and independent express
   t.mock.method(GLTFLoader.prototype, "loadAsync", async function (url) {
     return this.parseAsync(Uint8Array.from(await readFile(new URL(url))).buffer, "");
   });
+}
+
+test("new players keep the shared rig, independent faces, fitted clothing and accessory tracks at both distances", async t => {
+  loadLocalSkins(t);
+  initializeSettings(createMemoryStorage());
+  const { PLAYER_APPEARANCES } = await import("../../dist/js/view/actors/appearances.js");
+  const { createCourier } = await import("../../dist/js/view/actors/courier.js");
+  const { COMMON } = await import("../../dist/js/view/actors/butter-appearance.js");
+  for (const [id, joint, count, budget] of [["butter", "Wag0", 5, 76000], ["renewa", "Fall1_L", 6, 50000]]) {
+    const look = PLAYER_APPEARANCES[id], skin = await look.preload[0]();
+    assert.equal(look.bodyProfile, PLAYER_APPEARANCES.uros.bodyProfile);
+    const common = skins.get(COMMON.url);
+    assert.deepEqual(skin.clips.map(c => c.name), common.clips.map(c => c.name));
+    assert.ok(skin.accessories.includes(joint));
+    for (const action of ["Idle_A", "Walking_A", "Running_A"]) {
+      const hasMotion = c => c.tracks.some(tr => tr.name === joint + ".quaternion");
+      assert.ok(hasMotion(skin.clips.find(c => c.name === action)));
+      assert.ok(!hasMotion(common.clips.find(c => c.name === action)));
+    }
+    const actor = createCourier(look), other = createCourier(look);
+    t.after(() => { actor.dispose(); other.dispose(); });
+    const find = name => actor.root.getObjectByName(name);
+    for (const name of ["AimEye", "AimCheek"]) assert.equal(find(name).parent.name, "Head");
+    setBodySize(RENEWA_FIT, 50, false);
+    simClock.time += .1;
+    actor.setPose("ready", 0, { dive });
+    for (const lod of [0, 1]) {
+      const suffix = "_LOD" + lod, parts = [];
+      actor.root.traverse(o => { if (o.isMesh && o.name.endsWith(suffix) && !o.userData.outline) parts.push(o); });
+      assert.equal(parts.length, count);
+      assert.ok(parts.every(o => o.material.userData.rigSurface));
+      assert.ok(parts.reduce((n, o) => n + o.geometry.index.count / 3, 0) <= (lod ? 21000 : budget));
+      const face = find("Features" + suffix), mouth = face.morphTargetDictionary.shout;
+      assert.ok(face.userData.iris && face.morphTargetInfluences[mouth] > .8);
+      assert.equal(other.root.getObjectByName(face.name).morphTargetInfluences[mouth], 0);
+      if (id === "renewa") {
+        const fit = find("Fit" + suffix), d = fit.morphTargetDictionary;
+        assert.ok(fit.userData.liveMorphs && fit.morphTargetInfluences[d.ChestMedium] === 1);
+        assert.ok(["FitAxisX", "FitAxisY", "FitAxisZ"].every(k => k in d));
+        assert.equal(d.FitMotion0, undefined);
+      }
+    }
+  }
+});
+
+test("R41 near and far soldiers share the dressed shader and independent expressions on a pooled skin", async t => {
+  loadLocalSkins(t);
   const { ENEMY_APPEARANCES } = await import("../../dist/js/view/actors/appearances.js");
   const { createCourier } = await import("../../dist/js/view/actors/courier.js");
   await ENEMY_APPEARANCES.taida.preload[0]();
@@ -95,7 +145,10 @@ test("R41 near and far soldiers share the dressed shader and independent express
       }
     }
     assert.equal(eyes.length, id === "taidaCaller" ? 3 : 2);
-    assert.equal(face.length, eyes.length);
+    // V24 also moves the officer's translucent cheek paint with the mouth.
+    assert.equal(face.length, eyes.length * (id === "taidaCaller" ? 2 : 1));
+    if (id === "taidaCaller") for (const layer of eyes)
+      assert.ok(face.includes(layer) && "cheekL" in layer.morphTargetDictionary);
     return { model, face, eyes };
   }
   const normal = soldier("trooper", "taida"), caller = soldier("signaller", "taidaCaller");

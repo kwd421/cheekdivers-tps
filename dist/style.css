@@ -1345,6 +1345,10 @@ body:has(.flight-loadout.down) .mission-flight .mission-keys{display:none}
 .rr-players button[aria-pressed=true]{background:var(--a);color:#12161a}
 .rr-players button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .rr-players button:disabled{opacity:.65}
+.rr-fit:not([hidden]){display:flex;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);gap:12px;align-items:center;
+  background:#11151de8;color:#fff;padding:7px 14px;border-radius:5px;font-size:17px;font-weight:700;white-space:nowrap;cursor:default}
+.rr-fit input{width:155px;margin:0;accent-color:var(--sun);cursor:pointer}
+.rr-fit output{min-width:4ch;text-align:right;color:var(--sun);font-variant-numeric:tabular-nums}
 .rr-card>:not(.rr-window){position:relative}
 .rr-card::after{content:"";position:absolute;inset:auto 0 0;height:236px;background:#10161b;z-index:-1}
 .rr-card header{align-self:start;display:flex;align-items:center;gap:12px;padding:13px 16px;background:linear-gradient(90deg,#0b0f13d9,#0b0f1300)}
@@ -1478,7 +1482,7 @@ body:has(.flight-loadout.down) .mission-flight .mission-keys{display:none}
 .deck[data-view=gear] .rr-spin:is(:hover,:focus-visible) svg{rotate:-25deg}
 .deck[data-view=gear] .rr-players{position:relative;place-self:center;left:auto;bottom:auto;transform:none;translate:0 49px;padding:0;
   gap:22px;background:none;border:none}
-.deck[data-view=gear] .rr-players button{position:relative;min-width:104px;height:52px;font-size:24px;font-weight:850;text-shadow:inherit}
+.deck[data-view=gear] .rr-players button{position:relative;min-width:86px;height:52px;font-size:24px;font-weight:850;text-shadow:inherit}
 .deck[data-view=gear] .rr-players button[aria-pressed=true],.deck[data-view=gear] .rr-players button:enabled:not([aria-pressed=true]):hover,
 .deck[data-view=gear] .rr-window:active .rr-spin,.deck[data-view=gear] .rr-spin:is(:hover,:focus-visible){color:var(--sun);background:none}
 .deck[data-view=gear] .rr-players button[aria-pressed=true]::after,.deck[data-view=briefing] .rr-faction[aria-pressed=true]::after{content:"";position:absolute;

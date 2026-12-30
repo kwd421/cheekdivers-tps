@@ -243,7 +243,9 @@ test("Uros drives the live face, cab controls, grips and sights on the retargete
   const { playerAppearance, raidPreloads, PLAYER_APPEARANCES } = await import("../../dist/js/view/actors/appearances.js");
   const { PlayerView } = await import("../../dist/js/view/actors/player-view.js");
   const game = { player: "uros" }, selected = playerAppearance(game, "uros");
-  assert.deepEqual(Object.keys(PLAYER_APPEARANCES), ["uros"]);
+  const { SHOULDER_GAME } = await import("../../dist/js/content/games/shoulder.js");
+  const playable = SHOULDER_GAME.kit.players.filter(p => !p.retired).map(p => p.id);
+  assert.deepEqual(Object.keys(PLAYER_APPEARANCES), playable);
   assert.equal(playerAppearance(game, "unknown"), selected);
   assert.equal(playerAppearance(game), selected);
   assert.equal(selected.bodyProfile, BUTTER_ACTOR_PROFILE);
@@ -251,6 +253,8 @@ test("Uros drives the live face, cab controls, grips and sights on the retargete
   const { loads, roster } = raidPreloads({ id: "shoulder-random", patrols: [], patrolWaves }, [selected, selected]);
   assert.ok(roster);
   assert.equal(loads.filter(load => load === selected.preload[0]).length, 1);
+  for (const id of playable) if (id !== game.player)
+    assert.ok(!loads.includes(PLAYER_APPEARANCES[id].preload[0]), "an Uros-only party should not preload " + id);
   t.after(() => skins.clear());
   const skin = await selected.preload[0]();
   assert.ok(skin.rig, "Uros must not fall back to the common mannequin");

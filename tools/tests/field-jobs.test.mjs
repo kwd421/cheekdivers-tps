@@ -40,11 +40,11 @@ function run(tick,w,stage) {
 
 const { kit, map: id } = SHOULDER_GAME;
 test("each host job survives a guest's previous character pick", () => {
-  for (const job of kit.jobs) {
-    const pick = { ...defaultLoadout(kit), job: job.id, player: "butter", ready: true };
+  for (const job of kit.jobs) for (const { id: player } of kit.players) {
+    const pick = { ...defaultLoadout(kit), job: job.id, player, ready: true };
     const code = encodeLoadout(kit, pick);
     assert.match(code, /^[a-zA-Z0-9_-]{1,40}$/);
-    assert.deepEqual(decodeLoadout(kit, code), { ...pick, player: "uros" });
+    assert.deepEqual(decodeLoadout(kit, code), pick);
   }
   assert.equal(decodeLoadout(kit, "000-8999-109"), null);
 });

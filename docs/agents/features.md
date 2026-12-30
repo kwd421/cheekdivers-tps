@@ -45,7 +45,9 @@ API·수신 표면·한계는 `ENGINE_API.md` 참조.
 
 ## 툰 셰이딩
 
-모든 조명 재질(캐릭터·무기·소품·월드)은 `engine/render/actors/nilo-toon.js`의 `niloToon(material, source)` 한 길로 칠한다.
+우로스, 버터, 흑뉴아와 R41 보병은 `engine/render/actors/rig-shaders.js`의 `rigMaterial`로 그린다. GLB도 `skinnedRigMaterial`을 거쳐 같은 셰이더를 쓴다. 새 대원을 연결할 때 `content/actors/rig-faces.js`의 재질·표정 검사와 `tools/tests/r41-faces.test.mjs`를 확인한다.
+
+일반 툰 무기·소품·환경 재질은 `engine/render/actors/nilo-toon.js`의 `niloToon(material, source)`를 쓴다.
 확산광은 `toon-ramp.js`의 램프 행(밝음·경계 띠·얕은 그림자·깊은 그림자, 재질 고유색을 진하게)을 쓰고,
 재질이 `userData.toonRamp`(GLB 재질 extras)로 행을 고른다(`"skin"`, 색 없는 `"plain"`). `toonFixedLight`(조명 색·세기 안 받음), `toonFace`(얼굴 조명: 수평 평탄화 2톤. `"vertex"`면 정점 속성 `_TOONFACE`가 1인 곳만 — 엘프 셋; 자기 헬멧·머리·팔·총의 그림자는 안 받고 지붕·나무·벽 그늘만 얼굴 전체가 한 값으로 받음, `face-light.js`)도 extras로 켠다. 금속은 `toon-metal.js`가 원본 PBR의
 금속도·거칠기(맵 포함)로 매트캡 반사(`toon-matcap.js`가 로드 때 코드로 그림)와 셀 하이라이트를 더한다
@@ -69,7 +71,7 @@ TPS 전차는 표적이 차체에 닿아도 근접 공격을 하지 않는다. �
 
 3인칭 강하와 귀환은 `view/combat/apostle-dive.js`의 `LaunchSeat`를 함께 쓴다. 귀환 지점에는 인원수와 관계없이 바깥을 향한 의자 네 개가 붙어 있다. `rules/campaign/mission-runtime.js`가 가까운 빈자리를 선점하고 착석자를 보호한다. `view/combat/warp-gate.js`가 탑승 동작을 맡고, `view/game/homecoming.js`는 마지막 대원의 판정이 올 때까지 발사대를 멈춰 둔다. 전원 착석 시 하나의 시계로 받침과 네 의자, 탑승자를 함께 쏘아 올린다. 빈자리와 퇴장한 사람은 기다리지 않는다. 이후 빵주에서 보던 우주와 해, 결산, 갑판으로 이어진다. 이번 판의 완성 장면은 `view/campaign/map-photo.js`가 프레임 끝에 한 번 보관한다. 화면에 들어오지 않은 목표와 미완수 목표는 출격 자료 사진을 쓴다. 결산 음악은 `ui/audio/ui-audio.js`가 음악 설정을 따르고 복귀 입력에서 줄인다. 장면별 확인 방법은 [현장 연출과 귀환](../level-design/field-feel-scenes.md)에 있다.
 
-3인칭 빵주 출격 갑판의 장비고에서 우로스와 버터를 고른다. 이때 내 대원을 드래그로 돌려 보고, 두 번 눌러 기본 방향으로 돌아간다. 같은 갑판에서 최대 네 명의 대원과 장비·준비 상태를 볼 수 있으며 조준과 장비 사용에는 공용 리그를 쓴다. `content/games/shoulder.js`의 `kit.players`, `ui/game/ready-room.js`, `view/actors/appearances.js` 참조.
+3인칭 빵주 출격 갑판의 장비고에서 우로스·버터·흑뉴아 중 한 명을 고른다. 흑뉴아의 [의상 연동 설정](../../tools/common-body/r41-fit.md)은 이 브라우저에 저장한다. 이때 내 대원을 드래그로 돌려 보고, 두 번 눌러 기본 방향으로 돌아간다. 같은 갑판에서 최대 네 명의 대원과 장비·준비 상태를 볼 수 있으며 조준과 장비 사용에는 공용 리그를 쓴다. `content/games/shoulder.js`의 `kit.players`, `ui/game/ready-room.js`, `view/actors/appearances.js` 참조.
 
 | 기능 | 하는 일 한 줄 | 코드 위치(파일) | 맵/콘텐츠 데이터로 켜는 법 |
 |---|---|---|---|

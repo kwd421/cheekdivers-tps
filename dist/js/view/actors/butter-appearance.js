@@ -22,10 +22,11 @@ import { POSE_SECTIONS as S, poseRefresh } from "./pose-sections.js";
 import { chibiRagdollKind, createChibiRagdoll } from "./chibi-ragdoll.js";
 import { footSoles } from "./chibi-soles.js";
 import { createRigDress, dressFlash, skinEyes } from "./rig-dress.js";
+import { bindBodyFit } from "./body-fit.js";
 export { MIRROR };
 
-// The common chibi body and head on her bones (tools/common-body/build.py): the body the characters are
-// built on, so holds and motions are fitted to it (user 2026-12-11; Butter's own model is to be replaced).
+// Common chibi bind pose and motion library. Uros is dressed on this rig.
+// The R41 player GLBs contribute their own surfaces and accessory tracks.
 // No skirt: the idle arms hang closer.
 // armDrop: its arms rest 57 degrees under level (Butter's 47), so 10 degrees less brings them to the same hang.
 // Body and head fade to their far level by the file's own range (tools/common-body/lod.mjs, extras.lodRange).
@@ -53,7 +54,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
   const skeletons = new Set();
   const boneRest = new Map();
   // The look's clips on the engine (clip-set.js; the fade's source key, hasClip).
-  let clipSet = null, eyes = null;
+  let clipSet = null, eyes = null, bodyFit = null;
   const last = ["idle", 0, EMPTY, null, null], animated = {};
   // Where the arms' IK last put each hand (model space; the akimbo re-reach after the fade).
   const armHold = { L: new THREE.Vector3(), R: new THREE.Vector3() };
@@ -91,7 +92,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
     let kind = kinds.get(look);
     if (!kind) {
       const rig = rigFromBones(list, wrapper, { sides: SIDES }), ops = createRigOps(rig);
-      kind = createChibiPoseKind(rig, createClipSet(clips, rig), ops, createTwoBoneIK(ops));
+      kind = createChibiPoseKind(rig, createClipSet(clips, rig), ops, createTwoBoneIK(ops), undefined, skin.accessories);
       kind.fit = bindChibiLook(kind, look, visual, list, skin.authoredFingerAxes);
       kinds.set(look, kind);
     }
@@ -100,6 +101,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
     // A look dressed by a rig file (rig-skin.js): the rig drawn on this pose (rig-dress.js).
     if (look.dress) dress = createRigDress({ look, skin, wrapper, root, animator, rig: kind.rig, ops: kind.ops, pose: chibi.pose });
     if (look.eyes) eyes = skinEyes(visual, look.eyes, animator, flash);
+    if (look.bodyFit) bodyFit = bindBodyFit(visual, bones.get("Chest"), look.bodyFit);
     if (context?.player || options?.portal) bindFallPlane(wrapper, root, cutMaterials);
     clipSet = kind.clipSet;
     fade = createOutputFade(kind.rig.count, BLEND_SECONDS);
@@ -152,6 +154,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
       fade.keep(chibi.pose);
       chibi.pose.writeBones(list);
       dress?.update(now, DOWN, ragdoll.support);
+      bodyFit?.(now, true);
       return;
     }
     if (motion.dive) {
@@ -169,6 +172,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
       }
       chibi.pose.writeBones(list);
       dress?.update(now, motion, support);
+      bodyFit?.(now);
       eyes?.(now, motion);
       return;
     }
@@ -267,6 +271,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
     }
     pose.writeBones(list);
     dress?.update(now, motion, support, contact, standing && chibi.walking);
+    bodyFit?.(now);
     eyes?.(now, motion, standing && chibi.walking);
     profiler.exitDetail();
     ragdoll?.track(root.position.x, root.position.z, clock[0]);
@@ -304,6 +309,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
     // Down in its ragdoll or rising from it (the rules' lying roll and the held gun wait).
     ragdolled:() => Boolean(ragdoll?.shown),
     reset() {
+      bodyFit?.(clock[0], true);
       ragdoll?.reset();
       fade?.reset();
       chibi?.footing.reset();
@@ -333,7 +339,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
     // the roll pivot and the bone's pose.
     stowBack: look.stowBack ?? 0, stowPlaces: look.stowPlaces,
     // The body was moved past its pose (the roll's ground lift).
-    settle() { dress?.settle(); },
+    settle() { dress?.settle(); bodyFit?.(clock[0], true); },
     followMatrix(name, out) {
       const bone = bones?.get(name), restInverse = boneRest.get(name);
       if (!bone || !restInverse) return false;

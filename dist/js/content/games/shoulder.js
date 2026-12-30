@@ -1,4 +1,5 @@
 import { FIELD_GRENADE, FIELD_WEAPON_RULES } from "../combat/field-weapons.js";
+import { RENEWA_FIT } from "./body-fits.js";
 import { FIELD_RADAR } from "../maps/mapgen/field-climate.js";
 import { FIELD_JOBS } from "../campaign/field-jobs.js";
 import { SHOULDER_ENEMIES, SHOULDER_PATROLS } from "./shoulder-enemies.js";
@@ -56,7 +57,8 @@ export const SHOULDER_GAME = {
     missionCalls: ["reinforce", "resupply"],
     callNames: { sionSnipe: "시온 저격", sionFleet: "시온 함대" },
     factions: [{ id: "machine", name: "기계" }, { id: "swarm", name: "벌레" }, { id: "psionic", name: "초능력" }],
-    players: [{ id: "uros", name: "우로스" }, { id: "butter", name: "버터", retired: true }],
+    players: [{ id: "uros", name: "우로스" }, { id: "butter", name: "버터" },
+      { id: "renewa", name: "흑뉴아", bodyFit: RENEWA_FIT }],
     // Loose guns round the fallen player, in metres from her feet.
     dropSlots: { primary: [-.7, -.35], sidearm: [.7, -.35], support: [0, .7] },
     calls: ["cannaCannon", "sandbag", "carrotMortar", "sionSnipe", "sionFleet", "eagleStrafe", "eagleAirstrike", "eagleRockets", ...VEHICLE_CALLS, "orbital118", "candyPitcher"] },

@@ -1,10 +1,14 @@
 import { fieldRoster } from "../ai/spawn-model-pool.js";
 import { packed } from "../../content/pack.js";
 import { createChibiAppearance, BUTTER_ACTOR_PROFILE, COMMON } from "./butter-appearance.js";
+import { preloadSkin } from "./chibi-skins.js";
+import { RENEWA_FIT } from "../../content/games/body-fits.js";
+import butterURL from "../../../assets/characters/butter.glb";
+import renewaURL from "../../../assets/characters/renewa.glb";
 import { stowPlace } from "./weapon-stow.js";
 import { preloadRigSkin, rigSkinReady } from "./rig-skin.js";
 import { UROS_FILES } from "./uros-files.js";
-import { RIG_FACES, RIG_LIGHT, RIG_EXPRESSION as expression, requireRigLook } from "../../content/actors/rig-faces.js";
+import { GLB_EYES, RIG_FACES, RIG_LIGHT, RIG_EXPRESSION as expression, requireRigLook } from "../../content/actors/rig-faces.js";
 import { createElfAppearance, elvesReady, elfSkinForWeapon, ELF_SKIN_VARIANTS } from "./elf-appearance.js";
 import { createScarecrowAppearance } from "./scarecrow-appearance.js";
 import { riggedAppearance } from "./rigged-appearance.js";
@@ -72,9 +76,12 @@ const UROS = Object.freeze({ url: UROS_FILES.bin, name: "Uros", idleArmSplay: 1.
       ["brow1", "brow-1", "lid1", "lid-1", "socket1", "socket-1"],
       ...["wall", "iris", "shade", "blush", "ear", "lining"].map(k => [k + "1", k + "-1"])],
     scale: urosFace.scale, floor: 0.514, skin: Object.freeze(["body", "head", "hair"]), light: RIG_LIGHT }) });
-// A player look dressed by a rig file; until (or unless) its file has loaded, the skeleton look.
+// All playable rigs use the same expression clock, surface shader and hit profile.
 function rigPlayer(look) {
   requireRigLook(look);
+  if (!look.dress) return { bodyProfile: BUTTER_ACTOR_PROFILE,
+    preload: [() => preloadSkin(look.url, look.lodRange, look)],
+    appearanceFactory: input => createChibiAppearance(input, look) };
   return { bodyProfile: BUTTER_ACTOR_PROFILE, preload: [() => preloadRigSkin(look)],
     appearanceFactory: (input) => createChibiAppearance(input, rigSkinReady(look) ? look : look.dress.skeleton) };
 }
@@ -109,7 +116,15 @@ export const ENEMY_APPEARANCES = packed("appearances", "enemies", {
     tells: ["dive"],
   }),
 });
-export const PLAYER_APPEARANCES = packed("appearances", "players", { uros: rigPlayer(UROS) });
+const sharedBody = { clipSource: COMMON, armDrop: COMMON.armDrop, eyes: GLB_EYES, lodRange: [.075, .116],
+  stowPlaces: { back: acrossBack(-1, -.18, "Hips"), back2: acrossBack(1, -.2, "Hips") } };
+export const PLAYER_APPEARANCES = packed("appearances", "players", {
+  uros: rigPlayer(UROS),
+  butter: rigPlayer({ ...sharedBody, name: "Butter", url: butterURL, idleArmSplay: .7,
+    rigFace: { at: [0, -.017], y: 1.2, r: [.31, .30] } }),
+  renewa: rigPlayer({ ...sharedBody, name: "Renewa", url: renewaURL, idleArmSplay: .68, bodyFit: RENEWA_FIT,
+    offset: [0, .007, 0], rigFace: { at: [0, -.009], y: 1.26, r: [.27, .26] } }),
+});
 export const PLAYER_APPEARANCE = PLAYER_APPEARANCES.uros;
 export const playerAppearance = (game, id) => Object.hasOwn(PLAYER_APPEARANCES, id)
   ? PLAYER_APPEARANCES[id] : PLAYER_APPEARANCES[game?.player] ?? PLAYER_APPEARANCE;

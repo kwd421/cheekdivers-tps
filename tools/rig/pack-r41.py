@@ -81,8 +81,10 @@ def taida():
                     turn = np.zeros_like(p)
                     turn[:, 1] = (abs(p[:, 0]) - .095) * .17
                     a["pose.intent"] = turn
-                ratio = {"Head": [.38, .077, .027], "Hair": [.27, .042, .023], "Mouth": [1, .25, .125],
-                         "Lens": [.25, .04, .016], "Lid": [.30, .075, .022], "Blush": [.24, .06, .02],
+                # V24 has denser cheek and head loops. Keep the close silhouette,
+                # downsample both adjacent surfaces together in the field.
+                ratio = {"Head": [.31, .043, .017], "Hair": [.27, .042, .023], "Mouth": [1, .25, .125],
+                         "Lens": [.25, .04, .016], "Lid": [.30, .075, .022], "Blush": [.19, .036, .012],
                          "Eye": [.25, .045, .021], "Beret": [.35, .09, .09]}.get(group, [.27, .036, .014])[level]
                 if name.startswith("Fingerless"):
                     ratio = [.86, .15, .045][level]
@@ -234,11 +236,127 @@ def infantry(name, lips, pupil, base=None):
 
 def characters():
     taida()
+    for who in PLAYERS:
+        player(who)
     # Lip line and iris centres sampled in metres on each of the three
     # original textured faces. Only the officer has a separate hair cap.
     infantry("allet", .9535, (.101, 1.038, .044, .048))
     infantry("layze", .960, (.132, 1.062, .062, .065))
     infantry("taida-field", .9295, (.119, 1.046, .050, .048), "design/r41/characters/taida-field.glb")
+
+
+# Bind the source expressions once. The game drives the same channels on
+# every rig. Mouth shapes blend as alternatives, not independent overlays.
+PLAYERS = {
+    "butter": {
+        "lookLeft": "gazeLeft", "lookRight": "gazeRight", "lookUp": "gazeUp", "lookDown": "gazeDown",
+        "pressL": "cheekL", "pressR": "cheekR", "shock": "shout", "quiet": "relief", "sad": "hurt",
+        "laugh": {"laugh": 1, "grin": .52}, "worry": {"hurt": .94, "intent": -.32, "shout": .67},
+    },
+    "renewa": {
+        "lookL": "gazeLeft", "lookR": "gazeRight", "lookU": "gazeUp", "lookD": "gazeDown",
+        "cheekL": "cheekL", "cheekR": "cheekR", "smirk": {"grin": 1, "relief": .6},
+        "say": {"shout": 1, "laugh": .8, "hurt": .5}, "focus": {"intent": .76, "hurt": .44},
+        "alert": {"shout": .94, "laugh": .62, "grin": .39, "relief": .25},
+    },
+}
+
+
+def player(name):
+    f = FieldAsset(name, common_clips=True)
+    f.output = "characters/" + name
+    assert all(n.get("skin") == 0 for n in f.doc["nodes"] if "mesh" in n)
+    head = next(i for i, n in enumerate(f.out["nodes"]) if n["name"] == "Head")
+    head_index = f.out["skins"][0]["joints"].index(head)
+    inverse = f.read(f.doc["skins"][0]["inverseBindMatrices"])[head_index].reshape(4, 4).T
+    parts, regions, alpha, eyes = [], {}, set(), {}
+    for n in f.doc["nodes"]:
+        if "mesh" not in n:
+            continue
+        key, mesh = n["name"], f.doc["meshes"][n["mesh"]]
+        keys = mesh.get("extras", {}).get("targetNames", [])
+        for prim in mesh["primitives"]:
+            mat = prim["material"]
+            ids, a = f.source(prim, mesh)
+            xyz = a["POSITION"]
+            # Retain sight and stock contact after merging the facial pieces.
+            if key in ("IrisEdgeR", "IrisRimR", "BlushR"):
+                centre = .5 * (xyz.min(0)[:2] + xyz.max(0)[:2])
+                sample = xyz[np.sum((xyz[:, :2] - centre)**2, axis=1).argmin()]
+                point = inverse[:3, :3] @ sample + inverse[:3, 3]
+                mark = "AimCheek" if key == "BlushR" else "AimEye"
+                child = f.append("nodes", dict(name=mark, translation=point.tolist()))
+                f.out["nodes"][head].setdefault("children", []).append(child)
+            uv = a.setdefault("TEXCOORD_0", np.full((len(xyz), 2), .5))
+            material = f.doc["materials"][mat]
+            if "baseColorTexture" in material["pbrMetallicRoughness"]:
+                lo, hi = regions.get(mat, (np.inf, -np.inf))
+                regions[mat] = np.minimum(lo, uv.min(0)), np.maximum(hi, uv.max(0))
+            else:
+                a["TEXCOORD_0"] = np.full_like(uv, .5)
+            group = "Clothes"
+            if "CommonFlat" in keys:
+                group = "Fit"
+            elif key.startswith("Blush"):
+                alpha.add(mat)
+                group = "Blush"
+            elif key.startswith(("CommonHead", "Wall", "Socket")):
+                group = "Head"
+            elif key.startswith(("Iris", "Lash", "Eye", "Mouth", "Brow")):
+                group = "Features"
+                if key.startswith(("IrisRim", "IrisEdge")):
+                    eyes[key[-1]] = (xyz[:, :2].min(0), xyz[:, :2].max(0))
+            elif key.startswith(("Hair_", "Curl ", "Flip ", "Forelock", "Sideburn", "Mantle",
+                                 "Long lock", "Centre cascade", "Sprout", "Temple", "Spaniel", "Sweep")):
+                group = "Hair"
+            for src, target in zip(keys, prim.get("targets", [])):
+                dp = a.pop("pose." + src)
+                if src.startswith("FitMotion"):
+                    continue  # standalone playback tracks would double the live motion
+                rule = PLAYERS[name].get(src, "blink" + key[-1] if src == "blink" else src)
+                for dst, scale in ({rule: 1} if isinstance(rule, str) else rule).items():
+                    a["pose." + dst] = dp * scale
+                    if "NORMAL" in target:
+                        a["normal." + dst] = f.read(target["NORMAL"]) * scale
+            parts.append((key, group, mat, ids, a))
+
+    rgb, body = atlas(f, {i for _, _, i, _, _ in parts} - alpha, 2048, False, repeats=regions)
+    rgba, paint = atlas(f, alpha, 1024, True, repeats=regions)
+    batches = {group: [] for group in ("Clothes", "Fit", "Hair", "Head", "Features", "Blush")}
+    for key, group, mat, ids, a in parts:
+        uv = a["TEXCOORD_0"]
+        if mat in regions:
+            start, span = regions[mat]
+            uv = (uv - start) / span
+        start, size = (paint if mat in alpha else body)[mat]
+        a["TEXCOORD_0"] = ((start + size * uv) / (1024 if mat in alpha else 2048)).astype("f")
+        if key.startswith("Iris"):
+            lo, hi = eyes[key[-1]]
+            a["_IRIS"] = 2 * (a["POSITION"][:, :2] - lo) / (hi - lo) - 1
+        batches[group].append((key, ids, a))
+    surfaces = {"Hair": {"k": "hair"}, "Head": {"lit": "face"},
+                "Features": {"iris": True, "lit": "none", "open": True},
+                "Blush": {"lit": "none", "alpha": True, "order": 2}}
+    for group, sources in batches.items():
+        if not sources:
+            continue
+        material = f.material(group, rgba if group == "Blush" else rgb, **surfaces.get(group, {}))
+        for level in (0, 1):
+            packed = []
+            for key, ids, a in sources:
+                # Keep the skin, borders and seam together at every size. Split
+                # at material boundaries, retain the original UVs and weights.
+                if group == "Fit" or key.startswith(("CommonBody", "Mouth")):
+                    ratio = [1, .42]
+                elif group in ("Head", "Blush"):
+                    ratio = [.48, .1]
+                elif group == "Features":
+                    ratio = [.27, .058] if len(ids) > 950 else [1, .35]
+                else:
+                    ratio = [.25, .054] if name == "butter" else [.58, .15]
+                packed.append(simplify(ids, a, ratio[level], [.012, .075][level], group))
+            f.mesh(group + "_LOD" + str(level), packed, material)
+    f.save()
 
 
 def armoury(name):

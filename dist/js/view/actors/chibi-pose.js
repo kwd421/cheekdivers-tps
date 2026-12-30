@@ -27,13 +27,17 @@ import { shotResponse } from "./actor-animator.js";
 // fullBody(...) when it is the full-body state (the roll, throw or fall clip
 // over the whole body and the tail). A clip carrying a long gun returns
 // its arm layer to place the weapon and solve the wrists after the fade.
-// Shared per model: createChibiPoseKind(rig, clipSet, ops, ik, sources = SOURCES)
+// Shared per model: createChibiPoseKind(rig, clipSet, ops, ik, sources = SOURCES, accessories = null)
 // compiles each state's source against the model (clips, masks) and the
 // model's graph (a state whose clips it lacks left out, with the transitions
 // into it); per copy createChibiPose(kind, copy).
 const WAYS = ["forward", "back", "left", "right"], ARM_LAYERS = ["carry", "roll", "hug"], BODIES = ["stand", "roll", "tail"];
-export function createChibiPoseKind(rig, clipSet, ops, ik, sources = SOURCES) {
+export function createChibiPoseKind(rig, clipSet, ops, ik, sources = SOURCES, accessories = null) {
   const masks = Object.fromEntries(Object.entries(MASKS).map(([name, spec]) => [name, rig.mask(spec)]));
+  // Running uses the directional clips. Walking keeps procedural steps and
+  // samples just the outfit joints at the same phase as the feet.
+  const walkExtras = accessories && clipSet.get("Walking_A");
+  if (accessories) masks.lower = rig.mask({ include: [...MASKS.lower.include, ...accessories] });
   const mask = (name) => { if (!masks[name]) throw new Error(`chibi pose: no mask ${name}`); return masks[name]; };
   const lacks = (state) => (state.loop && !clipSet.get(state.loop.clip)) ||
     (state.gait && WAYS.every((way) => !clipSet.get(state.gait.clips[way])));
@@ -62,6 +66,7 @@ export function createChibiPoseKind(rig, clipSet, ops, ik, sources = SOURCES) {
   return {
     rig, clipSet, ops, ik, graph: createStateMachine({ initial: sources.initial, states, transitions }),
     sources: Object.freeze(compiled), upper: mask("upper"),
+    walkExtras, extras: walkExtras && rig.mask({ include: accessories }),
     chains: Object.fromEntries(LIMBS.map((l) => [l.side, ik.chain({ upper: l.arm, lower: l.forearm, end: l.hand })])),
     legs: LIMBS.map((l) => ik.chain({ upper: l.thigh, lower: l.calf, end: l.foot })),
   };
@@ -249,6 +254,11 @@ export function createChibiPose(kind, copy) {
     row[1] = phase; row[2] = f.dx; row[3] = f.dz;
     const steps = src.gait, run = steps?.clips;
     f.loco = Boolean(run) && gait.evaluate(pose, run[0], run[1], run[2], run[3], row, 1, 2, 3, steps.mask);
+    if (kind.walkExtras && walk && !f.loco && !roll && !motion.rider) {
+      const cycle = phase / (2 * Math.PI);
+      row[0] = (cycle - Math.floor(cycle)) * kind.walkExtras.duration;
+      sampleClip(kind.walkExtras, row, 0, pose, kind.extras);
+    }
     f.fit = f.loco ? steps.fit : null;
     if (f.stepping && f.loco) {
       // Running_A starts with the left boot forward. The clip node

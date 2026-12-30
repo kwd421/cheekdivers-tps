@@ -67,6 +67,7 @@ export const GENERAL_SLIDERS = {
   tpsFov: { label: "3인칭 시야각", min: 40, max: 80, step: 1, show: (v) => `${v}°` },
 };
 export const defaults = () => ({
+  bodySizes: {},
   general: { cameraShake: true, motionSicknessRelief: false, physicsJiggle: true, thirdPerson: false,
     tpsSensitivity: 1, tpsAdsScale: 1, directSensitivity: 1, directAdsScale: .6, tpsBlastStrength: 100, tpsFov: TPS_CAMERA.fov },
   sound: { master: 0.8, effects: 1, feedback: 1, ambient: 1, music: .3 },

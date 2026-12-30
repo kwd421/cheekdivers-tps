@@ -19,7 +19,7 @@ def supplied(folder, name):
 
 
 class FieldAsset:
-    def __init__(self, name, folder="characters", raw=None):
+    def __init__(self, name, folder="characters", raw=None, common_clips=False):
         self.name = name
         self.output = "elves/" + name + "-r41" if folder == "characters" else "weapons/r41-" + name
         raw = supplied(folder, name) if raw is None else raw
@@ -31,9 +31,27 @@ class FieldAsset:
         for key in ["meshes", "materials", "textures", "images", "accessors", "bufferViews"]:
             self.out[key] = []
         self.bin = bytearray()
-        for skin in doc.get("skins", []):
+        if "skins" in doc:
+            self.out["skins"] = [dict(s) for s in doc["skins"]]
+        for skin in self.out.get("skins", []):
             skin["inverseBindMatrices"] = self.emit(self.read(skin["inverseBindMatrices"]))
-        if "animations" in doc:
+        if common_clips:
+            # The source may interleave extra bones with the old mesh nodes.
+            # Remap node references, leaving joint palette order (and weights) intact.
+            ids = {i: j for j, i in enumerate(i for i, n in enumerate(doc["nodes"]) if "mesh" not in n)}
+            self.out["nodes"] = [dict(doc["nodes"][i]) for i in ids]
+            for n in self.out["nodes"]:
+                if "children" in n:
+                    n["children"] = [ids[i] for i in n["children"] if i in ids]
+                    if not n["children"]:
+                        del n["children"]
+            self.out["scenes"] = [dict(nodes=[ids[i] for i in scene["nodes"] if i in ids]) for scene in doc["scenes"]]
+            for skin in self.out["skins"]:
+                skin["joints"] = [ids[i] for i in skin["joints"]]
+                if "skeleton" in skin:
+                    skin["skeleton"] = ids[skin["skeleton"]]
+            self.accessory_tracks(ids)
+        elif "animations" in doc:
             self.out["animations"] = doc["animations"]
             cache = {}
             for clip in doc["animations"]:
@@ -43,6 +61,33 @@ class FieldAsset:
                         if index not in cache:
                             cache[index] = self.emit(self.read(index), k == "input")
                         pair[k] = cache[index]
+
+    def accessory_tracks(self, nodes):
+        # Keep only accessory rotations. Body tracks come from the shared
+        # skeleton, expressions and the clothes' secondary motion run live.
+        raw = Path("dist/assets/common-body.glb").read_bytes()
+        library = json.loads(raw[20:20 + struct.unpack_from("<I", raw, 12)[0]])
+        shared = {n["name"] for n in library["nodes"]}
+        actions = {a["name"] for a in library["animations"]}
+        cache = {}
+        for clip in self.doc.get("animations", []):
+            if clip["name"] not in actions:
+                continue
+            tracks, samplers = [], []
+            for ch in clip["channels"]:
+                i = ch["target"]["node"]
+                if ch["target"]["path"] != "rotation" or self.doc["nodes"][i]["name"] in shared:
+                    continue
+                sampler = dict(clip["samplers"][ch["sampler"]])
+                for k in ("input", "output"):
+                    a = sampler[k]
+                    if a not in cache:
+                        cache[a] = self.emit(self.read(a), bounds=k == "input")
+                    sampler[k] = cache[a]
+                tracks.append(dict(sampler=len(samplers), target=dict(node=nodes[i], path="rotation")))
+                samplers.append(sampler)
+            if tracks:
+                self.out.setdefault("animations", []).append(dict(name=clip["name"], channels=tracks, samplers=samplers))
 
     def read(self, index):
         a = self.doc["accessors"][index]
@@ -120,18 +165,25 @@ class FieldAsset:
             for k in keys:
                 array = attrs.get(k)
                 if array is None:
-                    array = np.zeros_like(attrs["POSITION"]) if k.startswith("pose.") else np.full((len(attrs["POSITION"]), 2), 8)
+                    array = np.zeros_like(attrs["POSITION"]) if k.startswith(("pose.", "normal.")) else np.full((len(attrs["POSITION"]), 2), 8)
                 values.setdefault(k, []).append(array)
         assert count < 65536
         ids = np.concatenate(indices).astype("H").reshape(-1, 1)
         prim = dict(indices=self.emit(ids), material=material, attributes={})
         targets = []
         for k in keys:
+            if k.startswith("normal."):
+                continue
             data = np.concatenate(values[k]).astype("B" if k == "JOINTS_0" else "f")
             if k.startswith("pose."):
                 data[np.abs(data) < 1e-6] = 0
                 if np.any(data):
-                    prim.setdefault("targets", []).append(dict(POSITION=self.emit(data, True, True)))
+                    target = dict(POSITION=self.emit(data, True, True))
+                    if "normal." + k[5:] in values:
+                        dn = np.concatenate(values["normal." + k[5:]]).astype("f")
+                        dn[np.abs(dn) < 1e-6] = 0
+                        target["NORMAL"] = self.emit(dn, sparse=True)
+                    prim.setdefault("targets", []).append(target)
                     targets.append(k[5:])
             else:
                 prim["attributes"][k] = self.emit(data, k == "POSITION")
@@ -197,7 +249,7 @@ def simplify(triangles, attrs, ratio, error, group):
     return inverse.reshape(-1, 3).astype("I"), {k: values[ids] for k, values in attrs.items()}
 
 
-def atlas(f, ids, size, alpha, layer="color"):
+def atlas(f, ids, size, alpha, layer="color", repeats=None):
     """Texture atlas with eight duplicated border texels for filtering."""
     images = {}
     for i in sorted(ids):
@@ -206,7 +258,18 @@ def atlas(f, ids, size, alpha, layer="color"):
         tex = {"color": p.get("baseColorTexture"), "mr": p.get("metallicRoughnessTexture"),
                "normal": mat.get("normalTexture")}.get(layer)
         if tex:
-            images[i] = f.image(tex["index"])
+            im = f.image(tex["index"])
+            if repeats and i in repeats:
+                # Bake the used UV window, not fract(uv) at vertices. A triangle
+                # spanning an original tile boundary must still interpolate across it.
+                lo, hi = repeats[i]
+                a, b = np.floor(lo * im.size).astype(int), np.ceil(hi * im.size).astype(int)
+                b = np.maximum(b, a+1)
+                pixels = np.array(im.convert("RGBA" if alpha else "RGB"))
+                im = Image.fromarray(pixels[np.arange(a[1], b[1])[:, None] % im.height,
+                                            np.arange(a[0], b[0]) % im.width])
+                repeats[i] = a / pixels.shape[1::-1], (b-a) / pixels.shape[1::-1]
+            images[i] = im
             continue
         if layer == "normal":
             rgb = (128, 128, 255)

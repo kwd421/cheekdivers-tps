@@ -40,9 +40,9 @@ test("TPS looks keep old Uros saves intact, reject unknown skins and leave the i
   assert.equal(encodeLoadout(kit, old), saved);
   const butter = { ...old, player: "butter" }, code = encodeLoadout(kit, butter);
   assert.equal(code, saved + "-butter");
-  assert.deepEqual(decodeLoadout(kit, code), old);
-  const previous = { ...kit, players: kit.players.map(p => ({ ...p, retired: false })) };
-  assert.deepEqual(decodeLoadout(previous, code), butter);
+  assert.deepEqual(decodeLoadout(kit, code), butter);
+  const previous = { ...kit, players: kit.players.map(p => ({ ...p, retired: p.id === "butter" })) };
+  assert.deepEqual(decodeLoadout(previous, code), old);
   for (const bad of ["-unknown", "-constructor", "-butter-uros", "-"]) assert.equal(decodeLoadout(kit, saved + bad), null);
   const a = createCoopSession(map, saved), b = createCoopSession(map, code);
   assert.deepEqual(a.raid.kit, b.raid.kit);
@@ -124,7 +124,7 @@ test("every participant receives the same mixed four-player picks in authority o
     assert.equal(reply.status, expected);
     return reply.json();
   };
-  const looks = ["butter", "uros", "uros", "butter"], squad = [await request("create")];
+  const looks = ["butter", "uros", "renewa", "butter"], squad = [await request("create")];
   while (squad.length < looks.length) squad.push(await request("join"));
   const choices = looks.map((player, i) => encodeLoadout(kit, { ...defaultLoadout(kit), player, primary: kit.primaries[i], ready: true }));
   const raid = { ...squad[0], map, seed: 42, roster: squad.map(p => p.id), picks: choices };
@@ -138,7 +138,7 @@ test("every participant receives the same mixed four-player picks in authority o
     const { start } = await request("poll", member);
     const picks = start.players.map(p => decodeLoadout(kit, p.pick));
     assert.deepEqual(start.players.map(p => p.pick), choices);
-    assert.deepEqual(picks.map(p => p.player), Array(4).fill("uros"));
+    assert.deepEqual(picks.map(p => p.player), looks);
     assert.deepEqual(picks.map(p => p.primary), kit.primaries.slice(0, 4));
     assert.ok(picks.every(p => p.ready));
   }
@@ -249,7 +249,8 @@ test("the tenth ready-room call survives the room and keeps saved blank slots bl
   const both = withCall(pick, 2, "grandeurDrop"), code = encodeLoadout(kit, both);
   assert.match(code, /^[a-zA-Z0-9_-]{1,40}$/);
   assert.deepEqual(decodeLoadout(kit, code), both);
-  assert.deepEqual(decodeLoadout(kit, code + "-butter"), { ...both, player: "uros" });
+  for (const player of ["butter", "renewa"])
+    assert.deepEqual(decodeLoadout(kit, code + "-" + player), { ...both, player });
   assert.equal(decodeLoadout(kit, "000-8aaa-10"), null);
 });
 for (const count of [1, 4]) test(`a ${count}-player sortie can call, drive and leave the Grandeur`, async t => {

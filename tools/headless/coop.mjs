@@ -82,6 +82,10 @@ async function run(players, dist) {
     await Promise.all(games.map(g => until(g, `document.querySelectorAll('.rr-card:not(.none)').length === ${players}`, "roster")));
     const visit = tab => Promise.all(games.map(g => g.visit(tab)));
     await visit("gear");
+    const looks = ["Butter", "Renewa", "Uros", "Butter"].slice(0, players);
+    await Promise.all(games.map((g, i) => click(g, `.rr-players button[data-player="${looks[i].toLowerCase()}"]`)));
+    await Promise.all(games.map((g, i) => until(g,
+      `document.querySelector('.rr-players button[aria-pressed=true]')?.dataset.player === '${looks[i].toLowerCase()}'`, "own outfit")));
     const picks = ["carbine", "smg", "shotgun", "marksman"];
     await Promise.all(games.map((g, i) => pickGun(g, picks[i])));
     const saves = await Promise.all(games.map(g => g.evaluate(KEY)));
@@ -98,6 +102,12 @@ async function run(players, dist) {
       reedline.worker.state().players.every(p => p.alive) && !reedline.worker.mode.aimFollowCamera.fall.active`, "touchdown before walking", 50000)));
     const before = await Promise.all(games.map(g => g.evaluate("reedline.worker.state().player")));
     assert.equal(new Set(before.map(p => p.id)).size, players);
+    const expectedLooks = Object.fromEntries(before.map((p, i) => [p.id, looks[i]]));
+    for (const g of games) {
+      const models = await g.evaluate(`Object.fromEntries(reedline.worker.mode.players.map(p =>
+        [p.id, ${JSON.stringify(looks)}.find(name => p.root.getObjectByName(name)) ?? null]))`);
+      assert.deepEqual(models, expectedLooks, "each screen renders the selected model for every player");
+    }
     const moved = `(${JSON.stringify(before)}).every(start => reedline.worker.state().players.some(
       p => p.id === start.id && Math.hypot(p.x - start.x, p.z - start.z) > .35))`;
     await Promise.all(games.map(g => g.key("KeyW", true)));

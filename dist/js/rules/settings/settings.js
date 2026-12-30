@@ -30,6 +30,9 @@ function load(storage) {
   try {
     const saved = JSON.parse(storage.getItem(KEY) || "null");
     if (saved) {
+      for (const [key, value] of Object.entries(saved.bodySizes ?? {}))
+        if (/^[a-z][a-z0-9_-]*$/i.test(key) && Number.isFinite(value))
+          base.bodySizes[key] = Math.min(100, Math.max(0, value));
       if (typeof saved.graphics?.motionSicknessRelief === "boolean")
         base.general.motionSicknessRelief = saved.graphics.motionSicknessRelief;
       for (const key of Object.keys(base.general))
@@ -64,6 +67,12 @@ function load(storage) {
 }
 
 export const settings = defaults();
+export const bodySize = fit => settings.bodySizes[fit.key] ?? fit.defaultSize;
+export function setBodySize(fit, size, save) {
+  if (!Number.isFinite(size)) return;
+  settings.bodySizes[fit.key] = Math.min(100, Math.max(0, size));
+  if (save) saveSettings(storage, KEY, settings);
+}
 let storage;
 
 // A comparison link previews the profile for this page only. Even saving an
