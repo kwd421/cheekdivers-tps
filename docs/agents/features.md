@@ -6,7 +6,8 @@
 |---|---|
 | 이동, 달리기, 지도, 좌석 | `rules/game/move-command.js` · `content/settings/settings.js` · `rules/actors/player-controller.js` |
 | 들판의 주둔지, 경계, 도면과 경비 | `content/maps/mapgen/hd2/{garrisons,stamps,gen-plan,sites10}.js` · `content/maps/mapgen/{hd2-field-parts,site-squads}.js` |
-| 감시탑·차단봉·생활관, 무너진 구조물과 먼지 | `view/world/geometry/{guard-post,field-quarters,field-wreck,roof-failure,load-failure}.js` · `view/combat/cover-view.js` · `view/fx/grenade-burst.js` |
+| 감시탑·차단봉·생활관, 무너진 구조물 | `view/world/geometry/{guard-post,field-quarters,field-wreck,load-failure}.js` |
+| 지지대 파손, 지붕 낙하, 두 차례 충돌과 흙먼지 | `view/world/geometry/{frame-failure,roof-failure}.js` · `view/combat/{cover-view,puff-blast-fx,puff-blast-shader}.js` · `view/fx/grenade-burst.js` · `content/audio/{cue-sounds,sfx-sounds}.js` |
 | 경비, 생활관 출동, 순찰 | `content/maps/mapgen/{site-squads,site-guards}.js` · `rules/ai/{barracks,patrol-squads}.js` |
 | 건물, 울타리, 잔해, 표면 | `view/world/map-field.js` · `view/world/geometry/{factory-paint,field-wreck}.js` · `view/world/wreck-part.js` |
 | 시야, 사격, 지원, 파괴 | `rules/game/sight.js` · `rules/combat/{enemy-range-attack,support-sentries}.js` · `view/combat/wreck-fx.js` |

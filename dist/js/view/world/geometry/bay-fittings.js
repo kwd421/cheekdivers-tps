@@ -5,7 +5,7 @@ import { pipe, sheet, plate } from "./citadel.js";
 import { face, hatch, pressing, stud, RIGHT } from "./field-cladding.js";
 import { R41 as P } from "./garrison-paint.js";
 
-function detail(g,draw) {
+export function detail(g,draw) {
   const start=g.children.length;
   draw();
   for(let i=start;i<g.children.length;i++) g.children[i].userData.interior=true;

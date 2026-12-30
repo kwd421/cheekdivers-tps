@@ -185,11 +185,11 @@ const scree = sprite(ctx => {
   ctx.putImageData(image,0,0);
 });
 const MORTAR = srgb("#766860").map((v,i)=>v/SAND[i]);
-const RUBBLE = ["rubble", 144, { ...ONE, texture: scree, blend:"alpha", soften:.55,
-  cone:.28, speed:[4.4,8.9], life:[2.68,4.73], size:[2.03,3.43], drag:2.15, gravity:-.127,
-  spin:[0,6.28], spinRate:[-.67,.73], sizeLife:[[0,.21],[.094,1.09],[.36,1.65],[1,2.36]],
-  colorLife:{c:[[0,srgb("#8b7260")],[.14,srgb("#c6a487")],[.47,srgb("#ebd4b5")],[1,pale]],
-    a:[[0,.38],[.055,.96],[.25,.822],[.57,.36],[1,0]]} }];
+const RUBBLE = ["rubble", 144, { ...ONE, texture: scree, blend:"alpha", soften:.32,
+  cone:.28, speed:[4.7,10.1], life:[3.05,4.86], size:[1.39,2.46], drag:2.38, gravity:-.176,
+  spin:[0,6.28], spinRate:[-.86,1.03], sizeLife:[[0,.42],[.061,1.27],[.34,1.92],[1,2.54]],
+  colorLife:{c:[[0,srgb("#846f63")],[.117,srgb("#c6aa94")],[.44,srgb("#e8d5b9")],[1,pale]],
+    a:[[0,.69],[.027,1],[.27,.836],[.57,.4],[1,0]]} }];
 const EMITTERS = [...LAYERS, LANDING, SLAM_DUST, SLAM_DEBRIS, WAKE, RUBBLE, FILM_WALL, FILM_ROCK, ...ROUNDS];
 const FIRST_FILM = LAYERS.length + 5;
 const FIRST_ROUND = EMITTERS.length - ROUNDS.length;
@@ -257,17 +257,21 @@ export class GrenadeBurst {
   }
   crush(at, dx, dz, power, stage) {
     const emitters=this.effect.emitters;
-    from.copy(at).y+=.149;
-    side.set(dx,.19,dz).normalize();
+    from.copy(at).y+=.286;
+    side.set(dx,.231,dz).normalize();
     if(stage<2) {
-      emitters[LAYERS.length+1].burst(1,from,side,at.y,undefined,power,.94);
+      // The front lip spits small, separate puffs along the floor. A
+      // billboard big enough for the far yard fades away at arm's length.
+      emitters[LAYERS.length+1].burst(stage===0?1:2,from,side,at.y,undefined,power,stage===0?.71:1.24);
       side.y=.48+.47*Math.random();
       emitters[LAYERS.length+2].burst(1,from,side.normalize(),at.y,MORTAR,.63*power);
     }
     // A fresh wave from each side of the footprint, then a last inward
     // curl above the broken foundation. No orange smoke or metal flash.
-    side.set(dx,stage===2?1.94:.27+.52*Math.random(),dz).normalize();
-    emitters[FIRST_FILM-1].burst(1,from,side,at.y,undefined,power,stage===0?.69:stage===1?1.21:1.08);
+    const bank=emitters[FIRST_FILM-1];
+    side.set(dx,stage===2?1.43:.239+.245*Math.random(),dz).normalize();
+    if(stage<2) bank.burst(1,from,side,at.y,undefined,.45*power,stage===0?.337:.501);
+    if(stage>0) bank.burst(1,from,side,at.y,undefined,power,stage===1?.968:1.08);
   }
   // The tread throws sod back along its actual path, even during a spin.
   // Draw from the landing pool. No wake for a wheel off the ground.

@@ -101,7 +101,7 @@ function gallery(g,w) {
 }
 
 export function inspection(g,w,h,d) {
-  shell(g,w,d,-.432,.436,.562,P.toe,.104,h);
+  shell(g,w,d,-.432,.436,.562,P.toe,.104,h).userData.footing=true;
   shell(g,w-.31,d-.284,.313,3.73,.59,P.armour,.127,h);
   const z=d/2;
   hatch(g,0,1.797,z-.116,3.242,2.967,.356,.276,P.rubber);

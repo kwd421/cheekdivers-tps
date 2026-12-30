@@ -66,7 +66,7 @@ function gallery(g,w,z) {
 
 export function command(g,w,h,d) {
   const a=w/2,z=d/2;
-  shell(g,w,d,-.581,.504,.57,P.concrete,.102,h);
+  shell(g,w,d,-.581,.504,.57,P.concrete,.102,h).userData.footing=true;
   shell(g,w-.738,d-.738,.362,4.414,.361,P.armour,0,h);
   entrance(g,z);
   for(const s of [-1,1]) face(g,s*a,0,0,s*RIGHT,()=>returnWall(g,d));
@@ -112,7 +112,7 @@ export function command(g,w,h,d) {
 }
 
 export function forkRelay(g,w,h,d) {
-  shell(g,w,d,-.518,.532,.356,P.concrete,.089,h);
+  shell(g,w,d,-.518,.532,.356,P.concrete,.089,h).userData.footing=true;
   shell(g,w-.281,d-.28,.358,2.183,.419,P.armour,.086,h);
   shell(g,w-.31,d-.312,2.144,2.893,.289,P.housing,.498,h);
   shell(g,w-1.623,d-1.622,2.816,7.849,.54,P.carbon,.35,h);

@@ -1,4 +1,4 @@
-import { repairBench, quarters } from "./bay-fittings.js";
+import { detail as interior, repairBench, quarters } from "./bay-fittings.js";
 import { unstrap } from "./load-failure.js";
 // R41 quarters, checkpoint and service hall. The footprint and the
 // transverse bracing differ. Only the pressed roof detail is shared.
@@ -172,13 +172,31 @@ function scaleHead(g,z) {
 export function booth(g,w,h,d,_color,room) {
   const x=w/2,z=d/2;
   shell(g,w,d,-.377,.408,.277,P.toe,.111,h).userData.footing=true;
-  shell(g,w-.237,d-.193,.318,1.262,.21,P.armour);
-  shell(g,w-.289,d-.279,1.24,2.577,.26,P.seal,.126);
+  // Four returns carry the glazing. Leave the room hollow so pulling
+  // the rear leaf off its hinges opens a view of the opposite desk.
+  for(const u of [-1,1]) for(const v of [-1,1])
+    panel(g,u*(x-.279),.367,v*(z-.283),.42,.43,2.176,.129,P.seal,.068);
   for(let j=0;j<4;j++) {
     const side=j%2 ? x : z, a=j%2 ? z : x;
     face(g,0,0,0,j*halfPi,()=>{
       if (j!==2) {
         const span=a-.437;
+        box(g,0,.793,side-.216,2*a-.705,.932,.219,P.armour,0);
+        box(g,0,1.902,side-.293,2*a-.728,1.34,.18,P.seal,0).rotation.x=-.072;
+        if(j===0) interior(g,()=>{
+          box(g,-.29,1.165,side-.625,2.394,.094,.654,P.housing,0);
+          for(const s of [-1,1]) box(g,s*.912-.29,.772,side-.567,.102,.758,.487,P.carbon,0);
+          hatch(g,.487,1.504,side-.646,.832,.578,.186,.082,P.carbon).rotation.x=.17;
+          hatch(g,.487,1.51,side-.729,.715,.441,.064,.051,P.window).rotation.x=.17;
+          box(g,.321,1.248,side-.833,.712,.081,.197,P.grey,0).rotation.x=-.152;
+        });
+        if(j===1) interior(g,()=>{
+          // Breaker box next to the desk, visible through the torn door.
+          hatch(g,.462,1.47,side-.448,.827,1.135,.228,.09,P.rubber);
+          hatch(g,.462,1.49,side-.582,.733,.959,.063,.061,P.housing);
+          for(let i=0;i<3;i++) box(g,.462,1.209+.143*i,side-.62,.543,.036,.055,P.seal,0);
+          box(g,.283,1.783,side-.631,.208,.061,.047,P.film,0);
+        });
         for(const s of [-1,1]) {
           const u=s*span*.5;
           hatch(g,u,1.909,side-.173,span-.073,1.162,.196,.082,P.window).rotation.x=-.073;
@@ -192,8 +210,20 @@ export function booth(g,w,h,d,_color,room) {
           stud(g,s*(a-.481),.54,side-.042);
         }
       } else {
+        const u=-.357;
+        // One continuous folded lining with angled shoulders. The
+        // threshold stays with the slab when the rear wall folds.
+        const l=.385-a,r=a-.385;
+        pressing(g,0,0,side-.294,[[l,.35],[l,2.532],[r,2.532],[r,.35],
+          [u+.68,.35],[u+.68,2.128],[u+.542,2.274],
+          [u-.542,2.274],[u-.68,2.128],[u-.68,.35]],.243,P.armour);
+        for(const s of [-1,1]) {
+          box(g,u+s*.724,1.284,side-.192,.103,1.834,.068,P.hinge,0);
+          for(const y of [.746,1.964]) hatch(g,u+s*.892,y,side-.153,.094,.178,.093,.024,P.grey);
+        }
+        box(g,u,.389,side-.438,1.453,.052,.469,P.zinc,0).userData.footing=true;
         const leaf=g.children.length;
-        hatch(g,-.357,1.411,side-.071,1.599,1.981,.164,.171,P.carbon);
+        hatch(g,u,1.411,side-.071,1.599,1.981,.164,.171,P.carbon);
         hatch(g,-.36,1.389,side+.018,1.377,1.861,.072,.13,P.housing);
         hatch(g,-.353,1.827,side+.038,.974,.647,.134,.091,P.window);
         stud(g,.147,1.298,side+.064,.114);

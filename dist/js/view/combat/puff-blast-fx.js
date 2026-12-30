@@ -118,7 +118,7 @@ export class PuffBlastFX {
     part("flash");
     part("flare");
     const blast = { at: new THREE.Vector3(), parts, muffin, tilt: new THREE.Quaternion(), plane: new THREE.Color(), withMuffin: true, shared: false, only: null };
-    numberFields(blast, ["age", "size", "groundY", "offset", "scorchTurn", "hotTurn", "mark", "stain", "clearAt", "cookoff", "weight", "reach", "yield"]);
+    numberFields(blast, ["age", "size", "groundY", "offset", "scorchTurn", "hotTurn", "mark", "stain", "clearAt", "cookoff", "weight", "reach", "yield", "ventAt", "ventX", "ventZ"]);
     return blast;
   }
 
@@ -127,11 +127,24 @@ export class PuffBlastFX {
   claim() {
     return this.pool.take() ?? (this.blasts[0]?.age > SCORCH.life ? this.blasts.shift() : null);
   }
+  // Air expelled by a failing frame sweeps its own hot smoke up and
+  // away. Only the first nearby structure can deflect a given column.
+  vent(at,w,d) {
+    for(const b of this.blasts) {
+      if(b.only || !b.weight || b.ventAt>=0 || b.age>1.45) continue;
+      const dx=b.at.x-at.x, dz=b.at.z-at.z, r=Math.hypot(dx,dz);
+      if(r>.5*Math.hypot(w,d)+b.size || Math.abs(b.at.y-at.y)>4+b.size) continue;
+      b.ventAt=b.age;
+      b.ventX=dx/Math.max(1,r);
+      b.ventZ=dz/Math.max(1,r);
+    }
+  }
   spawn(ground, radius, muffin = true, normal = UP, floorY = null, mark = SCORCH.radius, look = null, cookoff = 0, weight = 0, reach = radius) {
     const b = this.claim();
     if (!b) return;
     const size = radius * 0.42;
     b.age = 0;
+    b.ventAt = -1;
     b.weight = weight;
     b.reach = reach;
     b.yield = weight ? THREE.MathUtils.smoothstep(radius, 8, 30) : 0;

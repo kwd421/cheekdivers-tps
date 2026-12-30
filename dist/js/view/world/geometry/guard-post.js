@@ -112,7 +112,7 @@ function platform(g,h) {
 }
 
 export function guardDeck(g,w,h,d) {
-  shell(g,w,d,-.664,.382,.284,P.concrete,.074,h);
+  shell(g,w,d,-.664,.382,.284,P.concrete,.074,h).userData.footing=true;
   shell(g,3.884,3.87,.332,.551,.216,P.toe,.117);
   shell(g,3.602,3.619,.497,2.003,.235,P.armour);
   for(let j=1;j<=3;j++) face(g,0,0,0,j*RIGHT,()=>{

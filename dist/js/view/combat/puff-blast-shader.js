@@ -121,6 +121,21 @@ export function drawBillow(fx, blast, p, seconds, near) {
   }
   at.x += size * wind * (skirt ? .51 : rim ? 1.58 : .72 - .38 * blast.yield);
   at.z -= size * wind * .41;
+  if (!skirt && blast.ventAt >= 0) {
+    const dt = blast.age - blast.ventAt;
+    const curl = dt * dt / (.32 + dt * dt);
+    const gust = Math.min(3, size) * curl;
+    // The outer folds get the updraft first. The sheltered root
+    // stretches behind them, rather than detaching as a second cloud.
+    const face = (p.position.x * blast.ventX + p.position.z * blast.ventZ) / Math.max(.1, size);
+    const travel = gust * ((rim ? 2.05 : ring ? 1.85 : 1.47) - .61 * face);
+    at.x += blast.ventX * travel;
+    at.z += blast.ventZ * travel;
+    at.y += gust * ((ring ? 1.09 + 1.04 * h : .94) + 1.52 * face);
+    fx.scale.x *= 1 - .18 * curl;
+    fx.scale.z *= 1 - .18 * curl;
+    if (!ring) fx.scale.y *= 1 + .5 * curl;
+  }
   at.multiplyScalar(near).add(blast.at);
   // The plume palette is procedural. Its free RGBA carries the plane at impact.
   fx.plume.add(at, dir, fx.scale, blast.plane, blast.offset, age, p.seed, heat, skirt ? 1.5 : 2);

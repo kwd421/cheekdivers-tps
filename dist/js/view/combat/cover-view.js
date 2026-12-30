@@ -12,6 +12,7 @@ export class CoverView {
     this.mapRoot = mapRoot;
     this.contact = new THREE.Vector3();
     this.sound = {at: new THREE.Vector3()};
+    this.shock = {radius: 1, cameraRange: 0, cameraPower: 0};
   }
   // A breakable's object is the map prop of its id (userData.breakable).
   bind(records, breakables = []) {
@@ -66,8 +67,10 @@ export class CoverView {
     if (object.fallApart) {
       if (object.fallApart(side, impactSpeed)) {
         this.opening.delete(object);
-        this.particles=combat?.grenades?.view?.fx?.particles;
+        this.fx=combat?.grenades?.view?.fx;
+        this.particles=this.fx?.particles;
         this.audio=combat?.ai?.audioView;
+        this.impulses=combat?.view;
         this.falling.add(object);
       }
       return;
@@ -80,16 +83,41 @@ export class CoverView {
       this.graves.fadeAway(object, true, wreck.hold, null, null, wreck);
     } else object.visible = false;
   }
-  // Hit the ground at the actual lip of the falling panel. The launch
-  // and impact are different beats, including on a guest's screen.
-  land(object, span, z, wire) {
+  // The groan comes from the overloaded upper joint. Only a few chips
+  // should have fallen from it before the building starts to drop.
+  strain(object,w,d,sill,side) {
+    const p=this.sound.at.set(-w*.34,sill*.81,side*d*.368).applyMatrix4(object.matrixWorld);
+    this.audio?.cue?.("plant:strain",this.sound);
+    this.fx?.vent?.(this.contact.set(0,0,0).applyMatrix4(object.matrixWorld),w,d);
+    this.particles?.fragments(p,5,this.mapRoot.userData.groundSurfaceHeight?.(p.x,p.z)??object.position.y);
+    this.particles?.dust(p,undefined,3);
+  }
+  // Use the same distance falloff, shake options and stacked-impact
+  // ceiling as explosions, without spawning a second damaging blast.
+  strike(at,power) {
+    const eye=this.impulses?.render?.camera?.position;
+    if(!eye) return;
+    const hit=this.shock;
+    hit.cameraRange=16+14*power;
+    hit.cameraPower=Math.min(.74,power*.397);
+    this.impulses.blastKick(at,hit,eye);
+  }
+  settle(object,x,z,power) {
+    const p=this.sound.at.set(x,0,z).applyMatrix4(object.matrixWorld);
+    this.audio?.cue?.("plant:settle",this.sound);
+    this.particles?.fragments(p,4,p.y);
+    this.strike(p,power*.61);
+  }
+  // Hit the ground at the actual lip of the falling panel.
+  land(object, span, z, wire, power=0, x=0) {
     const p=this.contact, height=this.mapRoot.userData.groundSurfaceHeight;
     for(let i=-1; i<=1; i++) {
-      p.set(span*i,0,z).applyMatrix4(object.matrixWorld);
+      p.set(x+span*i,0,z).applyMatrix4(object.matrixWorld);
       if (height) p.y=height(p.x,p.z);
       if (!i) {
         this.sound.at.copy(p);
-        this.audio?.cue?.(wire ? "wire:land" : "plant:land",this.sound);
+        this.audio?.cue?.(wire ? "wire:land" : power ? "plant:land" : "plant:settle",this.sound);
+        if(power) this.strike(p,power);
       }
       this.particles?.dust(p,undefined,wire ? 2 : 5);
       if (!wire) this.particles?.fragments(p,2,p.y);
@@ -97,21 +125,24 @@ export class CoverView {
   }
   // Push from the actual footprint on all four faces. The last wave
   // rises in the middle when the unsupported roof hits the floor.
-  collapse(object, w, d, side, power, stage) {
+  collapse(object, w, d, side, power, stage, half=0) {
     if (!this.particles?.crush) return;
     const floor=this.mapRoot.userData.groundSurfaceHeight, p=this.contact;
     const m=object.matrixWorld.elements;
-    const count=Math.min(18,Math.ceil((w+d)*(stage===1?1.13:.58))+3);
-    const radius=stage===0?.443:stage===1?.482:.265;
-    const force=power*(stage===0?.63:stage===1?1:.74);
+    const all=stage===1 && half<0;
+    const only=all ? 0 : half;
+    const vents=Math.min(22,Math.ceil((w+d)*(stage===1?1.54:.68))+3);
+    const count=only ? Math.ceil(vents/2) : vents;
+    const radius=stage===0?.49:stage===1?.527:.337;
+    const force=power*(stage===0?.59:stage===1?(half===1?.97:1.12):.79);
     for(let i=0;i<count;i++) {
       // Walk a rectangle, giving long runs proportionally more vents.
-      const t=(w+d)*2*(i+.21+.58*Math.random())/count;
-      const k=t<w+d ? 1 : -1, v=k>0 ? t : t-w-d;
+      const t=(w+d)*(only?1:2)*(i+.21+.58*Math.random())/count;
+      const k=only || (t<w+d?1:-1), v=t<w+d ? t : t-w-d;
       const x=k*(v<w ? v/w*2-1 : 1), z=k*side*(v<w ? -1 : (v-w)/d*2-1);
       p.set(x*w*radius,0,z*d*radius).applyMatrix4(object.matrixWorld);
       if(floor) p.y=floor(p.x,p.z);
-      this.particles.crush(p,m[0]*x+m[8]*z,m[2]*x+m[10]*z,force,stage);
+      this.particles.crush(p,m[0]*x+m[8]*z,m[2]*x+m[10]*z,all && k>0 ? .64*force : force,stage);
     }
   }
   // Borrow a hidden model until the host commits a placement. A rejected

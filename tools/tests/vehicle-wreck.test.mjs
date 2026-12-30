@@ -14,7 +14,7 @@ import { finalizeStaticMatrices } from '../../dist/js/engine/core/static-world.j
 import { CoverView } from '../../dist/js/view/combat/cover-view.js';
 import { applyCombatEvent } from '../../dist/js/view/combat/view-events.js';
 
-test("a frozen barracks opens on cue and drops its open door with one grounded impact", () => {
+test("a barracks sheds the open door, buckles under load and lands in two distinct blows", () => {
   const scene=new THREE.Group(), view=new CoverView(scene), sounds=[], dust=[], plumes=[];
   const breakable={id:"bed",collapse:"building",door:{u:3.645,v:3}};
   const spec={kind:"barracks",w:10,d:6,x:8,z:12,height:4.05,breakable};
@@ -28,6 +28,11 @@ test("a frozen barracks opens on cue and drops its open door with one grounded i
     crush:(p,x,z,power,stage)=>plumes.push({p:p.clone(),x,z,power,stage})};
   const cue=(id,{at})=>sounds.push([id,at.clone()]);
   const combat={cover:{view},eventObjects:new Map([[7,record]]),grenades:{view:{fx:{particles}}},ai:{audioView:{cue}}};
+  const kicks=[],eye=new THREE.Vector3(14,2,17);
+  combat.view={render:{camera:{position:eye}},blastKick(p,hit,at){
+    assert.equal(at,eye);
+    kicks.push([p.clone(),hit.cameraPower]);
+  }};
   const send=(type,b)=>applyCombatEvent(combat,{type,values:{a:7,b}});
   const before=model.children.length, meshes=model.children.filter(o=>o.visible);
   const warmed = new Set(model.children.filter(o=>o.isMesh).map(o=>o.geometry));
@@ -50,7 +55,7 @@ test("a frozen barracks opens on cue and drops its open door with one grounded i
   send("cover.open",3);
   view.animate(.133);
   const bays=model.children.filter(o=>o.visible && o.isMesh && o.geometry.attributes.position===wall.geometry.attributes.position);
-  assert.equal(bays.length,3);
+  assert.equal(bays.length,5); // four walls, one roof
   let pane,base;
   model.traverseVisible(o=>{
     if(o.geometry?.attributes.position.array.buffer!==wall.geometry.attributes.position.array.buffer || bays.includes(o)) return;
@@ -67,10 +72,21 @@ test("a frozen barracks opens on cue and drops its open door with one grounded i
   assert.equal(dust.length,0);
   assert.ok(plumes.length>0 && plumes.every(c=>c.stage===0));
   const standing=wall.geometry.attributes.position;
-  const roof=bays.at(-1).geometry.drawRange.count;
+  const roof=bays[2].geometry.drawRange.count;
   // The roof peels into several sheets without losing or replacing the
   // standing skin. Their last pose survives in the single rubble batch.
   view.animate(.48);
+  assert.ok(bays.every(p=>p.visible) && !kicks.length);
+  assert.equal(sounds.at(-1)[0],"plant:strain");
+  view.animate(.64);
+  assert.ok(!kicks.length);
+  assert.equal(dust.length,1);
+  assert.ok(dust[0][0].y>2,"the first powder leaks through a high joint");
+  assert.notEqual(bays[0].rotation.z,bays[1].rotation.z);
+  assert.notEqual(bays[3].rotation.x,bays[4].rotation.x);
+  for(let i=0;i<35 && !kicks.length;i++) view.animate(1/60);
+  assert.equal(kicks.length,1);
+  assert.ok(!bays[2].visible && plumes.every(p=>p.stage!==2));
   assert.ok(base.visible && base.matrix.equals(new THREE.Matrix4()));
   const moving=model.children.filter(o=>o.visible && o.isMesh && o!==base && o!==door && o.geometry.attributes.position!==standing);
   const pile=moving.find(p=>p.scale.x>1), sheets=moving.filter(p=>p!==pile);
@@ -79,9 +95,13 @@ test("a frozen barracks opens on cue and drops its open door with one grounded i
   assert.ok(sheets.length>1 && fragments>=roof);
   for(let i=0;i<90;i++) view.animate(1/60);
   send("cover.hide",1);
-  assert.deepEqual(sounds.map(([id])=>id),["plant:open","plant:open","plant:land"]);
+  assert.deepEqual(sounds.map(([id])=>id),["plant:open","plant:open","plant:strain","plant:land","plant:settle"]);
+  assert.equal(kicks.length,2);
+  assert.ok(kicks[1][1]>0 && kicks[0][1]>kicks[1][1]);
+  assert.ok(kicks[1][0].distanceTo(kicks[0][0])>5);
+  for(let i=0;i<2;i++) assert.deepEqual(kicks[i][0],sounds[3+i][1]);
   assert.equal(view.falling.size,0);
-  assert.ok(dust.length===3 && dust.every(([p,n])=>p.y===floor(p.x) && n>0));
+  assert.ok(dust.length===4 && dust.slice(1).every(([p,n])=>p.y===floor(p.x) && n>0));
   assert.ok(!whole.visible && door.visible && door.position.y<.3);
   assert.ok(pane.parent.position.z>spec.d/2+1.9 && pane.parent.position.y<.3);
   assert.ok(door.position.z>spec.d/2);
@@ -114,6 +134,77 @@ test("a frozen barracks opens on cue and drops its open door with one grounded i
   assert.deepEqual(remains(9),near);
 });
 
+test("a failing frame vents only its own fresh smoke once, and leaves the next blast alone", async t => {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  globalThis.document = { createElement: () => createCanvas(128,128) };
+  t.after(() => { delete globalThis.document; });
+  t.mock.method(THREE.TextureLoader.prototype, "load", () => new THREE.Texture());
+  const { PuffBlastFX } = await import("../../dist/js/view/combat/puff-blast-fx.js");
+  const fx = new PuffBlastFX(new THREE.Scene()), at = new THREE.Vector3();
+  t.after(() => fx.dispose());
+  const hot = x => fx.spawn(at.set(x,0,0), 6, false, undefined, null, 2, null, 0, 1);
+  hot(-2);
+  hot(30);
+  fx.update(.54);
+  const [near, far] = fx.blasts, origin = new THREE.Vector3();
+  fx.vent(origin, 5, 4);
+  assert.deepEqual([near.ventAt, near.ventX, near.ventZ, far.ventAt],[.54,-1,0,-1]);
+  fx.update(.27);
+  fx.vent(at.set(-3,0,0), 5, 4);
+  assert.deepEqual([near.ventAt, near.ventX],[.54,-1], "adjacent walls cannot reverse the plume twice");
+  fx.update(1);
+  fx.vent(at.set(30,0,0), 5, 4);
+  assert.equal(far.ventAt, -1, "leave old smoke undisturbed");
+  fx.update(18);
+  hot(1);
+  hot(2);
+  assert.ok(fx.blasts.includes(near) && near.ventAt < 0, "reused smoke drifts normally");
+});
+
+test("tower load stays over a fixed pad, and the two strikes survive slow or skipped frames", () => {
+  for (const [kind,w,d,height] of [
+    ["guardDeck",4,4,6.28],["command",14,8,8.14],["inspection",8,6,16.2],["forkRelay",4,4,11.28]
+  ]) {
+    let resting;
+    for (const dt of [1/30,1/144,5]) {
+      const scene=new THREE.Group(), spec={kind,w,d,height,x:0,z:0,breakable:{collapse:"building"}};
+      const model=fortification(scene,spec,0,()=>0);
+      finalizeStaticMatrices(scene);
+      const source=model.children.find(p=>p.isLOD).levels[0].object.geometry.attributes.position;
+      const slab=model.children.find(p=>p.isMesh && p.geometry.attributes.position!==source &&
+        p.geometry.attributes.position.array.buffer===source.array.buffer);
+      assert.ok(slab && !slab.visible);
+      assert.ok(model.fallApart(-1,9));
+      let t=0;
+      const cues=[],plumes=[];
+      const events={
+        strain(){cues.push(["strain",t])},
+        land(){cues.push(["floor",t])},
+        settle(){cues.push(["top",t])},
+        collapse(o,w,d,sign,k,stage,half){plumes.push([stage,half])}
+      };
+      for(let i=0;i<600;i++){
+        t+=dt;
+        if(!model.advanceFall(dt,events)) break;
+        assert.ok(slab.visible && slab.matrix.equals(new THREE.Matrix4()),kind+" lifted its footing");
+      }
+      assert.equal(model.advanceFall(1,events),false);
+      assert.deepEqual(cues.map(c=>c[0]),["strain","floor","top"]);
+      assert.deepEqual(plumes,[[0,-1],[1,-1],[1,1],[2,undefined]]);
+      if(dt<1) {
+        assert.ok(cues[1][1]>1.37 && cues[2][1]-cues[1][1]>.5);
+        assert.ok(t>2.5 && t<4.4);
+      }
+      scene.updateMatrixWorld(true);
+      const bodies=[];
+      model.traverseVisible(o=>{if(o.isMesh) bodies.push(o.matrixWorld.toArray())});
+      assert.ok(bodies.length && bodies.flat().every(Number.isFinite));
+      if(resting) assert.deepEqual(resting,bodies);
+      resting=bodies;
+    }
+  }
+});
+
 test("the checkpoint door clears the rear wall before rolling under the falling eave", () => {
   for (const side of [-1,1]) {
     const scene=new THREE.Group(), floor=(x,z)=>side*(x*.05+z*.033);
@@ -122,13 +213,29 @@ test("the checkpoint door clears the rear wall before rolling under the falling 
     model.userData.breakable=breakable.id;
     view.bind([],[record]);
     finalizeStaticMatrices(scene);
+    // From the threshold the closed leaf fills the opening. Once it
+    // leaves, both the lower and upper panels must reveal the interior.
+    const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,0,1));
+    function sightline(x,y) {
+      ray.ray.origin.set(x,y,-2.18);
+      const hits=[];
+      model.traverseVisible(m=>{ if(m.isMesh) ray.intersectObject(m,false,hits); });
+      return hits[0]?.distance;
+    }
+    assert.ok(sightline(.36,1.33)<.23);
     view.hide(record,side);
     let panel;
     const bounds=new THREE.Box3();
-    for(let frame=1;frame<=60;frame++) {
+    for(let frame=1;frame<=160;frame++) {
       view.animate(1/60);
       scene.updateMatrixWorld(true);
       if(frame<6) continue;
+      if(frame===14) {
+        for(const y of [.82,1.89]) {
+          assert.ok(sightline(.36,y)>3,"solid wall left behind the checkpoint door");
+          assert.ok(sightline(1.39,y)<.54,"rear wall fell away with the door");
+        }
+      }
       if(!panel) model.traverseVisible(m=>{
         if(m.isMesh && m.rotation.x===Math.PI/2) panel=m;
       });

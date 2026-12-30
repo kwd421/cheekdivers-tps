@@ -18,7 +18,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `sfx/structural-failure.mp3` | 이 프로젝트용으로 Sound에서 생성한 구조재 파손, 낙석, 금속 파단 세 효과음을 잘라 음높이와 레벨을 조정하고 섞었다. 0초에 붕괴 시작, 1.55초에 바닥 충돌, 4.65초에 차단봉 파단이 들어 있다. 배포 파일에는 합친 모노 녹음만 포함한다. |
+| `sfx/structural-failure.mp3` | Sound에서 이 프로젝트용으로 생성한 구조재 파손, 낙석, 금속 파단, 철골 변형, 지면 충돌 다섯 효과음의 음높이·대역·레벨을 조정해 섞었다. 0초에 첫 파단, 1.55초에 잔해 충돌, 4.65초에 차단봉, 5.721초에 하중을 받는 철골, 7.363초에 바닥판 충돌과 돌 구르는 소리가 들어 있다. 배포 파일에는 합친 모노 녹음만 포함한다. |
 | `view/world/geometry/{field-quarters,field-cladding,guard-post,r41-command,yard-paving}.js` | 사용자 제공 R41 네 장의 색·재료 대비와 [감시초소 시공 사진](https://www.portaking.com/observation-towers/guard-towers/)의 구조를 관찰해 만든 자체 절차 모델이다. 사진과 게임 원본 데이터는 넣지 않았다. |
 | `ui-art/elfriday.webp` | 사용자가 준 엘리아스 데일리 뉴스 지면, [하이디 소개](https://youtu.be/NlOkmc6vaCo?t=49), 모나티엄 25 편의점 사건에서 각색한 취재 사진과 제호를 사용했다. 제미나이 작업에서 재구성한 삽화와 새로 쓴 기사로 앞면 9장, 뒷면, 필름, 인쇄 전 지면을 한 장에 조판했다. |
 | `ui-art/eldmart-sign.webp`, `ui-art/eldmart-wrappers.webp`, `ui-art/eldmart-cooler.webp` | [모나티엄 25 행사 매장](https://note.com/togarashi73/n/n764572a77f51)과 [편의점 집기 사진](https://www.arneg.co.kr/en/installations/cu-convenience-store_02)을 참고했다. 간판과 과자, 음료 포장화는 OpenAI 이미지 생성으로 새로 그렸다. |

@@ -291,7 +291,7 @@ export function fortification(parent, spec, y, floor) {
   if (!geometry) {
     const g = new THREE.Group();
     TRIM[kind](g, w, h, d, color ?? "#454b57",spec.room);
-    geometry = bakeStructure(g,kind,h,paintedParts);
+    geometry = bakeStructure(g,spec,paintedParts);
     // The editor allows arbitrary block sizes. Cache only the common ones.
     if (fortifications.size >= 96) geometry.userData.shared = false;
     else fortifications.set(key, geometry);

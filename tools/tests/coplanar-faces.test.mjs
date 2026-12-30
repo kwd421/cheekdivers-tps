@@ -306,7 +306,7 @@ for (const [kind, variants] of Object.entries(sizes)) for (const [w,d,height,roo
     check("open");
   }
   building.fallApart(1);
-  building.advanceFall(1.68);
+  assert.equal(building.advanceFall(5),false,"inspect the final wreck");
   check("ruins");
 }
 

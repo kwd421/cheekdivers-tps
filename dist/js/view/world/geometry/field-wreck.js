@@ -11,13 +11,14 @@ import { pipe, standingSeam } from "./citadel.js";
 import { doorway } from "./field-cladding.js";
 import { AERIAL_BASE, foldedAerial } from "./inspection.js";
 import { fallingRoof, rearLanding } from "./roof-failure.js";
+import { FrameFailure, topple } from "./frame-failure.js";
 import { spillLoad } from "./load-failure.js";
 
 const pieces=new Map();
 const {hinge:STEEL, ceramic:LID, toe:BASE, seal:FRAME, armour:RIM, plum:SIGNAL}=R41;
 const siding=new Set(["barracks","booth","service"]);
 const framed=new Set([...siding,"hall","chimneys","silo","curtain","gatehouse","lookout","bastion",
-  "command","inspection","forkRelay","guardDeck","barrier","revetment","transfer","derrick"]);
+  "bunker","command","inspection","forkRelay","guardDeck","barrier","revetment","transfer","derrick"]);
 const sections=new WeakMap();
 
 function sharedSheet(shell) {
@@ -62,15 +63,19 @@ function farFitting(indices,g,offset,end,keepRim) {
 // Keep the single batch while standing. Sort whole fittings into the
 // two bays and canopy before baking. Their temporary draw ranges share
 // the original vertex buffers, normals, weather and UVs without a copy.
-export function bakeStructure(group,kind,height,bake) {
+export function bakeStructure(group,{kind,height,w,d},bake) {
   const spill=group.userData.spill;
   if(!framed.has(kind) && !spill) return bake(group,height);
   const spans=spill ? spill.map(()=>[]) : [[],[],[]], bounds=new THREE.Box3();
   const canopy=kind==="guardDeck" ? height+2.13 : kind==="command" ? height-1.104 : kind==="inspection" ? AERIAL_BASE : Infinity;
-  const sill=kind==="inspection" ? 3.41 : siding.has(kind) ? height-.96 : height*(kind==="command"?.49:.612);
+  const sill=kind==="inspection" ? 3.41 : kind==="guardDeck" ? height-.72 :
+    kind==="command" ? 3.75 : kind==="forkRelay" ? 6.14 : siding.has(kind) ? height-.96 : height*.612;
   const sash=kind==="barracks" || kind==="booth" ? new THREE.Box3() : null;
   if(canopy<Infinity || sash) spans.push([]);
-  if(siding.has(kind)) spans.push([]);
+  const facing=siding.has(kind);
+  const base=group.children.some(p=>p.userData.footing) ? spans.length : -1;
+  if(base>=0) spans.push([]);
+  if(facing) spans.push([],[]); // back and front facades
   const counts=spans.map(()=>0);
   const keep=new Set(), size=new THREE.Vector3();
   for(const part of group.children) {
@@ -95,8 +100,11 @@ export function bakeStructure(group,kind,height,bake) {
       if(type==="TubeGeometry" && p.radius<.066 && kind!=="curtain") important=false;
     }
     if(important || part.userData.keepAtRange) keep.add(part);
-    const bay=part.userData.footing ? spans.length-1 : part.userData.section ?? (spill || kind==="barrier" ? 0 : bounds.min.y>=canopy ? 3 :
-      bounds.min.y>sill ? 2 : bounds.min.x+bounds.max.x<0 ? 0 : 1);
+    const across=facing && Math.abs(bounds.min.z+bounds.max.z)>.56*d &&
+      (x>z || Math.abs(bounds.min.z+bounds.max.z)*w>Math.abs(bounds.min.x+bounds.max.x)*d);
+    const bay=part.userData.footing ? base : part.userData.section ?? (spill || kind==="barrier" ? 0 :
+      bounds.min.y>=canopy ? 3 : bounds.min.y>sill ? 2 :
+      across ? spans.length-(bounds.min.z+bounds.max.z<0 ? 2 : 1) : bounds.min.x+bounds.max.x<0 ? 0 : 1);
     if(sash && bay===3) sash.union(bounds);
     spans[bay].push(part);
     counts[bay]+=part.geometry.index?.count ?? part.geometry.attributes.position.count;
@@ -115,7 +123,7 @@ export function bakeStructure(group,kind,height,bake) {
     const cut=sharedSheet(shell);
     // Outline hulls cluster a whole attribute, ignoring drawRange. Give
     // the ejected sash a view of only its own corners, not the building.
-    if(spill || (siding.has(kind) && i>=3)) {
+    if(spill || i===base || (sash && i===3)) {
       for(const [name,a] of Object.entries(shell.attributes)) {
         const k=a.itemSize, range=a.array.subarray(offset*k,(offset+count)*k);
         cut.setAttribute(name,new THREE.BufferAttribute(range,k,a.normalized));
@@ -124,7 +132,7 @@ export function bakeStructure(group,kind,height,bake) {
     offset+=count;
     return cut;
   });
-  sections.set(shell,{parts,far,spill,sash:sash?.getCenter(new THREE.Vector3())});
+  sections.set(shell,{parts,far,spill,base,sash:sash?.getCenter(new THREE.Vector3())});
   return shell;
 }
 
@@ -139,7 +147,7 @@ function splitFrame(body) {
   });
   const whole=createModelLod([body,mesh(shell.far,body.material)],[0,54]);
   parent.add(whole);
-  return {whole,parts,sash:shell.sash};
+  return {whole,parts,base:shell.base,sash:shell.sash};
 }
 
 // Both halves are the actual painted beam. Rotate around the two end
@@ -190,14 +198,18 @@ function shearArm(root,body,w,floor) {
   return root;
 }
 
-// Collapse the two supports at different times, then tip the top down
-// into the breach. Shorten the load-bearing members as they buckle.
+// The slab and the opening are independent of the wall they touch.
 function breakFrame(body,spec,pile,scraps,loose) {
-  const {kind,w,height}=spec;
+  const {kind}=spec;
   const split=splitFrame(body);
   if(!split) return null;
-  const {whole,parts,sash}=split;
-  const footing=siding.has(kind) ? parts.pop() : null;
+  const {whole,parts,sash,base}=split;
+  const facades=siding.has(kind)?parts.splice(-2):null;
+  const footing=base<0 ? null : parts.pop();
+  if(footing && (kind==="inspection" || kind==="forkRelay")) {
+    const slab=new THREE.Box3().setFromBufferAttribute(footing.geometry.attributes.position);
+    pile.position.y=slab.max.y-.064;
+  }
   if(sash) {
     // Launch the opening window or the checkpoint's actual back door.
     // Its long axis becomes the solver's +Z, to rest on the sloped
@@ -214,58 +226,12 @@ function breakFrame(body,spec,pile,scraps,loose) {
       {at:[sash.x+1.74,.125,sash.z+2.66],rotation:[0,.61,0],reach:.743};
     loose.push(new WreckPart(joint,{...landing,flight:.678,turns:0,reboundTilt:.027}));
   }
-  if (siding.has(kind) || kind==="command" || kind==="guardDeck") {
-    const fall=fallingRoof(parts,kind,w,height,pile,footing);
-    return (t,side)=>{whole.visible=false;fall(t,side);};
-  }
-  // A roof load follows the gallery that supports it, not the overall
-  // height of the aerials. Only after the gallery strikes does it fold over.
-  const mast=kind==="inspection", frame=mast ? AERIAL_BASE : height;
-  const center=new THREE.Vector3();
-  return (t,side)=>{
+  const pose=facades || kind==="command" || kind==="guardDeck"
+    ? fallingRoof(parts,spec,pile,footing,facades) : topple(parts,kind,spec.height);
+  return (frame,side)=>{
     whole.visible=false;
-    for(let i=0;i<parts.length;i++){
-      const p=parts[i], roof=i>=2, s=i===0?-1:1;
-      if(mast && roof){
-        const u=Math.min(1,Math.max(0,(t-.045)/.783));
-        const v=Math.max(0,(t-.405)/.595), roll=Math.sin(Math.PI*u);
-        const crown=i===3, pivot=crown?frame:4.96;
-        // The transmitter starts to lean when the pillars buckle. It
-        // shears away from the gallery and hits the edge of the pad.
-        p.visible=t<1 && (crown || u<1);
-        p.rotation.set(-side*(.21*roll+(crown?1.87*v*v:0)),.097*side*u,.177*roll);
-        // Buckle the folded boom into the pad. Its full span could
-        // otherwise poke back through a downhill approach.
-        if(crown) p.scale.y=1-.714*Math.max(0,(v-.54)/.46);
-        p.position.copy(center.set(0,pivot*p.scale.y,0)).applyQuaternion(p.quaternion).negate();
-        p.position.x-=.784*u;
-        p.position.y+=pivot-(frame+.36)*u*u-(crown?.82*v*v:0);
-        p.position.z+=side*(.935*u+(crown?.62*v:0));
-        p.updateMatrix();
-        continue;
-      }
-      const delay=roof?.088:i===0?0:.093;
-      const end=roof?1:.806;
-      const u=Math.min(1,Math.max(0,(t-delay)/(end-delay)));
-      p.visible=u<1;
-      if(!p.visible) continue;
-      const drop=u*u;
-      if(roof) {
-        // Spin each roof about its own supports, never about the ground.
-        const rock=Math.sin(u*3.23), pivot=height*.858;
-        const push=w<5?.418:.181;
-        p.rotation.set(-side*rock*.235,side*u*.102,rock*push);
-        p.position.copy(center.set(0,pivot,0)).applyQuaternion(p.quaternion).negate();
-        p.position.x-=.371*u;
-        p.position.y+=pivot+.164*rock-(pivot+.134)*drop;
-        p.position.z+=side*.882*u;
-      } else {
-        p.rotation.set(side*u*(s>0?.232:-.275),s*u*.093,-s*drop*.63);
-        p.scale.y=1-.74*drop;
-        p.position.set(s*.35*u,-(frame*.274+.164)*drop,side*s*.319*u);
-      }
-      p.updateMatrix();
-    }
+    if(footing) footing.visible=true;
+    pose(frame,side);
   };
 }
 
@@ -422,6 +388,7 @@ export function failingBuilding(body,spec,floor,bake) {
   pile.scale.set(Math.min(3.93,w*.323),scale*Math.min(1.4,.752+.085*height),Math.min(3.13,d*.397));
   const parts=[], scraps=new THREE.Group();
   const fold=breakFrame(body,spec,pile,scraps,parts);
+  const frame=new FrameFailure(spec), bed=pile.position.y;
   // The building's roof buckles, then the hatch and pipe are thrown
   // outwards. Pin each landing to its actual grade across a sloping yard.
   // At range keep the low rubble and the original barracks door.
@@ -436,7 +403,11 @@ export function failingBuilding(body,spec,floor,bake) {
     const piece=mesh(geometry,paint,scraps,[x*.66,y,z*.61]);
     piece.scale.setScalar(scale);
     if (geometry===door || geometry===strut) piece.rotation.x=Math.PI/2;
-    parts.push(new WreckPart(piece,{at,rotation:[.071,yaw,.048],flight,turns:flight>.79 ? 1 : 0}));
+    const chip=new WreckPart(piece,{at,rotation:[.071,yaw,.048],flight,turns:flight>.79 ? 1 : 0});
+    // The first joint tears loose at once, other fasteners give way
+    // when that side of the span stops supporting the deck.
+    chip.delay=x<0 ? frame.release*.57 : Math.max(0,frame.hit-.684);
+    parts.push(chip);
   }
   const eave=kind==="inspection"?AERIAL_BASE:height;
   add(rim,-w*.478,eave*.574,d*.328,[-w*.587,.097,d*.395],1.85,.782);
@@ -447,8 +418,7 @@ export function failingBuilding(body,spec,floor,bake) {
     add(rim,w*.22,eave*.56,d*.503,[.165,.18,d*.633],-.868,.787);
     add(strut,-w*.459,eave*.484,-d*.492,[-w*.519,.132,-d*.49],-.344,.677);
   }
-  const duration=Math.min(1.36,.27+Math.sqrt(height*.081));
-  let side, age=0, strength;
+  let side, strength;
   if(breakable?.door) {
     const {u,v}=breakable.door, leaf=doorway(bake,body,breakable.door);
     root.doorway=new THREE.Vector3(u,1.02,v);
@@ -465,35 +435,33 @@ export function failingBuilding(body,spec,floor,bake) {
     for (const part of parts) {
       if(kind==="booth") rearLanding(part,spec,floor);
       else part.at[2]+=side*Math.min(d*.059,.39);
-      part.node.visible=true;
+      part.node.visible=!part.delay;
     }
     return true;
   };
   root.advanceFall=(dt,view)=>{
-    const strike=duration*.703;
-    if(age===0) view?.collapse?.(root,w,d,side,strength,0);
-    if(age<strike && age+dt>=strike) {
-      view?.collapse?.(root,w,d,side,strength,1);
-      view?.land(root,w*.361,side*d*.446,false);
-    }
-    if(age<duration && age+dt>=duration) view?.collapse?.(root,w,d,side,strength,2);
-    age+=dt;
-    const t=Math.min(1,age/duration);
-    pile.visible=t>.46;
-    if(fold) fold(t,side);
+    const moving=frame.advance(dt,view,root,side,strength);
+    const {age,hit,last}=frame;
+    pile.visible=age>hit-.19;
+    if(fold) fold(frame,side);
     else {
-      body.rotation.set(side*.268*t,-side*.069*t,-.152*t);
-      body.position.y=-(height+.44+.22*Math.max(w,d))*t*t;
+      frame.carry(body,side);
+      body.position.y-=(height+1)*THREE.MathUtils.smoothstep(age,hit,last);
+      body.visible=age<last;
       body.updateMatrix();
-      body.visible=t<1;
     }
-    for(const part of parts) part.pose(age,root,floor);
+    for(const part of parts) {
+      const t=age-(part.delay??0);
+      if(t<0) continue;
+      part.node.visible=true;
+      part.pose(t,root,floor);
+    }
     if(pile.visible) {
-      const v=Math.min(1,(t-.46)/.414);
-      pile.position.y=-.483*(1-v)+.052*Math.sin(v*Math.PI);
+      const u=THREE.MathUtils.smoothstep(age,hit-.19,last);
+      pile.position.y=bed-.811*(1-u)+.062*Math.sin(u*Math.PI);
       pile.updateMatrix();
     }
-    return age<Math.max(duration,1.19);
+    return moving;
   };
   return root;
 }

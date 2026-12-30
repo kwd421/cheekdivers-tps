@@ -98,6 +98,9 @@ export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
   fracture: [{url:structure,offset:0,duration:1.55}],
   masonry: [{url:structure,offset:1.55,duration:3.1}],
   shear: [{url:structure,offset:4.65,duration:.94}],
+  // Cue at the joint and floor contacts, skipping the recorded lead-ins.
+  girder: [{url:structure,offset:5.721,duration:1.479}],
+  slab: [{url:structure,offset:7.363,duration:4.377}],
   lever: bench([0, 0.75]),
   workStarter: bench([0.75, 0.6], [1.35, 0.55]),
   ratchet: [42.4,42.7,43].map(offset => ({url:rotary,offset,duration:.29})),
@@ -209,6 +212,8 @@ const impactLimit = (gap, fade) => ({
 export const SFX_LIMITS = {
   fracture: { voices: 3, gap: .068, fade: .044 },
   masonry: { voices: 3, gap: .102, fade: .094 },
+  girder: { voices: 2, gap: .183, fade: .061 },
+  slab: { voices: 3, gap: .135, fade: .11 },
   shear: { voices: 2, gap: .06, fade: .04 },
   ratchet: { voices: 1, gap: .125, fade: .02 },
   polish: { voices: 2, gap: .12, fade: .06 },
