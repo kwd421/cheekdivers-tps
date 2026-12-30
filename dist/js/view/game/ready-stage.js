@@ -16,7 +16,7 @@ import { Navigation } from "../../engine/game/navigation.js";
 import { intersectVolumeSegmentT } from "../../engine/lib/geometry/volume-query.js";
 import { shapeOverlaps } from "../../engine/areas.js";
 import { SHOULDER_GAME } from "../../content/games/shoulder.js";
-import { hipGain } from "../../rules/settings/settings.js";
+import { hipGain, settings } from "../../rules/settings/settings.js";
 import { TPS_CAMERA } from "../../content/camera/tps.js";
 import { paceStep, limitPace } from "../../rules/simulation/player-stamina.js";
 import { readMoveCommand, sprintIntent } from "../../rules/game/move-command.js";
@@ -260,7 +260,11 @@ export class ReadyStage {
     const dx = Math.sin(render.yaw), dz = Math.cos(render.yaw);
     const wide = Math.max(1,1.64*innerHeight/innerWidth);
     const focus = render.target;
-    const walking = ui.walking, lead = walking ? .64 : 0;
+    // Frame the local count-in on the hands, then show the feet by the
+    // first kick. Keep the usual orbit, wall test and reduced-motion view.
+    const intro = p.emoteAt != null && !reduced && !settings.general.motionSicknessRelief ? EMOTES[p.slot].introSeconds : 0;
+    const counting = intro && (performance.now()-p.emoteAt)/1000 < intro-.13;
+    const walking = ui.walking, lead = walking && !intro ? .64 : 0;
     const portrait = 6.23 + .36*lift + .38*turn;
     let distance = (chart ? 8.14 : close ? 2.64 : launch ? portrait : 5.35)*wide;
     if (walking) {
@@ -282,7 +286,9 @@ export class ReadyStage {
     // and the actor without resizing the canvas as the gap changes.
     const arm = walking ? Math.max(2.49,this.distance) : this.distance;
     const near = Math.max(.277,arm-this.distance-.117);
-    const lens = launch ? 47+1.4*lift+3.19*turn+21*release : 66;
+    const height = (counting ? 1.32 : 2.38)*Math.max(1,1.1*innerHeight/innerWidth);
+    const fit = 2*THREE.MathUtils.radToDeg(Math.atan(.5*height/arm));
+    const lens = launch ? 47+1.4*lift+3.19*turn+21*release : intro ? fit : 66;
     const fov = THREE.MathUtils.lerp(render.camera.fov,lens,mix);
     if (render.camera.near !== near || render.camera.fov !== lens) {
       render.camera.fov = Math.abs(lens-fov)<.025 ? lens : fov;
@@ -295,7 +301,7 @@ export class ReadyStage {
     focus.x += ((chart ? 7.609 : launch ? PAD.x : p.x) + offset*dz - lead*dx - focus.x)*followMix;
     focus.z += ((chart ? -.439 : launch ? PAD.z : p.z) - offset*dx - lead*dz - focus.z)*followMix;
     const seatY=.801+lift*1.026-1.39*roll/Math.PI-1.12*release+.095*impact;
-    focus.y += ((close ? 1.04 : chart ? 2.034 : launch ? seatY : 1.533+tight*.284)-focus.y)*followMix;
+    focus.y += ((close ? 1.04 : chart ? 2.034 : launch ? seatY : intro ? (counting ? 1.13 : .82) : 1.533+tight*.284)-focus.y)*followMix;
     const up = Math.sin(this.tilt)*arm;
     focus.y=clamp(focus.y,.41-up,5.8-up);
     render.elevation=this.tilt;

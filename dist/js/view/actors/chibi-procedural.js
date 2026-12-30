@@ -9,8 +9,8 @@ import { APOSTLE_LOOK } from "../../content/fx/reinforce-pod.js";
 const rad = Math.PI / 180;
 const track = rows => trackSampler(new VectorKeyframeTrack("emote", rows.map(r => r[0]),
   rows.flatMap(r => r.slice(1)), InterpolateSmooth));
-const moves = gestures.map(({steps, wrists, palms, victory, lead, nod = .72}) =>
-  ({ weightShift: track(steps), handPath: track(wrists), palms, victory, lead, leftGrip: lead && { R: lead }, nod }));
+const moves = gestures.map(({steps, wrists, count, palms, victory, lead, nod = .72}) =>
+  ({ counting: count && track(count), weightShift: track(steps), handPath: track(wrists), palms, victory, lead, leftGrip: lead && { R: lead }, nod }));
 
 // The chibi skins' procedural turns (chibi-pose.js), as named nodes in the
 // order the pose has always run them: each turns a bone about a model-space
@@ -56,8 +56,9 @@ export function createChibiProcedural(ops, rig, look, player = null) {
   // side therefore bends that knee, with the other boot free to kick.
   const ankle = new Float64Array(8), palm = new Float64Array(6);
   function emote(pose, seconds, slot, kind, arms, goal, grasp) {
-    const { weightShift, handPath, palms, victory, lead, leftGrip, nod } = moves[slot];
+    const { counting, weightShift, handPath, palms, victory, lead, leftGrip, nod } = moves[slot];
     const frame = seconds*30, body = weightShift.evaluate(frame), hands = handPath.evaluate(frame);
+    const count = counting?.evaluate(frame), show = count ? ease(count[5],0,1) : 0;
     const roll = body[2]*rad, yaw = body[3]*rad, pitch = body[4]*rad;
     const present = Math.min(1, Math.max(0, hands[8]));
     const sign = lead ? Math.min(1, Math.max(0, hands[9])) : 0;
@@ -92,11 +93,13 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       }
       const a=4*i, span = look.palms?.[i]?.span || .365/SCALE;
       const rise = ease(hands[a+1],-.48,.71), raised = i === 0 ? sign : 0;
+      // Keep the raised sleeve outside the cheek as the fingers turn down.
+      const overhead = show ? ease(count[i],35,125) : 0;
       if (raised && look.browShoulder && B.shoulders[i] >= 0) {
         const offset = 3*B.shoulders[i];
         for (let j=0;j<3;j++) pose.p[offset+j] += look.browShoulder[j]*span*raised;
       }
-      turn[3] = k*(.08+rise*.54); about(pose,B.shoulders[i],Z);
+      turn[3] = k*(.08+rise*.54-.08*overhead); about(pose,B.shoulders[i],Z);
       turn[3] = -k*ease(hands[a+2],.16,.78)*.75; about(pose,B.shoulders[i],Y);
       // Raise around the outside of the face. Pre-turn the upper arm so
       // the shortest-arc IK never has to flip through its opposite.
@@ -108,21 +111,26 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       // millimetre of overshoot can snap a forearm several degrees.
       const reach = span * Math.min(1, .975 / Math.hypot(hands[a], hands[a+1], hands[a+2]));
       goal[0] += k*hands[a]*reach; goal[1] += hands[a+1]*reach; goal[2] += hands[a+2]*reach;
-      goal[3] = k*(.76+rise*.47); goal[4] = -.66;
-      goal[5] = raised ? -.59 + (lead.elbow + .59)*raised : -.59;
+      goal[3] = k*(.76+rise*.47); goal[4] = -.66+overhead*.9;
+      goal[5] = -.59 + (raised ? (lead.elbow + .59)*raised : .25*overhead);
       kind.ik.reach(pose,chain,goal,0);
       grasp[i] = Math.max(0, Math.min(1,hands[a+3]));
       const facing = raised ? lead.palm : palms?.[i];
+      if (show) {
+        const angle = k*count[i]*rad;
+        palm[0]=-Math.sin(angle); palm[1]=Math.cos(angle); palm[2]=.06+.6*overhead;
+        palm[3]=0; palm[4]=0; palm[5]=1;
+        arms.gesture(pose,i,palm,show);
+      }
       if (facing && (raised || present)) {
         palm.set(facing);
         palm[0]*=k; palm[3]*=k;
         arms.gesture(pose,i,palm,raised || present);
       }
     }
-    curl(pose,grasp,true,null,null,leftGrip,victory ? present : 0,sign);
+    curl(pose,grasp,true,null,null,leftGrip,victory ? present : 0,sign,show ? count : null,show);
     return Math.min(1, Math.max(0,body[6]));
   }
-  // The body, head, legs, tail and hair.
   function body(pose, f) {
     const { duck, fold, walk, run, flinch, s, c, t } = f;
     if (!f.loco) {
@@ -407,9 +415,7 @@ export function createChibiProcedural(ops, rig, look, player = null) {
   const fingers = LIMBS.map((l, i) => look.palms?.[i]?.fingers ?? FINGERS.names.flatMap((name) => [1, 2, 3].map((k) =>
     ({ bone: at(`${name}${k}_${l.side}`), name, k: k - 1 }))).filter((b) => b.bone >= 0));
   const swing = new Float64Array(4);
-  // A gesture can blend the left grip from a fist without opening the
-  // other three fingers. Weapon grips are fully fitted by default.
-  function curl(pose, shares, both, hands = null, gun = null, leftHands = hands, peace = 0, leftMix = 1) {
+  function curl(pose, shares, both, hands = null, gun = null, leftHands = hands, peace = 0, leftMix = 1, count = null, show = 0) {
     const rest = rig.rest.q, q = pose.q;
     for (let i = 0; i < fingers.length; i++) {
       const grip = i === 1 || both, base = grip ? FINGERS.grip : FINGERS.support;
@@ -426,8 +432,10 @@ export function createChibiProcedural(ops, rig, look, player = null) {
         const { bone, name, k, axes } = fingers[i][n], open = FINGERS.rest[name][k],
           bent = (name === "Index" && pad ? pad.angles : shape[name] ?? base[name])[k] + (name === "Index" && trigger ? trigger[k] * press : 0),
           close = mix === 1 ? bent : base[name][k] + (bent - base[name][k]) * mix,
-          straight = peace && (name === "Index" || name === "Middle") ? peace : 0,
-          half = (open + (close - open) * share) * (1 - straight) / 2, sx = Math.sin(half), cw = Math.cos(half), a = bone * 4,
+          straight = count ? show * (name === "Index" ? 1 : name === "Thumb" ? 0 : ease(count[name === "Middle" ? 2 : 3],0,1)) :
+            peace && (name === "Index" || name === "Middle") ? peace : 0,
+          fan = name === "Thumb" && count ? show*ease(count[4],0,1) : 0,
+          half = ((open + (close - open) * share) * (1 - straight) - fan*.68) / 2, sx = Math.sin(half), cw = Math.cos(half), a = bone * 4,
           x = rest[a], y = rest[a + 1], z = rest[a + 2], w = rest[a + 3];
         if (name === "Thumb" && k === 0 && fit?.thumb && share > 0 && mix > 0) {
           // Swing behind the grip, flex, then roll the pad toward the
@@ -455,10 +463,12 @@ export function createChibiProcedural(ops, rig, look, player = null) {
           qMultiply(q, a, rest, a, turn, 0);
           continue;
         }
-        if (straight && !k) {
+        if ((straight || fan) && !k) {
           turn[0] = (axes?.[0] ?? 1) * sx; turn[1] = (axes?.[1] ?? 0) * sx; turn[2] = (axes?.[2] ?? 0) * sx; turn[3] = cw;
           qMultiply(q, a, rest, a, turn, 0);
-          turn[3] = straight*(name === "Index" ? 1 : -1)*limbs[i].k*.225;
+          const spread = count ? (name === "Index" ? .24*count[2] : name === "Middle" ? -.21*(1-count[3]) : -.29) :
+            (name === "Index" ? .225 : -.225);
+          turn[3] = (straight*spread+fan*.34)*limbs[i].k;
           about(pose,bone,Z);
           continue;
         }

@@ -1,13 +1,14 @@
-// 권루트 챌린지. Hand-keyed for the short rig. Frame 0 is the cut after
-// the count-in (1.60 s). A kick takes 12 frames at 30 Hz. The fourth kick
-// already leads into the next move. Values are model-space offsets, not
-// displacements of the player or the collision capsule.
+import { COUNT_IN } from "./chibi-humanoid.js";
+
+// 권루트 챌린지. The dance keys are relative to the first kick.
+// Four count-in poses, then a kick every 12 frames at 30 Hz.
+// Offsets are local to the rig and never move the player capsule.
 const base = [0,0,0], hop = [0,4,0], open = [15,0,0];
 // Body: hip right/left & heave (cm, +x her left), lean, twist, forward
 // bend, head cant (degrees), smile. Feet: outward, lift, forward (cm).
 export const steps = [];
 function step(frame, x, y, roll, yaw, bend, tilt, laugh, left = base, right = base) {
-  steps.push([frame,x,y,roll,yaw,bend,tilt,laugh,...left,...right]);
+  steps.push([COUNT_IN+frame,x,y,roll,yaw,bend,tilt,laugh,...left,...right]);
 }
 function kicks(at, extent, bob, lift) {
   for (let n = 0; n < 4; n++) {
@@ -20,6 +21,21 @@ function kicks(at, extent, bob, lift) {
     if (n!==3) step(f+9, 5*k, -2, 17+3*k, -31-3*k, -9, -9, .95, k>0?base:reach,k>0?reach:base);
   }
 }
+// Tilt across the first two beats, sink under the top hand on three,
+// then load both knees under the wide fourth pose for the jump.
+step(-48, 0,-3, 4, 1,5, 4,.22);
+step(-44,-3,-7, 6, 3,8, 6,.47);
+step(-39,-3,-5, 5, 3,6, 5,.35);
+step(-36, 3,-7,-7,-4,7,-9,.22);
+step(-33, 4,-5,-8,-5,5,-9,.38);
+step(-28, 3,-6,-6,-3,6,-8,.3);
+step(-24,-4,-9,24,-14,-14,-19,.21);
+step(-21,-5,-8,26,-15,-15,-21,.33);
+step(-16,-4,-7,24,-14,-14,-19,.27);
+step(-12, 0,-4, 0, 0,5, 1,.56);
+step(-9,  0,-3,-1, 0,3, 0,.49);
+step(-5,  0,-7, 1, 0,7, 0,.55);
+step(-3,  1,-11,5,-6,10,-1,.74);
 kicks(0, 28, 4, 11);
 step(45,-4,-1,-2,5,1,1,.76,[11,5,13]);
 step(48,0,-4,0,0,3,-2,.18,[-4,0,0],[-4,0,0]);
@@ -88,13 +104,39 @@ const front=[.28,-.03,.85,.7], chest=[-.2,-.23,.82,.93], bend=[.66,-.22,.42,.9];
 const peace=[.48,.1,.827,.98];
 export const wrists = [];
 // Last two channels blend the two-hand V and the leading hand sign.
-function hands(f,l,r,v=0,sign=0) { wrists.push([f,...l,...r,v,sign]); }
+function hands(f,l,r,v=0,sign=0) { wrists.push([COUNT_IN+f,...l,...r,v,sign]); }
 function salute(start) {
   for (let i=0;i<4;i++) {
     hands(start+i*12,high,fist,0,1);
     hands(start+i*12+6,brow,fist,0,1);
   }
 }
+// Left and right wrist angles in the picture, and extension of each
+// digit. The outer fingers open together for the third beat. The thumb
+// fans out on four, giving four distinct tips on the short rig.
+const count = [];
+function beat(f,l,r,angleL,angleR,middle,outer,thumb) {
+  hands(f,l,r);
+  count.push([COUNT_IN+f,angleL,angleR,middle,outer,thumb,1]);
+}
+const one=[.5,.15,.81,1], two=[.56,.19,.78,1];
+const top=[.56,.67,.50,1], bottom=[.31,-.14,.9,1], four=[.52,.13,.8,1];
+beat(-48,one,one, 0,12,0,0,0);
+beat(-44,[.48,.25,.8,1],[.51,.09,.82,1], -4,13,0,0,0);
+beat(-39,one,[.51,.06,.82,1],-2,12,0,0,0);
+beat(-36,[.62,.09,.74,1],two, 21,24,1,0,0);
+beat(-33,[.62,.08,.74,1],[.54,.26,.78,1], 20,27,1,0,0);
+beat(-28,[.62,.1,.74,1],two, 18,24,1,0,0);
+beat(-26,[.57,.48,.6,1],[.06,-.1,.95,1], 83,11,1,.5,0);
+beat(-24,top,bottom, 119,0,1,1,0);
+beat(-21,[.53,.7,.51,1],[.35,-.11,.89,1], 124,-3,1,1,0);
+beat(-16,top,bottom, 121,0,1,1,0);
+beat(-14,[.65,.51,.51,1],[.19,-.16,.92,1], 80,9,1,1,.4);
+beat(-12,four,four, -8,-8,1,1,1);
+beat(-9,[.56,.18,.77,1],[.56,.18,.77,1], -11,-11,1,1,1);
+beat(-5,four,four, -8,-8,1,1,1);
+beat(-3,[.44,.22,.81,1],[.42,-.08,.85,1], 0,-5,1,1,1);
+count.push([COUNT_IN,0,0,0,0,0,0]);
 salute(0);
 hands(44,cheek,belt,0,.46); hands(46,ear,front);
 for (let i=0;i<2;i++) {
@@ -141,7 +183,7 @@ function short(rows, palms) {
 const start=[0,0,0,0,0,0];
 const out = [0,1,.1, 0,0,1], inward = [0,.77,.64, -1,0,0], ask=[.54,.21,.84,0,1,0];
 export const gestures = [
-  { steps, wrists, palms: [out,out], victory:true, lead:letter },
+  { steps, wrists, count, palms: [out,out], victory:true, lead:letter },
   short([start,[5,-5,3,6,-2,.45,hip,front],[11,-1,-5,-2,-5,1,hip,hello,1,4],
     [17,-4,-7,2,-6,.91,hip,hi,1,5],[23,-2,-5,0,-4,1,hip,hello,1,4],
     [29,-4,-7,3,-7,.94,hip,hi,1,5],[35,-1,-5,0,-4,1,hip,hello,1,4],

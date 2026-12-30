@@ -8,13 +8,16 @@
 export const SIDES = Object.freeze(["_L", "_R"]);
 // Centre, then clockwise from twelve o'clock. Only the chosen pose gets
 // transmitted. Frame counts are shared with the 30 Hz gesture tracks.
+export const COUNT_IN = 48;
 export const EMOTES = [
-  ["emote", "권루트 챌린지", 384],
+  ["emote", "권루트 챌린지", 384, COUNT_IN],
   ["emoteWave", "안녕!", 56], ["emoteSalute", "경례", 48],
   ["emoteClap", "박수", 55], ["emoteCheer", "만세!", 54],
   ["emoteBow", "꾸벅", 51], ["emoteShrug", "글쎄?", 49],
   ["emoteNo", "안 돼!", 48], ["emotePeace", "브이", 55],
-].map(([id, label, frames], slot) => ({ id, label, frames, slot, seconds: frames / 30 }));
+].map(([id, label, dance, intro = 0], slot) => ({
+  id, label, slot, frames: dance + intro, seconds: (dance + intro) / 30, introSeconds: intro / 30,
+}));
 export const emoteFor = new Map(EMOTES.map(e => [e.id, e]));
 // Standing-still loop (retargeted KayKit Idle_A).
 export const IDLE_CLIP = "Idle_A";

@@ -49,16 +49,31 @@ const shipped = createChibiPose(createChibiPoseKind(rig, clipSet, ops, ik), copy
 shipped.select("crouch", {}, 0.3); shipped.compute(0, {}, null, null, 0.3);
 assert.deepEqual(handOf(shipped.pose), [...rig.rest.q.subarray(hand * 4, hand * 4 + 4)], "shipped graph: no crouching loop");
 
+test("the count opens one more finger per beat on both hands before the first kick", () => {
+  const dancer = createChibiPose(createChibiPoseKind(rig, clipSet, ops, ik), copy());
+  assert.equal(EMOTES[0].seconds, 14.4);
+  assert.equal(EMOTES[0].introSeconds, 1.6);
+  for (let beat = 0; beat < 4; beat++) {
+    dancer.emote((6 + beat * 12) / 30, 0);
+    for (const side of ["L", "R"]) for (const [digit, name] of ["Index", "Middle", "Third", "Thumb"].entries()) {
+      const bone = rig.index(name + "1_" + side);
+      const q = new THREE.Quaternion().fromArray(dancer.pose.q, 4 * bone);
+      const open = name === "Thumb" ? q.x < 0 : q.angleTo(new THREE.Quaternion()) < .35;
+      assert.equal(open, digit <= beat, name + side + " at beat " + (beat + 1));
+    }
+  }
+});
+
 test("all sixteen kicks hold an L at the brow, then release into the two-handed V", () => {
   const dancer = createChibiPose(createChibiPoseKind(rig, clipSet, ops, ik), copy());
   const finger = name => new THREE.Quaternion().fromArray(dancer.pose.q, 4 * rig.index(name));
   const flex = name => new THREE.Euler().setFromQuaternion(finger(name), "ZXY").x;
   for (let start = 0; start < 384; start += 96) for (let kick = 6; kick <= 42; kick += 12) {
-    dancer.emote((start + kick) / 30, 0);
+    dancer.emote(EMOTES[0].introSeconds + (start + kick) / 30, 0);
     assert.ok(Math.abs(flex("Index1_L")) < .05 && finger("Thumb1_L").z > .22);
     for (const name of ["Middle1_L", "Ring1_L", "Third1_L", "Index1_R"]) assert.ok(flex(name) > .75);
   }
-  dancer.emote(371 / 30, 0);
+  dancer.emote(EMOTES[0].introSeconds + 371 / 30, 0);
   for (const side of ["L", "R"]) {
     // The V spreads the two extended fingers in model space.
     for (const digit of ["Index1_", "Middle1_"])
