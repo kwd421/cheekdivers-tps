@@ -1,4 +1,5 @@
 import { ViewEvents, positionView } from "../simulation/view-events.js";
+import { stridePhase } from "../simulation/character-motion.js";
 import { Vec3 } from "../../engine/lib/math/vec3.js";
 import { DodgeRoll } from "./dodge-roll.js";
 import { Navigation } from "../../engine/game/navigation.js";
@@ -15,7 +16,6 @@ import { attachCharacter, characterActorMethods } from "./character-actor.js";
 import { mixin } from "../../engine/lib/mixin.js";
 import { rulesOf } from "../../content/games/rules-of.js";
 
-const LEG_CADENCE = 0.5;
 const equipmentKeys = slots => [
   ...slots.map((slot, i) => [`Digit${i + 1}`, slot]),
   ["Digit0", null],
@@ -339,10 +339,7 @@ export class PlayerController {
     if (!this.forced) this.look(dt, moved > 0.001 && (hx || hz) ? Math.atan2(hx, hz) : null);
     const moving = this.moving;
     const stride = this.stride;
-    // Step cadence follows the actual ground distance (so it stops while
-    // blocked), at half the planted-foot rate: the legs swing 50% slower
-    // (design 2026-10-24). The bunker uses the same phase.
-    this.phase += moving ? (moved * Math.PI * 2) / (stride * 4) * LEG_CADENCE : 0;
+    if (moving) this.phase += stridePhase(moved, stride);
     const yaw = this.yaw,
       direction = {
         x: mx * Math.cos(yaw) - mz * Math.sin(yaw),

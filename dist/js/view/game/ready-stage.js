@@ -3,6 +3,7 @@ import { createCourier } from "../actors/courier.js";
 import { createWeaponModel } from "../actors/weapon-models.js";
 import { modelPropsReady } from "../world/model-props.js";
 import { shotPose } from "../../rules/combat/combat-actions.js";
+import { stridePhase } from "../../rules/simulation/character-motion.js";
 import { EMOTES, LIMBS, STANCE } from "../../content/anim/chibi-humanoid.js";
 import { uiSound } from "../../ui/audio/ui-audio.js";
 import { DeckLaunch } from "./deck-launch.js";
@@ -363,7 +364,7 @@ export class ReadyStage {
         motion.direction.z=Math.cos(angle);
         // chibi-footing: the supporting heel changes just after full reach.
         const step = (seat.phase - 1.84) / Math.PI;
-        seat.phase+=travel*Math.PI/(4*motion.stride);
+        seat.phase+=stridePhase(travel,motion.stride);
         if (!i && seat.shown && !this.returning && Math.floor((seat.phase-1.84)/Math.PI)>Math.floor(step))
           uiSound("deckStep", run ? .055 : .042);
       } else { seat.speed=0; seat.phase+=dt; }

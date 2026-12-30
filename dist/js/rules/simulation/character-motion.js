@@ -1,3 +1,10 @@
+// One complete step on each foot spans eight authored strides. Use the
+// distance actually covered, including slides along walls. A uniformly
+// scaled rig covers proportionally more world space with the same pose.
+export function stridePhase(moved, stride, scale = 1) {
+  return moved * Math.PI / (4 * stride * scale);
+}
+
 // Authoritative feet and hit/sight transform for any character.
 export class CharacterMotion {
   constructor(x, y, z) {

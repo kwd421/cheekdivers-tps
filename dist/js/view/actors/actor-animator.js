@@ -13,6 +13,17 @@ const EMPTY = Object.freeze({});
 // weapon's support socket, the holder's stance and unrigged lunges.
 export const MELEE_CUE = Object.freeze({ recover: .42 });
 const smooth = t => t * t * (3 - 2 * t);
+// The guard loads her weight, briefly holds, then accelerates right up
+// to contact. On impact the shield checks back first, with a smaller
+// counter-swing as the stance settles. x=1 is the actual hit tick.
+function strike(x) {
+  if (x < .45) return -.32 * smooth(x / .45);
+  if (x < .5) return -.32;
+  if (x < 1) return 1.32 * (2 * x - 1) ** 2 - .32;
+  if (x < 1.13) return .82 + .18 * ((1.13 - x) / .13) ** 2;
+  if (x < 1.76) return .82 - .86 * smooth((x - 1.13) / .63);
+  return -.04 * (1 - smooth(Math.min(1, (x - 1.76) / .24)));
+}
 // Keep the firing frame at the rules' muzzle. The next two ticks catch
 // the impulse, followed by a slower return and a little overshoot.
 export function shotResponse(age) {
@@ -98,7 +109,7 @@ export class ActorAnimator {
       // Draw back first, accelerate into contact, then ease off more slowly.
       const x = time < cue.impactAt ? Math.max(0, time) / cue.impactAt : 1 + (time - cue.impactAt) / cue.recover;
       cue.phase = x;
-      cue.drive = x < .45 ? -.32 * smooth(x / .45) : x < 1 ? 1.32 * smooth((x - .45) / .55) - .32 : 1 - smooth(x - 1);
+      if (!cue.toss) cue.drive = strike(x);
     }
     return cue;
   }

@@ -77,7 +77,7 @@ export function createChibiPose(kind, copy) {
   const { rig, ops, ik, clipSet } = kind;
   const pose = new PoseBuffer(rig.count), source = kind.graph.instance();
   // One gait node (its cycle is the actor's), each gait state's mask given per evaluate.
-  const gait = createCardinal4(rig, { sideCadence: SIDE_CADENCE });
+  const gait = createCardinal4(rig, { sideCadence: SIDE_CADENCE, absolutePhase: copy.thirdPerson });
   const procedural = createChibiProcedural(ops, rig, copy.look, copy.thirdPerson ? kind : null);
   const arms = createChibiArms({ ...copy, rig, ops, ik, chains: kind.chains, procedural, clipSet });
   const hug = createChibiHug({ wrapper: copy.wrapper, bones: copy.bones, byName: copy.byName,
@@ -111,7 +111,7 @@ export function createChibiPose(kind, copy) {
   const chestBone = rig.index("Chest"), chest = new Float64Array(7), SCALE = copy.look.scale ?? 1;
   // Carry the gun through the same gait fade as the shoulder. Otherwise
   // it drops to the running hold before the wrist can reach it.
-  const carryFade = copy.thirdPerson && new Float64Array(8); // xyz, origin xyz, gait, start
+  const carryFade = copy.thirdPerson && new Float64Array(12); // xyz, nod, turn, same at origin, gait, start
   function carry(heldWeapon, gunHold, reload, drive, motion, age, kick, offhand) {
     ops.modelPosition(pose, chestBone, chest, 3);
     const fresh = !chest[6], k = fresh ? 1 : 1 - Math.exp(-step[0] / CARRY.settle);
@@ -127,32 +127,34 @@ export function createChibiPose(kind, copy) {
     const low = f.walk && gunHold.support ? f.run * CARRY.runLower * (f.stepping ? gunHold.drawSupport : 1) : 0;
     // Tuck the stock in so the support hand can reach below the magazine.
     const lift = (.07 + .022 * steady) * reload;
-    let dx = x * fit, dy = y * fit - low, dz = z * fit;
-    if (carryFade) {
-      const a = carryFade, mode = f.loco ? 2 : f.stepping ? 1 : 0;
-      if (fresh || params.crouch || step[0] > BLEND_SECONDS) {
-        a[6] = mode; a[7] = -Infinity;
-      } else if (mode !== a[6]) {
-        a[3] = a[0]; a[4] = a[1]; a[5] = a[2]; a[6] = mode; a[7] = f.t;
-      }
-      const age = clamp((f.t - a[7]) / BLEND_SECONDS, 0, 1), mix = age * age * (3 - 2 * age);
-      a[0] = dx = a[3] + (dx - a[3]) * mix;
-      a[1] = dy = a[4] + (dy - a[4]) * mix;
-      a[2] = dz = a[5] + (dz - a[5]) * mix;
-    }
     const behind = .93 * f.s - .37 * f.c, landing = f.c * f.c - f.s * f.s;
     const sway = f.walk ? (.66 + .52 * f.run) * (1 - reload) * (1 - f.prone) * gunHold.drawGrip : 0;
     const stride = sway * (steady + (1 - steady) * (motion.gunPose ? .21 : .47));
     const weight = steady + (1 - steady) * (motion.gunPose ? .13 : .38) * sway;
-    const turn = stride * (behind * f.swing + f.dx * f.c);
+    let turn = stride * (behind * f.swing + f.dx * f.c);
     const follow = clamp(age * 10, 0, 1);
     // The local player's root already follows the rules' kick. The remote
     // and NPC poses get the full impulse from the fire signal instead.
     const power = motion.gunPose ? .56 - .27 * f.brace : heldWeapon.shove ? 1.26 : 1;
     const recoil = kick * power * (heldWeapon.kick && !offhand ? .28 : 1);
-    const side = dx * weight + CARRY.side * turn, up = dy * weight + CARRY.rise * stride * landing;
-    const forward = dz * weight - .011 * stride * landing;
-    const nod = CARRY.nod * stride * (landing + .7 * f.c * f.s);
+    let side = x * fit * weight + CARRY.side * turn, up = (y * fit - low) * weight + CARRY.rise * stride * landing;
+    let forward = z * fit * weight - .011 * stride * landing, nod = CARRY.nod * stride * (landing + .7 * f.c * f.s);
+    // Blend the whole carry, including the angular swing. Release and
+    // recoil stay outside the blend so shots still start at the socket.
+    if (carryFade) {
+      const a = carryFade, mode = f.loco ? 2 : f.stepping ? 1 : 0;
+      if (fresh || params.crouch || step[0] > BLEND_SECONDS) {
+        a[10] = mode; a[11] = -Infinity;
+      } else if (mode !== a[10]) {
+        a.copyWithin(5, 0, 5); a[10] = mode; a[11] = f.t;
+      }
+      const t = clamp((f.t - a[11]) / BLEND_SECONDS, 0, 1), mix = t * t * (3 - 2 * t);
+      a[0] = side = a[5] + (side - a[5]) * mix;
+      a[1] = up = a[6] + (up - a[6]) * mix;
+      a[2] = forward = a[7] + (forward - a[7]) * mix;
+      a[3] = nod = a[8] + (nod - a[8]) * mix;
+      a[4] = turn = a[9] + (turn - a[9]) * mix;
+    }
     const free = release(motion);
     carryHold(heldWeapon, gunHold, side * follow - .041 * free, up * follow + lift + STRIKE.lift * drive + .012 * recoil - .07 * free,
       forward * follow - .03 * reload + STRIKE.thrust * drive - CARRY.recoil * recoil,
@@ -210,7 +212,6 @@ export function createChibiPose(kind, copy) {
     const reach = roll ? clamp(motion.reach || 0, 0, 1) : 0, plant = roll ? clamp(motion.plant || 0, 0, 1) : 0;
     f.stride = motion.stride ?? STANCE.stride; f.run = params.run;
     f.walk = walk; f.t = t;
-    f.s = walk ? Math.sin(phase) : 0; f.c = walk ? Math.cos(phase) : 0;
     profiler.lapDetail(S.clip);
     const loop = src.loop;
     const onFoot = copy.thirdPerson && !roll && !crouch && !motion.rider && (!motion.handwheel || motion.parcel) && !motion.handItem;
@@ -247,12 +248,14 @@ export function createChibiPose(kind, copy) {
     // Reversing through zero velocity flips a unit direction in one frame.
     // Ease the vector itself so the legs come together before swinging back.
     const d = motion.direction, k = walk && row[4] && step[0] < .2
-      ? 1 - Math.exp(-STANCE.directionEase * Math.min(step[0], .021)) : 1;
+      ? 1 - Math.exp(-STANCE.directionEase * step[0]) : 1;
     row[4] = walk ? 1 : 0;
     f.dx += ((d ? d.x : 0) - f.dx) * k;
     f.dz += ((d ? d.z : 1) - f.dz) * k;
-    row[1] = phase; row[2] = f.dx; row[3] = f.dz;
     const steps = src.gait, run = steps?.clips;
+    if (copy.thirdPerson) phase = footing.advance(f, phase, run);
+    f.s = walk ? Math.sin(phase) : 0; f.c = walk ? Math.cos(phase) : 0;
+    row[1] = f.stepping ? phase + 1.5 * Math.PI : phase; row[2] = f.dx; row[3] = f.dz;
     f.loco = Boolean(run) && gait.evaluate(pose, run[0], run[1], run[2], run[3], row, 1, 2, 3, steps.mask);
     if (kind.walkExtras && walk && !f.loco && !roll && !motion.rider) {
       const cycle = phase / (2 * Math.PI);
@@ -260,19 +263,15 @@ export function createChibiPose(kind, copy) {
       sampleClip(kind.walkExtras, row, 0, pose, kind.extras);
     }
     f.fit = f.loco ? steps.fit : null;
-    if (f.stepping && f.loco) {
-      // Running_A starts with the left boot forward. The clip node
-      // accumulates its own phase, especially during a strafe.
-      const angle = gait.cycle * 2 * Math.PI;
-      f.s = Math.cos(angle); f.c = -Math.sin(angle);
-    }
+    if (f.stepping && f.loco) footing.gather(f);
     f.turn = f.stepping && d ? d.x * f.dz - d.z * f.dx : 0;
     // A sidestep still needs a small counter-swing of the free arms.
     f.swing = f.loco ? 1 - .7 * Math.abs(f.dx) : clamp(f.dz + .22 * f.dx * f.dx, -1, 1);
     profiler.lapDetail(S.procedural);
     const gun = !rollHands && heldWeapon && motion.gunPose;
     f.gun = Boolean(gunHold); f.ads = gun ? gun.ads : 0;
-    f.kick = (gun?.kick || 0) + kick * (gun ? .51 : 1.6) + (offhand ? shotResponse(gun?.offShot) : 0);
+    const shoulder = copy.thirdPerson ? shotResponse(age - CARRY.shoulderLag) : kick;
+    f.kick = (gun?.kick || 0) + (.31 * kick + .69 * shoulder) * (gun ? .51 : 1.6) + (offhand ? shotResponse(gun?.offShot) : 0);
     f.followTurn = gun && !upper ? motion.followTurn || 0 : 0;
     const loading = heldWeapon?.reloadPose, returning = loading?.returning || 0;
     const brace = f.brace = (gun?.brace || 0) * (1 - returning);

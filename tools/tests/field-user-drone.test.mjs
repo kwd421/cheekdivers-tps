@@ -1,3 +1,4 @@
+import { ACTOR_ROW } from "../../dist/js/rules/simulation/actor-snapshot.js";
 import { fieldCombat } from "../../dist/js/content/maps/mapgen/field-combat.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -102,6 +103,33 @@ test("the ground drone folds its claws as the housing loads, pitches and settles
     });
     assert.ok(Math.abs(bottom) < .012, `feet ${frame}: ${bottom}`);
   }
+  const start = now, rig = body.parent, leg = actor.root.getObjectByName("hip_FL");
+  actor.setPose("death");
+  const pose = t => {
+    now = start + t;
+    actor.updateAnimation();
+    actor.root.updateMatrixWorld(true);
+    return body.getWorldPosition(point).y;
+  };
+  assert.ok(pose(.32) > 1.3);
+  actor.animate("fall");
+  assert.ok(pose(.6) < .5 && rig.quaternion.z < -.98);
+  pose(.7);
+  const kick = leg.quaternion.clone(), roll = rig.quaternion.clone();
+  pose(.83);
+  assert.ok(kick.angleTo(leg.quaternion) > .35 && roll.angleTo(rig.quaternion) > .14);
+  pose(unitRow("hound").wreck.hold);
+  assert.ok(rig.quaternion.z < -.98, "the held clip never wraps to standing");
+});
+
+test("a ground wreck emits one fall and keeps its inverted pose in the snapshot", async t => {
+  const { sim, enemy } = await duel(t, "hound", 0, -7, { role: "groundDrone" });
+  sim.step(dt);
+  const frame = sim.step(dt, undefined, [], () =>
+    sim.combat.grenades.explode(new Vec3().copy(enemy.position), { radius: 2, damage: 500, tier: 4, falloff: false }));
+  const cues = types(frame, "actor.animation").filter(e => e.signal === "fall");
+  assert.equal(cues.length, 1);
+  assert.equal(enemy.snapshot.header.poses[enemy.snapshot.data[enemy.snapshotRow + ACTOR_ROW.pose]], "death");
 });
 
 test("a sprint across the pack's approach can lose three ground drones together", async t => {

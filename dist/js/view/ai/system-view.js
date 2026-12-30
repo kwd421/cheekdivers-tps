@@ -97,16 +97,17 @@ function drawWreck(batch, { root, age, wreck, enemy }) {
   // A flier's falling body moves independently of its grounded root.
   if (age >= 0 || !root.visible || enemy.bodyProfile.deathPose?.drop) return;
   const t = age + wreck.hold, fade = Math.min(1, -age), at = root.position;
+  const scale = wreck.smokeScale ?? 1;
   const y = at.y + enemy.bodyProfile.height * .9;
   for (let i = Math.floor(t * 6); i >= 0 && t - i / 6 < 1.5; i--) {
-    const a = (t - i / 6) / 1.5, width = .62 + 1.55 * a;
-    point.set(at.x + .65*a*a + .14*Math.sin(i*2.4), y + 2.65*a, at.z + .25*Math.cos(i*1.6));
+    const a = (t - i / 6) / 1.5, width = (.62 + 1.55 * a) * scale;
+    point.set(at.x + .65*a*a + .14*Math.sin(i*2.4), y + 2.65*a*scale, at.z + .25*Math.cos(i*1.6));
     batch.add(point, upright, size.set(width, width * 1.3, 1), SOOT, .62 * fade * (1-a));
   }
   const heat = Math.max(0, 1 - 1.5 * t / wreck.hold);
   if (heat) {
     point.set(at.x, y, at.z);
-    batch.add(point, upright, size.set(1.2, 1.6 + .26 * Math.sin(t * 23), 1), TRAIL, .96 * heat);
+    batch.add(point, upright, size.set(1.2 * scale, (1.6 + .26 * Math.sin(t * 23)) * scale, 1), TRAIL, .96 * heat);
   }
 }
 

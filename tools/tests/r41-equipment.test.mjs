@@ -9,6 +9,7 @@ import { ALLET_SHIELD, ENEMY_BODIES } from "../../dist/js/content/actors/simulat
 import { modelPreloads } from "../../dist/js/content/world/model-preloads.js";
 import { simClock } from "../../dist/js/engine/core/sim-clock.js";
 import { enemyWeaponKind } from "../../dist/js/rules/ai/archetypes.js";
+import { Enemy } from "../../dist/js/rules/ai/enemy.js";
 import { enemyMuzzle } from "../../dist/js/rules/combat/ballistics.js";
 import { skins } from "../../dist/js/view/actors/chibi-skins.js";
 import { fieldRoster, SpawnModelPool } from "../../dist/js/view/ai/spawn-model-pool.js";
@@ -97,9 +98,33 @@ test("each R41 model fires at the rules socket, recoils and keeps the Aegis hand
     const fire = sample(0);
     same(fire, point(gun.root, ...enemyMuzzle({ id: SHOULDER }, kind, profile.weaponLook)), id + " bore");
     same(fire, point(gun.muzzle), id + " flash");
+    const chest = node("Chest"), restChest = chest.quaternion.clone();
     const kick = sample(40);
     assert.ok(kick.z < fire.z - .025 && kick.y > fire.y + .025, id + " recoil");
+    const lean = restChest.angleTo(chest.quaternion);
+    assert.ok(sample(24).z > kick.z && restChest.angleTo(chest.quaternion) > lean, id + " barrel leads shoulder");
     same(sample(500), fire, id + " recovery");
+    if (unit === "trooper" || unit === "shieldbearer") {
+      // Measure both infantry scales on the actual boots. At mid-stance
+      // a planted ankle travels backwards at the speed of the root.
+      const step = 2.5 / 60, bodyProfile = ENEMY_BODIES[profile.appearance];
+      const walker = { bodyProfile, locomotionWeight: 0, phase: 0, poseBody(_, stride) {
+        model.setPose("walk", this.phase, { walking: true, stride, direction: { x: 0, z: 1 }, alert: true });
+      } };
+      let planted = 0, last;
+      for (let i = 0; i < 88; i++) {
+        simClock.time = (now += 1000 / 60) / 1000;
+        Enemy.prototype.walkPose.call(walker, { moved: step }, 1 / 60, 2.5, 0);
+        const foot = point(node("Foot_L")).z;
+        if (Math.abs(walker.phase % (Math.PI * 2) - Math.PI) < .3) {
+          assert.ok(Math.abs(foot - last + step) < .004, unit + " mid-stance");
+          planted++;
+        }
+        last = foot;
+      }
+      assert.ok(planted >= 3);
+      for (let i = 0; i < 24; i++) sample(16);
+    }
     const plate = node("Aegis_LOD0");
     assert.equal(Boolean(plate), unit === "shieldbearer");
     if (!plate) continue;
@@ -119,7 +144,10 @@ test("each R41 model fires at the rules socket, recoils and keeps the Aegis hand
     sample(180);
     assert.ok(point(plate).z < center.z - .08);
     same(plate.worldToLocal(wrist()), grip, "shield windup");
-    same(sample(220), fire, "a left-hand shove never moves the launcher");
+    sample(200);
+    const approach = point(plate).z;
+    same(sample(20), fire, "a left-hand shove never moves the launcher");
+    assert.ok(point(plate).z - approach > .08, "accelerates into contact");
     assert.ok(wrist().z > rest.z + .27 && point(plate).z > center.z + .4);
     same(plate.worldToLocal(wrist()), grip, "shield impact");
     sample(500);

@@ -19,7 +19,7 @@ const COURIER_BODY = { ...BUTTER_ACTOR_PROFILE, handPosed: true, hitVolumes: pla
 // target (rules/ai/enemy/facing.js): the chibi rig walks every way, its
 // four-way clips back and to the sides (content/anim/chibi-humanoid.js GAITS)
 // and its stepping legs toward the travel. A body without it turns to walk.
-const standing = figure => ({ ...COURIER_BODY, walkOff: Math.PI, hitVolumes: [
+const standing = figure => ({ ...COURIER_BODY, walkOff: Math.PI, plantedGait: true, hitVolumes: [
   ...plain(volumes).map(volume => ({ ...volume, use: "aim" })), ...plain(standingBody("root", "flight")), ...drawnBody(figure),
 ] });
 // The air drone's rotor pods to each side of its housing (m, its hover pose).

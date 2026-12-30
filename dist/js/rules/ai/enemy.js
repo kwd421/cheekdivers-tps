@@ -1,6 +1,7 @@
 import { random as simulationRandom, navigationNow } from "../simulation/context.js";
 import { emitView } from "../simulation/view-events.js";
 import { PAIN } from "../simulation/player-stamina.js";
+import { stridePhase } from "../simulation/character-motion.js";
 import { ThreatResponse } from "./threat-response.js";
 import { TEAM } from "../simulation/team.js";
 import { decisionInterval } from "../simulation/decision-interval.js";
@@ -413,7 +414,9 @@ export class Enemy {
   walkPose(motion,dt,speed,yaw) {
     this.locomotionWeight += ((motion.moved > 0.001 ? 1 : 0) - this.locomotionWeight) * (1 - Math.exp(-Math.max(0, dt) / 0.12));
     const stride = speed > 3 ? 0.28 : 0.22;
-    this.phase += (motion.moved * Math.PI * 2) / (stride * 4);
+    // Only the two-footed common rig uses the deck and player foot plants.
+    this.phase += this.bodyProfile.plantedGait ? stridePhase(motion.moved, stride, this.bodyProfile.rigScale)
+      : (motion.moved * Math.PI * 2) / (stride * 4);
     this.poseBody(motion, stride, yaw);
 
   }

@@ -324,6 +324,7 @@ export class ShotResolution {
       target.place(target.position.x, floor, target.position.z);
       // A persistent pose reaches a guest even if it misses the impact frame.
       target.setPose("death");
+      if (pose.animated) target.signalAnimation(ANIMATION.fall, { roll: 0, animated: true });
       target.snapshot?.write(target);
       discloseFall(target);
       return;

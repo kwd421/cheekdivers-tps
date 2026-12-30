@@ -29,6 +29,33 @@ export function createChibiFooting(kind, copy, pose) {
   // Per foot, toe then heel: the ground's height there over the plane, and where (world x, z); then the ground's slope along and across.
   const toeHeel = new Float64Array(n * 6), slope = new Float64Array(n * 2);
   let drop = 0, clock = -1, perUnit = 0;
+  // Hold the same supporting foot across gait changes. A walk plants the
+  // left heel at 1.84 rad. Running_A reaches forward at zero and takes
+  // weight just afterwards. Keep the extra travel of sidesteps on exit.
+  let lastPhase = -1, sidePhase = 0;
+  function advance(f, phase, run) {
+    if (!f.stepping || phase < lastPhase) sidePhase = 0;
+    else if (run && lastPhase >= 0) sidePhase += (phase - lastPhase) * (SIDE_CADENCE - 1) * Math.abs(f.dx);
+    lastPhase = f.stepping ? phase : -1;
+    return phase + sidePhase;
+  }
+  // Normalising a nearly stopped direction in a four-way clip blend can
+  // swap the two legs in a single frame. Bring both boots under the hips
+  // as the eased direction crosses zero, then step out on the new side.
+  function gather(f) {
+    const speed2 = f.dx * f.dx + f.dz * f.dz;
+    if (speed2 >= .81) return;
+    const u = speed2 / .81;
+    w[0] = 1 - u * (2 - u);
+    for (let i = 0; i < n; i++) {
+      const c = legs[i];
+      if (!c) continue;
+      pose.slerpBone(c.upper, rig.rest, w, 0);
+      pose.slerpBone(c.lower, rig.rest, w, 0);
+      pose.slerpBone(c.end, rig.rest, w, 0);
+    }
+    if (hips >= 0) pose.slerpBone(hips, rig.rest, w, 0);
+  }
   // A sole point (kind.soles[i] at k) of foot i, turned by q[qo..] and put at p[po..]: out w[0..2] (model space).
   function solePoint(i, k, q, qo, p, po) {
     const s = kind.soles[i];
@@ -267,5 +294,7 @@ export function createChibiFooting(kind, copy, pose) {
       qMultiply(pose.q, c.end * 4, w, 4, turn, 0);
     }
   }
-  return { ground: groundFeet, step, ride, reset() { clock = -1; drop = 0; eased.fill(0); } };
+  return { ground: groundFeet, step, ride, advance, gather, reset() {
+    clock = lastPhase = -1; drop = sidePhase = 0; eased.fill(0);
+  } };
 }

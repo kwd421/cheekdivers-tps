@@ -48,13 +48,17 @@ export function riggedAppearance({ url, bodyProfile, poses = {}, triggers, muzzl
         action?.stop();
         action = next;
         action?.reset().play();
+        if (action) {
+          action.clampWhenFinished = !!cue?.hold;
+          action.setLoop(cue?.hold ? THREE.LoopOnce : THREE.LoopRepeat, cue?.hold ? 1 : Infinity);
+        }
       }
       if (action) {
         const loop = name === "walk" && poses.walk ? phase / (Math.PI * 2) * clip.duration : clock;
         action.time = cue?.clip ? Math.max(0, cue.time) : loop % clip.duration;
         mixer.update(0);
       }
-      if (spring && (cue?.recover || loadDepth || hadCue && !action))
+      if (spring && !cue?.hold && (cue?.recover || loadDepth || hadCue && !action))
         spring(cue?.recover ? cue : null, loadDepth, loadPitch);
       // Its body falls in physics: the clip's own fall of the body node is not shown.
       if (fall?.active && still) { still.position.copy(stillPosition); still.quaternion.copy(stillQuaternion); }
@@ -111,6 +115,8 @@ export function riggedAppearance({ url, bodyProfile, poses = {}, triggers, muzzl
       animationTriggers: triggers,
       clipDuration(clip) { return clips.get(clip)?.duration || 0; },
       setPose(next, step, motion) {
+        // A guest can first see the persistent wreck after missing the fall event.
+        if (next === "death" && name !== next && triggers.fall?.hold && !triggers.fall.drop) animator.trigger("fall");
         name = next; phase = step; clock = motion.time ?? 0;
         // The model's +x is its left (as the grey models'; grey-appearance.js).
         if (model && !fall?.active) {
@@ -131,7 +137,7 @@ export function riggedAppearance({ url, bodyProfile, poses = {}, triggers, muzzl
           loadDepth = -tell.rise * share;
           loadPitch = tell.pitch * share * Math.PI / 180;
           const cue = animator.sample();
-          if (loadDepth || cue?.recover || !action) spring(cue?.recover ? cue : null, loadDepth, loadPitch);
+          if (!cue?.hold && (loadDepth || cue?.recover || !action)) spring(cue?.recover ? cue : null, loadDepth, loadPitch);
         } else {
           model.position.y = restPosition.y + tell.rise * share;
           windupPitch = tell.pitch * share * Math.PI / 180;

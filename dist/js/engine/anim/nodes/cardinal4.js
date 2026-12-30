@@ -10,13 +10,15 @@ import { qSlerp } from "../pose-math.js";
 // 0 < step < 1 adds step / 2pi, a sideways share speeding it by up to
 // sideCadence; a larger or backward step is dropped. So the result depends
 // on how often it is evaluated (a 30 Hz actor drops what a 60 Hz one adds):
-// keep one node per actor, fed every evaluated frame in order.
+// keep one node per actor, fed every evaluated frame in order. With
+// absolutePhase the caller provides the full cycle angle in radians,
+// including any offset or cadence. No steps are discarded in this mode.
 // Writes only the bones the clips drive, through `mask` (rig.mask()): a
 // weight under 1 pulls the blend toward rest. Returns false (writing
 // nothing, the cycle untouched) when no direction has a clip and weight.
 // Inputs come from a row of numbers (the actor's ACTOR_ROW columns: phase
 // and travel direction at given offsets), so no fraction is a call argument.
-export function createCardinal4(rig, { sideCadence = 1.6, mask: fixed = null } = {}) {
+export function createCardinal4(rig, { sideCadence = 1.6, mask: fixed = null, absolutePhase = false } = {}) {
   let mask = fixed; // this evaluate's (a mask passed to it, else the node's)
   const n = rig.count, rest = rig.rest;
   const q = new Float64Array(n * 4), p = new Float64Array(n * 3), part = new Float64Array(4);
@@ -64,7 +66,8 @@ export function createCardinal4(rig, { sideCadence = 1.6, mask: fixed = null } =
       const side = Math.abs(dx / dl), step = phase - (phased ? clock[0] : phase);
       clock[0] = phase;
       phased = true;
-      if (step > 0 && step < 1) clock[1] += step / (Math.PI * 2) * (1 + (sideCadence - 1) * side);
+      if (absolutePhase) clock[1] = phase / (Math.PI * 2);
+      else if (step > 0 && step < 1) clock[1] += step / (Math.PI * 2) * (1 + (sideCadence - 1) * side);
       const cycle = ((clock[1] % 1) + 1) % 1, stamp = ++frame;
       let total = 0;
       cycle_[0] = cycle;

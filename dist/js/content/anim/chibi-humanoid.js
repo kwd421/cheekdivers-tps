@@ -116,7 +116,7 @@ export const SIGHT_TURN = Object.freeze({ spine: .104, chest: .081, neck: .145, 
 // has lately been (eased over settle s) carries the gun by share, at most
 // `most` m. Steps bob and sway it; a stance held still leaves the hold as
 // authored. The sights damp the stride. The firing sample is exact.
-export const CARRY = Object.freeze({ share: .86, settle: .3, most: .064, runLower: .045,
+export const CARRY = Object.freeze({ share: .86, settle: .3, most: .064, runLower: .045, shoulderLag: .024,
   side: .023, rise: .014, roll: .046, yaw: .043, nod: .038, lift: .088, recoil: .062 });
 // The output crossfade when the pose's source changes (s).
 export const BLEND_SECONDS = 0.15;

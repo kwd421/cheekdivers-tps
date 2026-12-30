@@ -196,6 +196,13 @@ assert.equal(clock.cycle, 0.5 / (Math.PI * 2), "large and backward steps dropped
 clock.evaluate(probe, ...list, [2.9, 1, 0], 0, 1, 2);
 assert.equal(clock.cycle, 0.5 / (Math.PI * 2) + 0.5 / (Math.PI * 2) * 1.6, "sideways cadence");
 assert.equal(clock.evaluate(probe, null, null, null, null, [3, 0, 1], 0, 1, 2), false, "no clips: nothing written");
+// A shared walk/run phase survives entry on either foot and low-rate
+// sampling. Neither a hitch nor switching to strafe changes the clock.
+const absolute = createCardinal4(rig, { absolutePhase: true });
+for (const angle of [5, 7.5, 7.5, .5]) {
+  assert.ok(absolute.evaluate(probe, ...list, [angle, 1, 0], 0, 1, 2));
+  assert.equal(absolute.cycle, angle / (Math.PI * 2));
+}
 // Sequential, not a normalised average: forward 0.8 then left 0.6 = slerp(f, l, 0.6 / 1.4).
 const two = createCardinal4(rig, { mask: rig.mask({ include: ["Thigh_L"], positions: false }) }), pair = new PoseBuffer(rig.count);
 two.evaluate(pair, list[0], null, list[2], null, [0, 0.6, 0.8], 0, 1, 2);

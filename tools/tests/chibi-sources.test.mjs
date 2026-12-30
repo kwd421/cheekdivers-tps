@@ -172,7 +172,7 @@ test("TPS alternates arms and legs, keeps both grips through gait changes and re
   const tick = () => { simClock.time += 1 / 60; };
   const pos = name => view.root.getObjectByName(name).getWorldPosition(new THREE.Vector3());
   // Read the displayed joints through a stop and two sprint entries.
-  // The run clip has its own cycle, independent of the phase at entry.
+  // The run clip and the walk share a support foot regardless of entry.
   let phase = 1.9;
   for (const stride of [.22, .28, 0, .28]) {
     const wrist = [], ankle = [], bend = [], chest = [], stance = [], planted = [];
@@ -215,6 +215,20 @@ test("TPS alternates arms and legs, keeps both grips through gait changes and re
     else assert.ok(planted.length >= 6 && Math.max(...planted) < .022, "match travel on the supporting boot");
   }
 
+  // Switch from a lateral walk to a sprint, then reverse at full speed.
+  // A normalized direction used to throw a boot over half a metre.
+  let previousFeet;
+  phase = 0;
+  for (let i = 0; i < 90; i++) {
+    tick();
+    const stride = i < 30 ? .22 : .28, dx = i < 36 || i >= 79 ? 1 : -1;
+    phase += (i < 30 ? 3.25 : 5.5) * Math.PI / (240 * stride);
+    view.pose("walk", phase, { walking: true, stride, direction: { x: dx, z: 0 } });
+    const feet = [pos("Foot_L"), pos("Foot_R")];
+    if (i >= 36 && i <= 41 || i >= 79 && i <= 84)
+      feet.forEach((p, j) => assert.ok(p.distanceTo(previousFeet[j]) < .24, "boot reversal at " + i));
+    previousFeet = feet;
+  }
   const mount = selected.bodyProfile.weaponMount;
   const home = new THREE.Vector3(...mount.position), turn = new THREE.Vector3(...mount.rotation);
   const gun = createWeaponModel("carbine");
