@@ -13,6 +13,7 @@ import { createSampleBank } from "../../dist/js/engine/audio/sample-bank.js";
 import { placeListener } from "../../dist/js/engine/audio/listener.js";
 import { WARNING, SPEECH, IMPACT } from "../../dist/js/content/audio/mix.js";
 import { FieldAmbience } from "../../dist/js/view/audio/field-ambience.js";
+import { ShotMix, GUN_SOUNDS } from "../../dist/js/view/audio/gun-sounds.js";
 import { WorldAudio } from "../../dist/js/view/audio/world-audio.js";
 
 test("air and obstacles narrow bandwidth without undoing source EQ or double attenuation", () => {
@@ -196,7 +197,13 @@ test("the migration package resolves every clip, preserves mix budgets and bakes
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const stats=exportAudio(dir), text=fs.readFileSync(path.join(dir,"audio.json"),"utf8");
   assert.doesNotMatch(text,/file:\/\/|\/Users\/|\/home\//);
-  const {banks,loops,limits,probes}=JSON.parse(text);
+  const {banks,loops,limits,probes,shotGroups,levels}=JSON.parse(text);
+  assert.equal(shotGroups["smg:out"],shotGroups["carbine:out"]);
+  assert.notEqual(shotGroups["smg:in"],shotGroups["smg:out"]);
+  assert.equal(shotGroups["slingshot:out"],shotGroups["slingshot:in"]);
+  assert.deepEqual(Object.keys(shotGroups), Object.keys(banks.gun).filter(k=>/:(in|out)$/.test(k)));
+  assert.equal(levels.GUN_MIX.normal.interval,.022);
+  assert.equal(levels.GUN_MIX.congested.tails,6);
   for (const key of loops) assert.ok(banks.sfx[key],key);
   assert.ok(limits.blast.group && Object.values(limits).some(x=>x!==limits.blast && x.group===limits.blast.group));
   const names=new Set();
@@ -242,4 +249,30 @@ test("native rate cuts keep their onset and duration in a device-rate variation"
   assert.equal(delivered[1].sampleRate,48000);
   assert.equal(delivered[1].length,12480);
   assert.ok(Math.abs(delivered[1].getChannelData(0)[960]-.5) < .0001);
+});
+
+test("skip only redundant gunshot rays, retaining covered and opposite bearings", t => {
+  const sent = [], mix = new ShotMix();
+  let queries = 0;
+  const audio = {
+    ear: { x: 0, y: 0, z: 0 }, listening: {}, context: { currentTime: 1 },
+    heard: () => 1, noiseRandom: () => .5,
+    transmission(at, source) { queries++; return source.through; }
+  };
+  t.mock.method(GUN_SOUNDS, "play", (_, key, opts) => { sent.push(opts); return true; });
+  const shoot = (gain, z, through) => mix.play(audio, "carbine:out",
+    { gain, at: { x: 0, y: 0, z }, cutoff: 7000 }, { through });
+  shoot(.5, 5, 1);
+  shoot(.4, 5, .18); // quieter even with a clear path
+  assert.deepEqual([queries, sent.length], [1, 1]);
+  shoot(1, 5, .18); // louder only until the wall is accounted for
+  assert.deepEqual([queries, sent.length], [2, 1]);
+  shoot(1, 5, 1);
+  shoot(.5, -5, .18);
+  assert.deepEqual([queries, sent.length], [4, 3]);
+  assert.equal(sent[2].cutoff, wallCutoff(.18));
+  audio.listening = null;
+  shoot(.5, 5, .18);
+  assert.equal(sent[3].gain, .5 * Math.sqrt(.18));
+  assert.equal(sent[3].cutoff, wallCutoff(.18));
 });

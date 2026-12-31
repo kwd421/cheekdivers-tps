@@ -75,6 +75,12 @@ export function exportAudio(out) {
     if (shared && !groups.has(shared)) groups.set(shared,key);
     limits[key] = shared ? {...limit,mix:shared,group:groups.get(shared)} : limit;
   }
+  const shotGroups = {};
+  for (const [key,set] of Object.entries(GUN_SOUNDS)) {
+    if (!/:(in|out)$/.test(key)) continue;
+    if (!groups.has(set)) groups.set(set,key);
+    shotGroups[key] = groups.get(set);
+  }
   const listener = SHOULDER_GAME.rules.listening;
   const {landscapeMix, ...levels} = mix;
   const probes = {
@@ -92,7 +98,7 @@ export function exportAudio(out) {
     motors[id] = music && SFX[music.sample] ? { ...rest, music } : rest;
   const data = {version:1, units:{distance:"m",time:"s",frequency:"Hz",gain:"linear"},
     listener,glide:LISTENER_GLIDE,voices:VOICES,layers:LAYERS_PER_VOICE,output:OUTPUT,levels,lineGain:VOICE_MEDIA.level,
-    banks,cues:CUE_SOUNDS,limits,loops:[...SFX_LOOPS],variants:SFX_VARIANTS,
+    banks,cues:CUE_SOUNDS,limits,shotGroups,loops:[...SFX_LOOPS],variants:SFX_VARIANTS,
     motors,machines:MACHINE_LOOPS,hums:ACTOR_HUMS,probes};
   const json = JSON.stringify(data,(k,v)=>{
     if (typeof v==="function" || typeof v==="number" && !Number.isFinite(v)) throw Error("Invalid field "+k);

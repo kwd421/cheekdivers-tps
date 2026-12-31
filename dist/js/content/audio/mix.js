@@ -14,6 +14,14 @@ export function landscapeMix(out, canopy, water, interior) {
   out.creek = Math.sqrt(water) * (interior ? .019 : .084);
 }
 
+// Listener-relative burst mixing. Seconds, linear gain, direction cosine.
+export const GUN_MIX = {
+  ownTails: 6, fade: .055, history: 12, window: .095, referenceGain: .32,
+  minRatio: Math.SQRT1_2,
+  normal: { tails: 12, interval: .022, minDot: Math.cos(Math.PI / 6) },
+  congested: { tails: 6, interval: .045, minDot: .5 },
+};
+
 // Three layers per shot: a broadband crack, a filtered noise body and a pitched
 // thump. The room adds the tail through the shared reverb send.
 export const SHOT = {

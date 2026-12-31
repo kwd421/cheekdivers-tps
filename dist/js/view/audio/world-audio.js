@@ -302,9 +302,9 @@ export class WorldAudio {
     const out = this.voiceAt(1, at, 0.4);
     for (const note of WHISTLE) this.toneLayer(out, note);
   }
-  weapon(event, kind, volume = 1, at = null, transmission) {
+  weapon(event, kind, volume = 1, at = null, source) {
     if (!this.running()) return;
-    if (event === "shot") return this.shot(kind, volume, at, transmission);
+    if (event === "shot") return this.shot(kind, volume, at, source);
     // Recorded handling sounds (gun-sounds.js) where the gun has them; dry
     // fire keeps its full top (the pack's clip as it is; user, 2026-10-28).
     const sample = gunSound(kind, event);
@@ -333,19 +333,19 @@ export class WorldAudio {
     this.noise(out, this.white, "highpass", 2200, 0.004, level, Math.random() * 0.4, start);
     this.tone(out, frequency, frequency * 0.8, 0.014, level * 0.35, "triangle", start);
   }
-  shot(kind, volume, at, transmission = this.transmission?.(at) ?? 1) {
+  shot(kind, volume, at, source) {
     const s = SHOT[weaponFamily(kind)] || SHOT.carbine;
     const point = at ?? this.ear;
     const indoor = this.indoorAt && point ? this.indoorAt(point) : this.space !== "outdoor";
     const sample = gunSound(kind, indoor ? "in" : "out");
-    const cutoff = Math.min(GUN_TOP, wallCutoff(transmission) || GUN_TOP);
     const own = this.listening && !at, clipRate = own ? .97 + this.noiseRandom() * .048 : 1;
     const send = s.tail * (indoor ? 1.3 : .85);
-    volume *= Math.sqrt(transmission);
     if (this.shotMix.play(this, sample, this.voiceOptions(volume * LEVEL.shot * GUN_SHOT_LEVEL * jitter(0.08) * (own ? 1.32 : 1),
-      at, indoor ? send : 0, cutoff, own ? 72 : GUN_BOTTOM, this.bus, clipRate, IMPACT)))
+      at, indoor ? send : 0, GUN_TOP, own ? 72 : GUN_BOTTOM, this.bus, clipRate, IMPACT), source))
       return;
-    const out = this.voiceAt(volume * s.level * LEVEL.shot * jitter(0.08), at, send, 0.6, cutoff);
+    const through = this.transmission?.(at, source) ?? 1;
+    const gain = volume * Math.sqrt(through) * s.level * LEVEL.shot * jitter(0.08);
+    const out = this.voiceAt(gain, at, send, .6, Math.min(GUN_TOP, wallCutoff(through) || GUN_TOP));
     const rate = jitter(0.05);
     this.noise(out, this.white, "highpass", s.crackHz, s.crack, 0.9, Math.random() * 0.4, 0, 1, 1, 0.0005);
     this.noise(out, this.room, "lowpass", s.bodyHz, s.body, 1, Math.random(), 0, rate);

@@ -114,15 +114,15 @@ export class PlayerHearing {
     // Gunshots carry over the whole map (user 2026-11-03); only their
     // direction cue keeps the hearing range, like every other sound.
     if (!audible && kind !== "gunshot") return;
-    // Query once per event. Render obstruction without changing either
-    // faction's detection radius or dropping a sound outside the camera.
-    const transmission = this.audio.transmission(point, kind === "gunshot" ? source : null);
+    // The shot mixer can reject a duplicate bearing without casting a ray.
+    // Keep that decision separate from the direction cue and AI hearing.
+    const transmission = kind === "gunshot" ? 1 : this.audio.transmission(point);
     const gain = kind !== "gunshot" ? Math.sqrt(transmission)
       : source.canSee || source.threat?.combatCertain || this.onScreen(point) ? 1 : STRAY_SHOT;
     const multiplier = event?.volumeMultiplier ?? 1;
     if (kind === "gunshot" && gain > 0 && Number.isFinite(multiplier) && multiplier > 0)
       this.audio.weapon("shot", event?.weaponKind || source.weaponRuntime?.instance.kind,
-        .65 * gain * multiplier, point, transmission);
+        .65 * gain * multiplier, point, source);
     if (kind === "footstep" && gain > 0) this.audio.footstep(.045 * gain, point, 0, transmission);
     if (kind === "alarm" && gain > 0 && source.profile?.alarmVoice !== false) this.audio.shout(gain, point, transmission);
     const stepStrength = kind === "footstep" ? gain * audible.strength : undefined;
