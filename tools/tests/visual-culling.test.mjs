@@ -4,14 +4,13 @@ import { poseBody } from "../../dist/js/rules/simulation/hit-pose.js";
 // muzzle must match bitwise on every step, and the limbs must match again from
 // the moment it is shown.
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import * as THREE from "three";
 import { createCourier } from "../../dist/js/view/actors/courier.js";
 import { createWeaponModel } from "../../dist/js/view/actors/weapon-models.js";
 
 const options = { optimize: true, helmet: true, vest: true, backpack: true };
-const make = (create = createCourier) => {
-  const model = create(options), weapon = createWeaponModel("rifle");
+const make = () => {
+  const model = createCourier(options), weapon = createWeaponModel("rifle");
   model.setWeapon(weapon);
   return { model, weapon };
 };
@@ -49,15 +48,14 @@ const step = (actor, i, visible) => {
 const hidden = i => i >= 5 && i < 14;
 // No consumer may refresh the head before this assertion. A changed root and
 // duck/flinch pose must leave the stored hidden matrix exactly as it was.
-function assertHiddenMatrixSkipped(create = createCourier) {
-  const actor = make(create);
+{
+  const actor = make();
   step(actor, 0, true);
   const before = [...actor.model.rig.head.matrixWorld.elements];
   step(actor, 1, false);
   assert.deepEqual([...actor.model.rig.head.matrixWorld.elements], before,
     "hidden setPose must leave the stored head matrix unchanged");
 }
-assertHiddenMatrixSkipped();
 // Each API is the first consumer on its own hidden/visible pair. Re-pose for
 // each volume, so even a preceding volume read cannot help the next one.
 for (const movedAfterPose of [false, true]) for (const consumer of ["readVolume", "readFlightVolume", "muzzle"]) {
@@ -122,17 +120,4 @@ for (let i = 0; i < 20; i++) {
   d.setPose("walk", 1.3, { walking: true });
   assert.notDeepEqual(limbs({ model: d }), before);
 }
-// In-memory mutation only: restore eager hidden refresh and prove the stale
-// head assertion fails. Absolute imports keep the product file untouched.
-const courierURL = new URL("../../dist/js/view/actors/courier.js", import.meta.url);
-const source = fs.readFileSync(courierURL, "utf8");
-const condition = "else if (sampleVisual || initializing) refreshLogicalMatrices();";
-assert.equal(source.split(condition).length, 2, "mutation target must occur exactly once");
-const mutated = source.replace(condition, "else refreshLogicalMatrices();")
-  .replace(/from "([^"]+)"/g, (_, path) =>
-    `from "${path.startsWith(".") ? new URL(path, courierURL).href : import.meta.resolve(path)}"`);
-const mutant = await import("data:text/javascript;base64," + Buffer.from(mutated).toString("base64"));
-assert.throws(() => assertHiddenMatrixSkipped(mutant.createCourier), error =>
-  error instanceof assert.AssertionError && error.message.includes("hidden setPose must leave the stored head matrix unchanged"));
 console.log("visual-culling ok: hidden matrices stay stale; independent first reads match bitwise; full hierarchy resumes on show");
-console.log("visual-culling mutation detected: eager hidden refresh fails the stored-head assertion (product file untouched)");

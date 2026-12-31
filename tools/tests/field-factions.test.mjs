@@ -40,8 +40,17 @@ test("each faction is data of one shape whose squads use only its own units", ()
   for (const [id, faction] of Object.entries(FIELD_FACTIONS)) {
     assert.equal(faction.id, id);
     const units = new Set(Object.values(faction.roles));
-    // A unit with no appearance wears the map's default enemy body.
-    for (const unit of units) assert.ok(!unit.appearance || ENEMY_BODIES[unit.appearance], `${id} ${unit.appearance}`);
+    for (const [role, unit] of Object.entries(faction.roles)) {
+      const label = id + " " + role;
+      assert.ok(!unit.appearance || ENEMY_BODIES[unit.appearance], label);
+      assert.ok(Number.isFinite(unit.health) && unit.health > 0, label);
+      for (const value of [unit.armor.default, unit.patrol, unit.chase])
+        assert.ok(Number.isFinite(value) && value >= 0, label);
+    }
+    for (const { members, size, minDifficulty } of Object.values(faction.patrols.variants)) {
+      assert.ok(minDifficulty >= 1, id);
+      if (size) assert.ok(size[0] > 0 && size[0] <= size[1] && size[1] <= members.length, id);
+    }
     assert.deepEqual(Object.keys(faction.siteRoles), SITE_SLOTS, id);
     for (const unit of Object.values(faction.siteRoles)) assert.ok(faction.roles[unit], `${id} site ${unit}`);
     for (const list of lists(faction)) {

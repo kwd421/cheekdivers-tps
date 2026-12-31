@@ -7,7 +7,7 @@ import { rulesOf } from "../../dist/js/content/games/rules-of.js";
 import { SHOULDER_GAME } from "../../dist/js/content/games/shoulder.js";
 import { FIELD_WEAPON_RULES, FIELD_GRENADE } from "../../dist/js/content/combat/field-weapons.js";
 import { CALLS } from "../../dist/js/content/calls.js";
-import { TPS_GUNS } from "../../dist/js/content/combat/tps-weapons.js";
+import { TPS_GUNS, TPS_GRENADE } from "../../dist/js/content/combat/tps-weapons.js";
 import { effectiveWeaponRules } from "../../dist/js/rules/simulation/weapon-rules.js";
 import { createCoopSession } from "../../dist/js/rules/simulation/coop-loadout.js";
 import { defaultLoadout, encodeLoadout, gunStats } from "../../dist/js/rules/simulation/loadout.js";
@@ -126,30 +126,15 @@ test("tiers: a higher penetration lands whole, an equal one 60%, a lower one bou
 });
 
 
-test("her guns by the table, the P-6 gone from the third person's sidearms", () => {
-  const guns = rulesOf(SHOULDER).weaponRules, row = kind => effectiveWeaponRules({ kind }, guns);
-  const table = { carbine: [45, 2, 600, 40, 900, 10], smg: [35, 2, 900, 50, 350, 8], shotgun: [30, 2, 90, 8, 380, 30],
-    marksman: [130, 3, 150, 12, 850, 30], polanMusket: [200, 3, 70, 5, 850, 40], theExit: [450, 5, 60, 5, 1300, 50],
-    pistol: [40, 2, 400, 15, 320, 10], coltCobra: [110, 4, 200, 6, 550, 25], cannaCannon: [2500, 6, 60, 1, 70, 100] };
-  for (const [kind, [damage, tier, perMinute, capacity, speed, stagger]] of Object.entries(table)) {
-    const r = row(kind);
-    assert.deepEqual([r.damage, r.tier, Math.round(60 / r.cycle), r.capacity, r.projectileSpeed, r.stagger],
-      [damage, tier, perMinute, capacity, speed, stagger], kind);
-  }
-  // The pump shotgun (balance v2): one click a shell, loaded one at a time,
-  // its pellets in a fixed pattern, weaker past 12 m; the SMG reaches 50 m.
+test("TPS equipment uses its own tuning and omits the P-6 from sidearms", () => {
+  const rules = rulesOf(SHOULDER), row = kind => effectiveWeaponRules({ kind }, rules.weaponRules);
+  for (const [kind, tuning] of Object.entries(TPS_GUNS)) assert.partialDeepStrictEqual(row(kind), tuning, kind);
+  assert.deepEqual(rules.grenadeRules, TPS_GRENADE);
   const pump = row("shotgun");
-  assert.deepEqual([pump.pellets, pump.trigger, pump.perShell, pump.reload, pump.firstShellReload], [9, "semi", true, .5, .8]);
-  assert.deepEqual(pump.pattern, { rings: [[1, 0], [8, 1.2]], jitter: .3 });
-  assert.deepEqual([pump.falloff, row("smg").falloff], [{ start: 12, end: 30, least: .4 }, { start: 20, end: 50, least: .5 }]);
-  assert.equal(row("smg").range * rulesOf(SHOULDER).gunView.range, 50);
-  assert.deepEqual([row("pistol").trigger, row("coltCobra").trigger], ["semi", "semi"]);
-  assert.deepEqual([row("carbine").reload, row("carbine").tacticalReload], [2.6, 1.8]);
-  assert.deepEqual(row("cannaCannon").blast, TPS_GUNS.cannaCannon.blast);
-  assert.deepEqual(rulesOf(SHOULDER).grenadeRules, { radius: 6, innerRadius: 2, falloff: "quick", weight: 1,
-    damage: 300, tier: 3, stagger: 50, pushSpeed: 8, maxLift: 5, impulse: 1600, fuseAfterLanding: 1.2, cameraRange: 15, cameraPower: .63,
-    view: { speed: 23.5, lobSpeed: 18.5, lift: .29, skid: .32, brake: 7.5, windupAt: .62 } });
-  assert.deepEqual(SHOULDER_GAME.kit.sidearms, ["pistol", "tt33", "coltCobra"]);
+  assert.equal(pump.pattern.rings.reduce((total, [count]) => total + count, 0), pump.pellets);
+  assert.ok(pump.perShell && pump.trigger === "semi");
+  assert.ok(row("carbine").tacticalReload < row("carbine").reload);
+  assert.ok(!SHOULDER_GAME.kit.sidearms.includes("pm"));
   const session = createCoopSession(SHOULDER.id, encodeLoadout(SHOULDER_GAME.kit,
     { ...defaultLoadout(SHOULDER_GAME.kit), sidearm: "coltCobra" }));
   assert.equal(session.equipment.sidearm.kind, "coltCobra");

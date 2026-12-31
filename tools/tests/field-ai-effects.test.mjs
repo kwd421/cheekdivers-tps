@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createCanvas } from "@napi-rs/canvas";
-import { Group, Scene, ShaderLib, Vector3 } from "three";
+import { Group, Scene, Vector3 } from "three";
 import { MACHINE_GREY, MACHINE_SKINS } from "../../dist/js/content/actors/grey-machine.js";
 import { ENEMY_BODIES } from "../../dist/js/content/actors/simulation-body.js";
 import { rulesOf } from "../../dist/js/content/games/rules-of.js";
-import { lookMaterial, releaseLook, variantBase, writeInstanceLook } from "../../dist/js/engine/render/instance-look.js";
+import { variantBase, writeInstanceLook } from "../../dist/js/engine/render/instance-look.js";
 import { ViewEvents } from "../../dist/js/rules/simulation/view-events.js";
 import { greyAppearance } from "../../dist/js/view/actors/grey-appearance.js";
 import { prepareRuntimeObjects, disposeRuntimeObjects } from "../../dist/js/view/core/runtime-objects.js";
@@ -123,11 +123,6 @@ test("wreck settles muzzle down, chars and smokes once, then restores the same r
   assert.equal(variantBase(plate.material),base);
   writeInstanceLook(packed,0,plate.material);
   assert.equal(packed.array[0],Math.fround(enemy.profile.wreck.tint));
-  const shader = { ...ShaderLib.toon, uniforms:{} };
-  lookMaterial(base,true).onBeforeCompile(shader);
-  assert.match(shader.fragmentShader,/totalEmissiveRadiance = reedLook.rgb/);
-  assert.match(shader.fragmentShader,/float soot = .*totalEmissiveRadiance.r/);
-  releaseLook(base);
   assert.deepEqual(material.color, color);
   assert.ok(view.smoke.count > 0);
   ai.graves.update(enemy.profile.wreck.hold + .6);

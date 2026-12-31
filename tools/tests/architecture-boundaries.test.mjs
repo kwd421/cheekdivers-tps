@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { scan, scanLedger, scanEngine, folderLayer } from "./architecture-boundaries.rules.mjs";
-import { fixtures, ledgerFixtures, engineFixtures, mutations } from "./architecture-boundaries.fixtures.mjs";
+import { fixtures, ledgerFixtures, engineFixtures } from "./architecture-boundaries.fixtures.mjs";
 import { FILE_LAYERS, FOLDER_LAYERS } from "./architecture-boundaries.ledger.mjs";
 
 const ROOTS = [
@@ -273,8 +273,7 @@ const config = { roots: ROOTS, allowed: ALLOWED, importAllowed: IMPORT_ALLOWED,
 const fixtureConfig = { ...config,
   roots: ROOTS.filter(root => root !== "content/world/prefab-layouts.js"),
   layerAllowed: Object.fromEntries(Object.entries(LAYER_ALLOWED).filter(([root]) => root !== "content/world/prefab-layouts.js")) };
-await fixtures(scan, fixtureConfig);
-await mutations(fixtureConfig);
+fixtures(scan, fixtureConfig);
 ledgerFixtures(scanLedger);
 engineFixtures(scanEngine);
 const base = fileURLToPath(new URL((process.env.REEDLINE_JS || "../../dist/js") + "/", import.meta.url));

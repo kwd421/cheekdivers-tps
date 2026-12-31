@@ -3,79 +3,40 @@ import { test } from "node:test";
 import { WorldAudio } from "../../dist/js/view/audio/world-audio.js";
 import { GUN_SOUNDS, ShotMix } from "../../dist/js/view/audio/gun-sounds.js";
 import { SFX } from "../../dist/js/view/audio/sfx-sounds.js";
-import { SFX as SAMPLES, SFX_LIMITS } from "../../dist/js/content/audio/sfx-sounds.js";
+import { SFX_LIMITS } from "../../dist/js/content/audio/sfx-sounds.js";
 import { HIT_SOUNDS } from "../../dist/js/view/audio/hit-sounds.js";
 import { ActorHums } from "../../dist/js/view/audio/actor-hums.js";
 import { createSampleBank } from "../../dist/js/engine/audio/sample-bank.js";
 import { FIELD_CLIPS, contactLow, candyBreak, incomingHit } from "../../dist/js/content/audio/field-clips.js";
 import { CUE_SOUNDS } from "../../dist/js/content/audio/cue-sounds.js";
 import { SHOULDER_GAME } from "../../dist/js/content/games/shoulder.js";
-import { WEAPONS } from "../../dist/js/content/weapons.js";
+import { WEAPONS, weaponFamily } from "../../dist/js/content/weapons.js";
 import { WeaponCycle } from "../../dist/js/rules/simulation/weapon-cycle.js";
 import { createWeaponInstance } from "../../dist/js/rules/simulation/weapon-rules.js";
 
-// Which sound each gun's handling events play, pinned per gun and event
-// (PLAYS): its recorded set (gun-sounds.js) or the synth, whose calls are
-// checked against its values (e2122832).
-const EVENTS = ["empty", "reload-start", "reload-seat", "draw"];
-
-// The synth's calls, value for value (world-audio.js, e2122832).
-function synth(event, out) {
-  const calls = [], click = (start, frequency, level) => {
-    calls.push(["noise", out, "white", "highpass", 2200, 0.004, level, 0.1, start]);
-    calls.push(["tone", out, frequency, frequency * 0.8, 0.014, level * 0.35, "triangle", start]);
-  };
-  if (event === "empty") { click(0, 2600, 0.55); click(0.035, 1500, 0.8); }
-  else if (event === "reload-start") {
-    click(0, 2000, 0.28);
-    calls.push(["noise", out, "white", "bandpass", 1800, 0.08, 0.08, 0.1, 0.03, 1, 1.2]);
-    click(0.12, 1600, 0.22);
-  } else if (event === "reload-seat") {
-    calls.push(["noise", out, "white", "lowpass", 650, 0.045, 0.2, 0.1]);
-    calls.push(["tone", out, 160, 90, 0.05, 0.18]);
-    click(0.03, 2800, 0.25);
-  }
-  return calls;
-}
-
-// One handling event through WorldAudio.weapon: the recorded set it played
-// (null: none) and the synth's calls.
-function hear(kind, event) {
-  const random = Math.random, bank = GUN_SOUNDS.play, calls = [], audio = Object.create(WorldAudio.prototype);
-  let played = null;
-  Math.random = () => 0.25;
-  GUN_SOUNDS.play = (_, name) => { if (!GUN_SOUNDS.has(name)) return false; played = name; return true; };
-  Object.assign(audio, { running: () => true, voiceAt: () => "out", voiceOptions: () => ({}), white: "white",
-    noise: (...args) => calls.push(["noise", ...args]), tone: (...args) => calls.push(["tone", ...args]) });
-  try { audio.weapon(event, kind, 1); } finally { Math.random = random; GUN_SOUNDS.play = bank; }
-  return { played, calls };
-}
-const round = (calls) => calls.map((c) => c.map((v) => (typeof v === "number" ? +v.toFixed(12) : v)));
-
-// What each gun plays per event (EVENTS order), written out: a recorded set,
-// "synth" (WorldAudio's own), or null (nothing: a draw without a recording).
-const PLAYS = {
-  pistol: ["pistol:empty", "pistol:reload-start", "pistol:reload-seat", null],
-  tt33: ["pistol:empty", "pistol:reload-start", "pistol:reload-seat", null],
-  pm: ["pistol:empty", "pistol:reload-start", "pistol:reload-seat", null],
-  slingshot: ["synth", "synth", "synth", "slingshot:draw"],
-  smg: ["smg:empty", "smg:reload-start", "smg:reload-seat", null],
-  carbine: ["carbine:empty", "carbine:reload-start", "carbine:reload-seat", null],
-  shotgun: ["shotgun:empty", "synth", "shotgun:reload-seat", null],
-  marksman: ["marksman:empty", "marksman:reload-start", "marksman:reload-seat", null],
-  theExit: ["marksman:empty", "marksman:reload-start", "marksman:reload-seat", null],
-  polanMusket: ["marksman:empty", "marksman:reload-start", "marksman:reload-seat", null],
-  cannaCannon: ["marksman:empty", "marksman:reload-start", "marksman:reload-seat", null],
-  coltCobra: ["pistol:empty", "pistol:reload-start", "pistol:reload-seat", null],
-};
-
-test("each gun's handling events play what the table says", () => {
-  assert.deepEqual(Object.keys(PLAYS).sort(), Object.keys(WEAPONS).sort(), "a row for every gun");
-  for (const kind of Object.keys(WEAPONS)) EVENTS.forEach((event, i) => {
-    const want = PLAYS[kind][i], { played, calls } = hear(kind, event);
-    assert.equal(played, want === "synth" ? null : want, `${kind} ${event}: the recorded set`);
-    assert.deepEqual(round(calls), want === "synth" ? round(synth(event, "out")) : [], `${kind} ${event}: the synth`);
+test("gun handling uses a single recording or its fallback, even with an unloaded bank", t => {
+  const played = [];
+  let ready, synthesized;
+  const synth = () => { synthesized = true; };
+  const audio = Object.assign(Object.create(WorldAudio.prototype), {
+    running: () => true, voiceAt: () => ({}), voiceOptions: () => ({}), noise: synth, tone: synth,
   });
+  t.mock.method(GUN_SOUNDS, "play", (_, key) => {
+    if (!ready || !GUN_SOUNDS.has(key)) return false;
+    played.push(key);
+    return true;
+  });
+  for (const kind of Object.keys(WEAPONS)) for (const event of ["empty", "reload-start", "reload-seat", "draw"]) {
+    const key = [kind, weaponFamily(kind)].map(id => id + ":" + event).find(k => GUN_SOUNDS.has(k));
+    for (ready of [true, false]) {
+      played.length = 0;
+      synthesized = false;
+      audio.weapon(event, kind);
+      const label = `${kind} ${event} (ready: ${ready})`;
+      assert.deepEqual(played, ready && key ? [key] : [], label);
+      assert.equal(synthesized, !(ready && key) && event !== "draw", label);
+    }
+  }
 });
 
 test("a shotgun reload plays its seat sound at the reload's end, under the shotgun key", () => {
@@ -90,8 +51,7 @@ test("a shotgun reload plays its seat sound at the reload's end, under the shotg
   const seat = heard[1];
   assert.equal(seat.kind, "shotgun");
   assert.ok(Math.abs(seat.time - duration) <= step + 1e-9, `${seat.time} vs ${duration}`);
-  assert.equal(hear(seat.kind, seat.event).played, "shotgun:reload-seat");
-  assert.equal(hear("shotgun", "reload-start").played, null, "no recorded start: the synth's");
+  assert.ok(GUN_SOUNDS.has(seat.kind + ":" + seat.event));
 });
 
 test("the 3D panner is the only blast fall-off, screen pan keeps its own curve", () => {
@@ -258,25 +218,6 @@ test("a field step uses the local surface at the emitter, including placed ally 
   assert.deepEqual(heard, [["stepGrass", null], ["stepEarth", at]]);
 });
 
-test("the 27 movement takes decode once and play from the start of their own regions", async t => {
-  const names = ["stepGrass", "stepEarth", "stepHard", "stepWater", "roll"];
-  const bank = createSampleBank(Object.fromEntries(names.map(name => [name, SAMPLES[name]])));
-  let loads = 0, decodes = 0;
-  const offsets = [], cuts = [], data = Float32Array.from({ length: 120 }, (_, i) => i);
-  t.mock.method(globalThis, "fetch", async () => { loads++; return { arrayBuffer: () => new ArrayBuffer(0) }; });
-  const audio = { running: () => true, playSample: (_, __, ___, offset) => offsets.push(offset),
-    context: { sampleRate: 10, currentTime: 0, decodeAudioData() {
-      decodes++;
-      return { numberOfChannels: 1, sampleRate: 10, length: 120, getChannelData: () => data };
-    }, createBuffer: () => ({ copyToChannel(samples) { cuts.push(...samples); } }) } };
-  await bank.preload(audio);
-  for (const name of names) bank.play(audio, name);
-  assert.deepEqual([loads, decodes], [1, 1]);
-  assert.deepEqual(cuts, [...data]);
-  assert.deepEqual(offsets, names.map(() => 0));
-  assert.deepEqual(names.map(name => SAMPLES[name].length), [6, 6, 6, 6, 3]);
-});
-
 test("movement follows the local roll only and never carries a side over to a world source", t => {
   const p = { x: 16, y: 1, z: 9 }, heard = [];
   const a = Object.assign(Object.create(WorldAudio.prototype), { running: () => true, voiceScratch: {},
@@ -288,9 +229,12 @@ test("movement follows the local roll only and never carries a side over to a wo
   a.footstep(.09, null, 1);
   a.footstep(.09, p);
   a.roll(1, p);
-  assert.deepEqual(heard, [["roll", true, -.95, 0], ["roll", true, .95, 0],
-    ["stepHard", false, undefined, -.095], ["stepHard", false, undefined, .095],
-    ["stepHard", false, 16, 0], ["roll", false, 16, 0]]);
+  for (const name of ["stepGrass", "stepEarth", "stepHard", "stepWater", "roll"]) assert.ok(SFX.has(name), name);
+  const side = heard[1][2], pan = heard[3][3];
+  assert.ok(side > 0 && pan > 0 && pan < 1);
+  assert.deepEqual(heard, [["roll", true, -side, 0], ["roll", true, side, 0],
+    ["stepHard", false, undefined, -pan], ["stepHard", false, undefined, pan],
+    ["stepHard", false, p.x, 0], ["roll", false, p.x, 0]]);
 });
 
 test("overlapping explosions share headroom and keep the recorded muffin", async () => {

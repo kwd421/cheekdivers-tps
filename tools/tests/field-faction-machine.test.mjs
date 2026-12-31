@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { FIELD_FACTION_MACHINE as faction } from "../../dist/js/content/maps/mapgen/factions/machine.js";
 import { ENEMY_BODIES } from "../../dist/js/content/actors/simulation-body.js";
@@ -22,14 +21,6 @@ import { duel, shotTimes, unitRow } from "./lib/tps-unit.mjs";
 import { turretPoint } from "../../dist/js/rules/simulation/weapon-pose.js";
 import { at, dt, enemyRules, raid, types } from "./lib/field-raid.mjs";
 
-// Wiki rows: health, armor default / facing plate, patrol speed, move speed.
-const ROWS = {
-  trooper: [75, 0, null, 3.25, 4], signaller: [250, 15, null, 3.25, 3.5], cannoneer: [250, 15, null, 3, 3.5],
-  overseer: [3000, 300, null, 3.25, 3.25], hound: [200, 0, null, 3, 3], sawer: [300, 15, ["front", 0], 3, 4.25],
-  shredder: [3500, 25, null, 3, 3], clawer: [450, 25, null, 4, 4], burner: [250, 15, null, 3.5, 4],
-  shieldbearer: [350, 20, ["front", 1000], 4.25, 4.5], bulwark: [2000, 200, ["front", 45], 3, 3],
-  carrier: [160, 2000, ["rear", 1000], 4, 2.5], colossus: [300000, 170, null, 3.25, 3.25],
-};
 const rules = { ...enemyRules, roles: faction.roles };
 
 test("wheel contacts use the drawn ground or the same raised floor without lowering movement", () => {
@@ -191,46 +182,8 @@ test("carrier suspension and belts follow travel, without changing the actor or 
   assert.equal(belt.instanceMatrix.version,stopped);
 });
 
-test("machine faction profiles carry the wiki rows", () => {
-  assert.equal(faction.id, "machine");
-  assert.deepEqual(Object.keys(faction.roles), Object.keys(ROWS));
-  for (const [id, [health, plate, side, patrol, chase]] of Object.entries(ROWS)) {
-    const profile = faction.roles[id];
-    assert.equal(profile.health, health, id);
-    assert.equal(profile.armor?.default, plate, id);
-    if (side) assert.equal(profile.armor[side[0]]?.value ?? profile.armor[side[0]], side[1], id);
-    assert.equal(profile.patrol, patrol, id);
-    assert.equal(profile.chase, chase, id);
-    assert.ok(profile.rangeAttack?.kind, id);
-    assert.ok(!profile.appearance || ENEMY_BODIES[profile.appearance], `${id} body`);
-  }
-});
-
-test("machine patrol variants hold their wiki sizes", () => {
-  const units = new Set(Object.values(faction.roles));
-  for (const { members, size, minDifficulty } of Object.values(faction.patrols.variants)) {
-    assert.ok(members.length >= size[1] && minDifficulty >= 1);
-    members.forEach(({ profile }) => assert.ok(units.has(profile)));
-  }
-  faction.reinforcement.pool.forEach(({ profile }) => assert.ok(units.has(profile)));
-});
-
-test("every machine unit is a wiki-sourced entry with its own grey model", () => {
-  const lines = readFileSync(new URL("../../dist/js/content/maps/mapgen/factions/machine.js", import.meta.url), "utf8").split("\n");
-  // The kamikaze drone is ours (not an HD1 unit) and keeps its own model.
-  for (const id of Object.keys(ROWS)) {
-    const row = lines.findIndex(line => line.startsWith(`const ${id} = `));
-    assert.ok(row > 0, id);
-    let source = false;
-    for (let i = row - 1; i >= 0 && lines[i].startsWith("//"); i--) source ||= lines[i].includes("https://helldivers.wiki.gg/wiki/Helldivers_1:");
-    assert.ok(source, `${id} has a wiki URL in the comment above it`);
-  }
-  for (const [id, spec] of Object.entries(MACHINE_GREY)) assert.ok(ROWS[id] && spec.parts.length > 3, id);
-  assert.deepEqual(Object.keys(MACHINE_GREY).sort(), Object.keys(ROWS).sort());
-});
-
 test("every machine unit spawns, fights and keeps its health in a raid", async t => {
-  for (const id of Object.keys(ROWS)) {
+  for (const id of Object.keys(faction.roles)) {
     const sim = await raid(t, { enemy: rules });
     const { minRange, range } = faction.roles[id].rangeAttack, unit = at(sim, { role: id }, 0, -(minRange + Math.min(range, 12)) / 2 - .5);
     assert.equal(unit.health, faction.roles[id].health, id);

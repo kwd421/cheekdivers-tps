@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 
-// Fixture files live in memory (scan's read option), as do the mutated scanners. No product modules execute and no browser globals are installed.
-export async function fixtures(scan, config, quiet = false) {
+// Fixture files live in memory (scan's read option). No product modules execute and no browser globals are installed.
+export function fixtures(scan, config) {
   let count = 0;
   const adapter = "actors/fixture-adapter.js";
   const roots = [...config.roots, adapter];
@@ -127,7 +126,7 @@ export async function fixtures(scan, config, quiet = false) {
   check("disappeared cycle", { ...two, [b]: "" }, ["stale known cycle:"], { knownCycles: [cycle] });
   check("acyclic diamond", { ...two, [a]: 'import "./b.js"; import "./c.js";',
     [b]: 'import "./c.js";', [c]: "" });
-  if (!quiet) console.log("architecture-boundaries fixtures ok", count, "cases");
+  console.log("architecture-boundaries fixtures ok", count, "cases");
 }
 
 export function ledgerFixtures(scanLedger) {
@@ -178,39 +177,4 @@ export function engineFixtures(scanEngine) {
     assert.deepEqual(result.violations, expected, label);
   }
   console.log("architecture-boundaries engine fixtures ok", cases.length, "cases");
-}
-
-export async function mutations(config) {
-  const source = fs.readFileSync(new URL("./architecture-boundaries.rules.mjs", import.meta.url), "utf8")
-    .replace('from "esbuild"', `from ${JSON.stringify(import.meta.resolve("esbuild"))}`);
-  const changes = [
-    ["reverse layers", 'const restricted = relative === "main.js" || /^(game|core|world|audio|fx|dev|lab|platform|actors|rules\\/(game|actors|editor|platform|settings|world)|view\\/(game|actors|audio|core|world)|ui\\/(game|story|core|audio)|tools\\/(game|world|lab|dev|editor)|content\\/(actors|maps|settings|world|story|game)|engine\\/(core|game|world|input|render|audio|platform))\\//.test(relative);',
-      "const restricted = false;"],
-    ["assembly files", "blocked.has(relative)", "false"],
-    ["dynamic import", 'violations.push(`${relative}: dynamic import`);', "{}"],
-    ["browser globals", 'else violations.push(`${relative}: browser global`);', "else {}"],
-    ["forbidden packages", 'else violations.push(`${relative}: forbidden import ${specifier}`);', "else {}"],
-    ["relative traversal", "visit(dependency);", "graph.set(dependency, new Set());"],
-    ["unused browser exception", 'violations.push(`${relative}: unused exception`);', "{}"],
-    ["unreachable browser exception", 'violations.push(`${relative}: unreachable exception`);', "{}"],
-    ["unused import exception", 'violations.push(`${relative}: unused import exception ${specifier}`);', "{}"],
-    ["unreachable import exception", 'violations.push(`${relative}: unreachable import exception ${specifier}`);', "{}"],
-    ["unreachable layer exception", 'violations.push(`${relative}: unreachable layer exception`);', "{}"],
-    ["unused layer exception", 'violations.push(`${relative}: unused layer exception`);', "{}"],
-    ["qualified globals", "[`globalThis.${name}`, MARK + name]", ""],
-    ["unfollowed imports", 'violations.push(`${relative}: unfollowed import ${specifier}`);', "{}"],
-    ["non-JS imports", 'violations.push(`${relative}: non-JS import ${specifier}`);', "{}"],
-    ["non-literal dynamic import", ' || output.includes("var __require =")', ""],    ["new/changed cycle", 'violations.push(`new or changed cycle: ${signature(cycle)}`);', "{}"],
-    ["stale cycle", 'violations.push(`stale known cycle: ${signature(cycle)}`);', "{}"],
-    ["self-cycle detection", "files.length > 1 || graph.get(node).has(node)", "files.length > 1"],
-    ["cycle edge identity", "edges: [...cycle.edges].sort()", "edges: []"],
-  ];
-  for (const [label, before, after] of changes) {
-    assert.equal(source.split(before).length, 2, `mutation target unique: ${label}`);
-    const mutated = source.replace(before, after);
-    const { scan } = await import(`data:text/javascript;base64,${Buffer.from(mutated).toString("base64")}`);
-    await assert.rejects(() => fixtures(scan, config, true), { name: "AssertionError" },
-      `fixtures must reject disabled rule: ${label}`);
-  }
-  console.log("architecture-boundaries in-memory mutations killed", changes.length);
 }

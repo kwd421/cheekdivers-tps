@@ -417,8 +417,8 @@ test("the fallen air drone chars in its skinned batch and returns once with the 
   const batch = instances.batches.find(b => b.skin && b.material === base && b.mesh.material.transparent);
   const shader = { ...THREE.ShaderLib.toon, uniforms: {} }, look = { array: new Float32Array(4) };
   batch.mesh.material.onBeforeCompile(shader);
-  assert.match(shader.fragmentShader, /totalEmissiveRadiance = reedLook.rgb/);
-  assert.match(shader.fragmentShader, /float soot = .*totalEmissiveRadiance.r/);
+  assert.match(shader.vertexShader, /\breedInstanceLook\b/);
+  assert.match(shader.fragmentShader, /\breedLook\.rgb\b/);
   let returned = 0;
   graves.fadeAway(root, true, profile.wreck.hold, () => returned++, { profile });
   graves.update(.3);

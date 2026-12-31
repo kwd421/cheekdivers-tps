@@ -11,7 +11,7 @@ import { airCutoff, inverseShare, wallCutoff } from "../../dist/js/engine/audio/
 import { OutputMix } from "../../dist/js/engine/audio/output-mix.js";
 import { createSampleBank } from "../../dist/js/engine/audio/sample-bank.js";
 import { placeListener } from "../../dist/js/engine/audio/listener.js";
-import { WARNING, SPEECH, IMPACT } from "../../dist/js/content/audio/mix.js";
+import { WARNING, SPEECH, IMPACT, GUN_MIX } from "../../dist/js/content/audio/mix.js";
 import { FieldAmbience } from "../../dist/js/view/audio/field-ambience.js";
 import { ShotMix, GUN_SOUNDS } from "../../dist/js/view/audio/gun-sounds.js";
 import { WorldAudio } from "../../dist/js/view/audio/world-audio.js";
@@ -202,8 +202,7 @@ test("the migration package resolves every clip, preserves mix budgets and bakes
   assert.notEqual(shotGroups["smg:in"],shotGroups["smg:out"]);
   assert.equal(shotGroups["slingshot:out"],shotGroups["slingshot:in"]);
   assert.deepEqual(Object.keys(shotGroups), Object.keys(banks.gun).filter(k=>/:(in|out)$/.test(k)));
-  assert.equal(levels.GUN_MIX.normal.interval,.022);
-  assert.equal(levels.GUN_MIX.congested.tails,6);
+  assert.deepEqual(levels.GUN_MIX, GUN_MIX);
   for (const key of loops) assert.ok(banks.sfx[key],key);
   assert.ok(limits.blast.group && Object.values(limits).some(x=>x!==limits.blast && x.group===limits.blast.group));
   const names=new Set();
@@ -222,13 +221,13 @@ test("the migration package resolves every clip, preserves mix budgets and bakes
   assert.throws(()=>exportAudio(dir),/empty output/);
 });
 
-test("native rate cuts keep their onset and duration in a device-rate variation", async t => {
+test("shared takes load once and keep the right onset at both native and device rate", async t => {
   const buffer = (channels, length, sampleRate) => {
     const data = new Float32Array(length);
     return { numberOfChannels:channels, length, sampleRate, getChannelData:()=>data,
       copyToChannel:values=>data.set(values) };
   };
-  t.mock.method(globalThis,"fetch",async()=>({arrayBuffer:async()=>new ArrayBuffer(0)}));
+  const fetch = t.mock.method(globalThis, "fetch", async () => ({ arrayBuffer: async () => new ArrayBuffer(0) }));
   let decoded=0;
   const context = {currentTime:0, sampleRate:48000, createBuffer:buffer,
     async decodeAudioData(){
@@ -238,13 +237,20 @@ test("native rate cuts keep their onset and duration in a device-rate variation"
       return sheet;
     }};
   const delivered = [];
-  const audio = {context,running:()=>true,playSample:b=>delivered.push(b)};
+  const audio = { context, running: () => true, playSample(clip, _, delay, offset) {
+    assert.equal(offset, 0);
+    delivered.push(clip);
+  } };
   const bank = createSampleBank({cut:[{url:"take",offset:.5,duration:.25}], whole:["take"]},
     null,null,{cut:[[["cut",1,1,.01]]]});
   await bank.preload(audio);
   bank.play(audio,"cut");
   bank.play(audio,"cut",{variant:1});
+  bank.play(audio,"whole");
+  assert.equal(fetch.mock.callCount(),1);
   assert.equal(decoded,1);
+  assert.equal(delivered[2].length,32000);
+  assert.equal(delivered[0].getChannelData(0)[320],.5);
   assert.equal(delivered[0].length,8000);
   assert.equal(delivered[1].sampleRate,48000);
   assert.equal(delivered[1].length,12480);

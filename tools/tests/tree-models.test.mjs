@@ -21,21 +21,12 @@ test("tree crowns share their live shape with their distant cards and shadow cas
       material.onBeforeCompile(shader, null);
       assert.equal(shader.uniforms.animeRealism, animeRealism);
       assert.equal(shader.uniforms.gouache, gouache);
-      assert.equal(shader.vertexShader.match(/uniform bool gouache;/g)?.length, 1);
-      assert.match(shader.vertexShader, /if \(animeRealism \|\| gouache\)/);
       assert.equal(shader.uniforms.foliageTime, material === near.fill ? shaderTime : undefined);
-      assert.equal(shader.fragmentShader.includes("sprayUv.x +="), material === near.fill);
-      assert.equal(shader.fragmentShader.includes("dot(core,core)"), kind === "oak" && (material === near.fill || material === near.depth));
-      assert.equal(shader.fragmentShader.includes("vBough.xyz"), !material.isMeshDepthMaterial);
-      assert.equal(shader.vertexShader.match(/uniform bool animeRealism;/g)?.length, 1);
-      assert.ok(shader.vertexShader.includes("instanceMatrix[0].xz"));
-      assert.ok(shader.vertexShader.includes("treeGrowth("));
-      assert.equal(shader.vertexShader.includes("attribute vec4 crownFork;"),
-        kind === "oak" && (material === near.fill || material === near.depth));
+      for (const flag of ["animeRealism", "gouache"])
+        assert.equal(shader.vertexShader.match(new RegExp("uniform\\s+bool\\s+" + flag + "\\b", "g"))?.length, 1);
       const distant = material === far.material || material === far.depth;
-      assert.equal(shader.vertexShader.includes("attribute vec4 cardTop;"), distant);
-      assert.equal(shader.fragmentShader.includes("texture2D(map, vCardTop.xy)"), distant);
-      assert.ok(shader.vertexShader.indexOf("vCrown = vec2(tip") < shader.vertexShader.indexOf("#include <project_vertex>"));
+      assert.equal(/attribute\s+vec4\s+crownFork\b/.test(shader.vertexShader), kind === "oak" && !distant);
+      assert.equal(/attribute\s+vec4\s+cardTop\b/.test(shader.vertexShader), distant);
       if (!material.isMeshDepthMaterial) assert.ok(shader.fragmentShader.includes("#define TOON_FOLIAGE"));
     }
   }

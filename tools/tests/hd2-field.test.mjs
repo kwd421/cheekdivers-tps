@@ -319,7 +319,7 @@ test("the repaired approach lets the old fallback seed reach extraction on its o
 
 test("neighbouring foundations leave the relay, outposts and extraction reachable", () => {
   for (const seed of [38, 45, 63]) {
-    const doc = hd2FieldDocument(seed), field = fieldFromDocument(doc);
+    const doc = docFor(seed), field = fieldFromDocument(doc);
     assert.equal(doc.generator.seed, seed);
     assert.ok(fieldReachable({ field, starts: points([doc.spawn]), goals: points(field.of("landmark")), exits: points(field.of("exit")) }));
   }

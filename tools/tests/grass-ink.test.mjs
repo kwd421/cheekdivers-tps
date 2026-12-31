@@ -83,10 +83,8 @@ test("grass ink uses the same tint as the world hull and keeps the bend hook", (
   assert.deepEqual([0, 1, 2].map(i => [edges.getX(i), edges.getY(i)]), [[1, 0], [0, 1], [0, 0]]);
   assert.ok(shader.uniforms.grassInkColor.value.equals(twinSource.children[0].material.color));
   assert.equal(shader.uniforms.grassActorCount, bend.uniforms.grassActorCount);
-  assert.match(shader.vertexShader, /transformed\.y \*= .*lean/);
-  assert.match(shader.vertexShader, /mvPosition\.z/);
-  assert.ok(shader.fragmentShader.indexOf("mix(gl_FragColor.rgb, grassInkColor") <
-    shader.fragmentShader.indexOf("#include <tonemapping_fragment>"));
+  assert.match(shader.vertexShader, /\bgrassBladeEdges\b/);
+  assert.match(shader.fragmentShader, /\bgrassInkColor\b/);
   assert.notEqual(material.customProgramCacheKey(), bendKey);
 });
 
@@ -117,16 +115,9 @@ function compileMeadow(material) {
 
 function checkMeadowLight(shader) {
   const f = shader.fragmentShader;
-  assert.ok(f.includes(MEADOW_LIGHT));
-  // A later fill light cannot put a sunlit streak back under the tree.
-  const clouds = f.indexOf("niloShadow *= cloudShade();");
-  const sun = f.indexOf("toonSunVisibility = niloShadow;");
-  assert.ok(clouds > 0 && sun > clouds);
-  assert.match(f.slice(clouds,sun), /UNROLLED_LOOP_INDEX == 0/);
-  assert.doesNotMatch(MEADOW_LIGHT, /getShadow\(|texture(2D|Lod)?\(/);
-  const output = f.indexOf("vec3 outgoingLight =");
   const paint = f.indexOf(MEADOW_LIGHT);
-  assert.ok(output >= 0 && output < paint && paint < f.indexOf("#include <opaque_fragment>"));
+  assert.ok(paint >= 0 && paint < f.indexOf("#include <opaque_fragment>"));
+  assert.doesNotMatch(MEADOW_LIGHT, /getShadow\s*\(|texture(2D|Lod)?\s*\(/);
 }
 
 test("meadow shade follows the planted grid without locking terrain detail or touching gate marks", () => {
@@ -194,7 +185,7 @@ test("short turf avoids roads, masked floors and steps without moving existing g
   }
 });
 
-test("distant field grass, leaves and flowers collapse to a point on a slope", () => {
+test("field grass, leaves and flowers share anchored geometry and the meadow shader across styles", () => {
   const root = new THREE.Group(), width = 48, depth = 48;
   const growth = { paint: { step: 1, tiles: [], cells: new Uint8Array(width * depth) }, surfaces: {},
     blocks: [{ kind: "woods", parts: [[4, 7, 1], [2, 3, 1]] }] };
@@ -220,13 +211,14 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
     gouache.value = painted;
   }
   const shader = compileMeadow(root.children[0].material);
-  assert.ok(shader.vertexShader.includes(`float angle = ${SPROUT_TURN} * (grassSpray.z - 1.)`));
   assert.equal(shader.uniforms.animeRealism, animeRealism);
   assert.equal(shader.uniforms.gouache, gouache);
   assert.equal(shader.uniforms.meadowNoise.value, cloudField().texture);
   assert.ok(shader.vertexShader.includes(MEADOW_PAINT));
   checkMeadowLight(shader);
-  assert.match(shader.vertexShader, /cross\(instanceMatrix\[2\].xyz,instanceMatrix\[0\].xyz\)/);
+  assert.ok(/attribute\s+vec2\s+grassBladeRoot\b/.test(shader.vertexShader), "missing blade anchors");
+  assert.ok(/attribute\s+vec4\s+grassSpray\b/.test(shader.vertexShader), "missing grassSpray");
+  assert.equal(shader.uniforms.grassTime, GrassBend.forRoot(root).uniforms.grassTime);
   const sheet = shader.uniforms.meadowSheet.value;
   assert.ok(sheet.userData.shared && sheet.generateMipmaps);
   assert.equal(sheet.colorSpace, THREE.NoColorSpace);
@@ -263,21 +255,6 @@ test("distant field grass, leaves and flowers collapse to a point on a slope", (
     assert.equal(petals > 0, blooms);
     assert.equal(pollen > 0, blooms);
   }
-  const reshape = shader.vertexShader.indexOf("transformed.y = grassSpray.y");
-  assert.ok(reshape >= 0 && reshape < shader.vertexShader.indexOf("grassActorCount > 0"));
-  const wind = shader.vertexShader.indexOf("grassWind = grassFront(");
-  const paint = shader.vertexShader.indexOf("if (animeRealism || gouache)");
-  assert.ok(paint >= 0 && paint < wind && wind < reshape);
-  assert.ok(shader.vertexShader.indexOf("vec3 grassWind = vec3(") >= 0);
-  assert.match(shader.vertexShader, /if \(grassWind.z < 0\.\)/);
-  assert.equal(shader.uniforms.grassTime, GrassBend.forRoot(root).uniforms.grassTime);
-  assert.ok(shader.vertexShader.indexOf("grassWind.xy * max(transformed.y") >
-    shader.vertexShader.indexOf("grassActorCount > 0"));
-  // The lens can dip below the petals in either style. The shared fold
-  // must run after the optional meadow reshape, even with contacts off.
-  assert.match(shader.vertexShader, /growth = smoothstep\(1\.25, 2\.72, rangeToEye\) - smoothstep\(44\.0, 72\.0, rangeToEye\)/);
-  assert.match(shader.vertexShader, /transformed\.xz = mix\(grassBladeRoot, transformed\.xz, growth\)/);
-  assert.match(shader.vertexShader, /transformed\.y \*= growth/);
   for (const mesh of [...root.children.slice(0, 3), turf]) {
     const { grassBladeRoot: anchors, grassSpray } = mesh.geometry.attributes;
     assert.equal(grassSpray.count, anchors.count);

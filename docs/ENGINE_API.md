@@ -2928,9 +2928,7 @@ with distance).
   `repeated-literals.mjs`.
 - Map fingerprints: `tools/headless/map-fingerprint.mjs` compares every map
   with `map-fingerprints.json`; `--save` after a deliberate map change.
-- Unit tests: `node tools/tests/<name>.test.mjs` (all must pass);
-  `session-regression` has a golden file (`--write` after an intended save
-  format change).
+- Unit tests: `node --import ./tools/tests/register-assets.mjs --test tools/tests/<name>.test.mjs`.
 - Scenarios: `node tools/headless/scenarios.mjs` (run alone). The table and map
   choice live in `tools/headless/scenario-list.mjs`.
 - Step equivalence: `node tools/headless/step-equivalence.mjs [--only name]

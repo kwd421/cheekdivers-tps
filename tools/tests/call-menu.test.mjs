@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { CallMenu } from "../../dist/js/ui/combat/call-menu.js";
 import { READY_MEDIA } from "../../dist/js/content/ready-media.js";
 import { SHOULDER_GAME } from "../../dist/js/content/games/shoulder.js";
+import { rulesOf } from "../../dist/js/content/games/rules-of.js";
+import { CASTS } from "../../dist/js/rules/combat/call-casts.js";
+import { beaconDelay } from "../../dist/js/rules/simulation/grenade-rules.js";
 import { defaultLoadout } from "../../dist/js/rules/simulation/loadout.js";
 import { equipmentOptions } from "../../dist/js/ui/game/ready-equipment.js";
 
@@ -40,16 +43,18 @@ test("deck previews show the actual first arrival, target and drop, without equi
   const picker = { querySelector: sel => sel === "aside" ? panel : list };
   const kit = SHOULDER_GAME.kit, loadout = defaultLoadout(kit);
   equipmentOptions(SHOULDER_GAME, picker, loadout, "call0");
-  const frames = new Set();
+  const frames = new Set(), { calls } = rulesOf({ id: SHOULDER_GAME.map });
   for (const kind of kit.calls) {
     list.rows.find(row => row.dataset.kind === kind).onfocus();
     const frame = /background-position:([^"]+)/.exec(panel.innerHTML)?.[1];
     assert.ok(frame && !frames.has(frame), kind);
     frames.add(frame);
     assert.doesNotMatch(panel.innerHTML, /NaN|undefined/);
-    if (kind === "sionSnipe") assert.match(panel.innerHTML, /반경 30m.*3\.8초/s);
-    if (kind === "truckDrop") assert.match(panel.innerHTML, /신호 후 도착.*8\.3초/s);
-    if (kind === "orbital118") assert.match(panel.innerHTML, /2\.1초 뒤 폭발.*반경 30m.*신호 후 첫 탄착.*3초/s);
+    const call = calls[kind], text = panel.innerHTML.replace(/<[^>]+>/g, " ");
+    const shown = Number(/신호 후\s*[^\d]*([\d.]+)초/.exec(text)?.[1]);
+    const arrival = beaconDelay(call) + CASTS[call.cast].firstHit(call);
+    assert.ok(Math.abs(shown - arrival) <= .051, kind);
+    assert.ok(text.includes(READY_MEDIA.support[kind].tip(call)), kind);
   }
   list.rows.at(-1).onfocus();
   assert.doesNotMatch(panel.innerHTML, /rr-shot/);

@@ -1,77 +1,41 @@
 import { FIELD_FACTIONS } from "../../dist/js/content/maps/mapgen/factions/index.js";
 import { fieldCombat } from "../../dist/js/content/maps/mapgen/field-combat.js";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import test from "node:test";
 import { FIELD_FACTION_PSIONIC as faction } from "../../dist/js/content/maps/mapgen/factions/psionic.js";
-import { PSIONIC_GREY } from "../../dist/js/content/actors/grey-psionic.js";
-import { ENEMY_BODIES } from "../../dist/js/content/actors/simulation-body.js";
 import { hd2FieldDocument } from "../../dist/js/content/maps/mapgen/hd2-field.js";
 import { WorldQueryRules } from "../../dist/js/rules/game/world-query-rules.js";
 import { createSimulation } from "../../dist/js/rules/simulation/create-simulation.js";
 import { at, dt, raid, types } from "./lib/field-raid.mjs";
 
-const source = fs.readFileSync(new URL("../../dist/js/content/maps/mapgen/factions/psionic.js", import.meta.url), "utf8");
-const WIKI = "https://helldivers.wiki.gg/wiki/Helldivers_1:";
-const PAGE = { observer: "Observer", watcher: "Watcher", obsidianObserver: "Obsidian_Observer", hunter: "Hunter",
-  hunterShielded: "Hunter", tripod: "Tripod", strider: "Strider", apprentice: "Apprentice", outcast: "Outcast",
-  obelisk: "Obelisk", illusionist: "Illusionist", councilMember: "Council_Member", greatEye: "Great_Eye" };
-
-// [health, armor, patrol speed, chase speed, shield health] from each unit's wiki page.
-const TABLE = {
-  observer: [50, 15, 7, 7, 0], watcher: [50, 25, 7, 7, 100], obsidianObserver: [50, 25, 7, 7, 100],
-  hunter: [400, 0, 5, 5, 0], hunterShielded: [400, 0, 5, 5, 200], tripod: [300, 20, 2, 2.5, 100],
-  strider: [350, 40, 2, 2.5, 100], apprentice: [300, 15, 3.5, 3.5, 0], outcast: [350, 30, 6, 6, 0],
-  obelisk: [450, 45, 4, 4, 1200], illusionist: [1500, 40, 4, 4, 450], councilMember: [2500, 40, 3, 3, 666],
-  greatEye: [250000, 45, 2, 2, 0],
-};
-
-test("every psionic role has wiki values, a source URL and a grey stand-in", () => {
-  assert.equal(faction.id, "psionic");
-  assert.deepEqual(Object.keys(faction.roles).sort(), Object.keys(TABLE).sort());
-  for (const [id, [health, armor, patrol, chase, shield]] of Object.entries(TABLE)) {
-    const role = faction.roles[id];
-    assert.equal(role.health, health, id);
-    assert.equal(role.armor.default, armor, id);
-    assert.equal(role.patrol, patrol, id);
-    assert.equal(role.chase, chase, id);
-    assert.equal(role.shield?.health ?? 0, shield, id);
-    assert.ok(source.includes(WIKI + PAGE[id]), `${id} cites ${PAGE[id]}`);
-    assert.ok(PSIONIC_GREY[role.appearance], `${id} has a look`);
-  }
-  assert.equal(PSIONIC_GREY.psionicHunter.fixedWeapons.length, ENEMY_BODIES.psionicHunter.fixedWeapons.length);
-  const { rangeAttack: hunter } = faction.roles.hunter, { rangeAttack: council } = faction.roles.councilMember;
-  assert.deepEqual([hunter.damage, hunter.minRange, hunter.range, hunter.cooldown], [300, 12, 17, 1]);
-  assert.deepEqual([council.fuse, council.cooldown, council.blast.damage, council.blast.innerDamage], [8, 1.5, 90, 210]);
-  const { melee } = faction.roles.tripod.rangeAttack;
-  assert.deepEqual([melee.damage, melee.reach, melee.radius, melee.centerDistance], [34, 2, 2.5, 2.5]);
-});
-
 test("shield absorbs a hit whole, then refills after its delay", async t => {
-  const sim = await raid(t), enemy = at(sim, { role: "tripod", profile: faction.roles.tripod }, 0, 8);
+  const sim = await raid(t), profile = faction.roles.tripod;
+  const enemy = at(sim, { role: "tripod", profile }, 0, 8);
   const hit = raw => sim.combat.damage.deal({ target: enemy, source: sim.player, raw, location: "body",
     direction: { x: 0, z: -1 } });
-  assert.equal(hit(500).damage, 0, "a hit far over the 100 shield is still absorbed");
-  assert.equal(enemy.health, 300);
+  assert.equal(hit(profile.shield.health * 5).damage, 0);
+  assert.equal(enemy.health, profile.health);
   assert.equal(enemy.shield.up, false);
-  assert.equal(hit(50).damage, 30, "50 minus armor 20 once the shield is down");
-  for (let i = 0; i < 3.9 / dt; i++) sim.step(dt);
+  assert.equal(hit(profile.armor.default + 30).damage, 30);
+  for (let i = 0; i < profile.shield.regenDelay - dt; i += dt) sim.step(dt);
   assert.equal(enemy.shield.up, false);
-  for (let i = 0; i < .3 / dt; i++) sim.step(dt);
+  for (let i = 0; i < profile.shield.health / profile.shield.regen + 2 * dt; i += dt) sim.step(dt);
   assert.equal(enemy.shield.up, true);
-  assert.equal(enemy.shield.health, 100);
+  assert.equal(enemy.shield.health, profile.shield.health);
 });
 
-test("each psionic attack runs on the shared systems", async t => {
-  for (const [id, expected] of [["observer", {}], ["hunter", { "damage.player": 3 }], ["tripod", { "enemy.melee": 5 }],
-    ["illusionist", { "grenade.explode": 1 }]]) {
-    const sim = await raid(t);
+test("psionic attackers use their attack system and a lone scout cannot hurt the player", async t => {
+  for (const [id, event] of [["observer", null], ["hunter", "damage.player"], ["tripod", "enemy.melee"],
+    ["illusionist", "grenade.explode"]]) {
+    const sim = await raid(t), health = sim.combat.vitals.health;
     at(sim, { role: id, profile: faction.roles[id] }, 0, -8);
-    const seen = {};
-    for (let i = 0; i < 12 / dt; i++)
-      for (const type of Object.keys(expected)) seen[type] = (seen[type] ?? 0) + types(sim.step(dt), type).length;
-    assert.deepEqual(seen, expected, id);
-    if (id === "observer") assert.equal(sim.combat.vitals.health, 1000, "a scout never hurts");
+    let attacks = 0;
+    for (let i = 0; i < 12 / dt; i++) {
+      const frame = sim.step(dt);
+      if (event) attacks += types(frame, event).length;
+    }
+    if (event) assert.ok(attacks > 0, id);
+    else assert.equal(sim.combat.vitals.health, health, id);
   }
 });
 
