@@ -1,6 +1,6 @@
 interface:
   display_name: "Game Feel · 게임의 손맛과 연출"
-  short_description: "실제 판정에 맞춰 동작의 타이밍과 소리를 구현하고 플레이로 확인"
+  short_description: "게임의 동작·소리·카메라 흔들림을 판정에 맞추고 실제 플레이로 확인"
   default_prompt: "$game-feel로 요청한 범위에서 반응이 약한 순간을 직접 찾아 구현하고, 같은 조작으로 화면과 소리를 다시 확인해 줘."
 policy:
   allow_implicit_invocation: true

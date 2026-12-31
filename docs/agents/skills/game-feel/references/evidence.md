@@ -29,6 +29,11 @@
 - **힘을 보여 주는 프레이밍**. [Santa Monica Studio의 전투 제작기](https://blog.playstation.com/archive/2018/08/16/santa-monica-studio-details-the-epic-creation-of-god-of-wars-unforgettable-stranger-fight)는 카메라 거리와 주변 파손이 충격을 얼마나 드러내는지 설명한다. 조작 중에는 시야를 지킨다. 비행 장면에서는 멀어지는 지형과 구름, 목적지의 크기 차이로 카메라 이동을 느끼게 한다.
 - **결산이 알려 주는 변화**. [Balatro 개발자가 공개한 점수 연출에 관한 보도](https://www.gamesradar.com/games/roguelike/after-winning-big-at-the-game-awards-and-taking-hours-of-our-time-in-2024-balatro-creator-reveals-their-most-productive-night-resulted-in-one-of-the-games-most-satisfying-features/)에서 점수 조건을 넘긴 손패에 불꽃이 커지며 숫자까지 반응한다. 목표를 넘기고 난 다음의 집계는 그 전과 구별한다. 빠른 집계음은 숫자가 변하는 동안만 들려주고 마지막 판정과 수치가 또렷하게 남는 시간을 확보한다.
 
+## 소리의 우선순위와 카메라의 반응
+
+- [LIMBO 음향 제작자 인터뷰](https://designingsound.org/2011/08/01/limbo-exclusive-interview-with-martin-stig-andersen/)와 [Helldivers 2 음향팀 인터뷰](https://www.asoundeffect.com/helldivers-2-game-sound-design/)에서 조용한 장면의 작은 동작과 혼잡한 전투의 피격음이 각각 어떻게 드러나는지 비교한다. [믹서의 그룹 전환](https://docs.unity3d.com/6000.0/Documentation/Manual/AudioMixer.html)과 [동시 재생 한도](https://dev.epicgames.com/documentation/unreal-engine/sound-concurrency-reference-guide)는 다른 문제를 푼다. 재생됐는데 묻혔나, 애초에 재생 기회를 잃었나?
+- [게임에서 타격감을 살리기 위한 요소들](https://blog.naver.com/dasoong15/221317381188)의 1·8·9절에서 흔들림 곡선, 맞은 쪽 반응, 접촉 순간의 시간 조절을 함께 본다. [GDC 카메라 강연 11~18쪽](https://media.gdcvault.com/gdc2016/Presentations/Eiserloh_Squirrel_JuicingYourCameras.pdf#page=11)은 2D·3D의 차이와 연속 노이즈를 다룬다. [흔들림 완화 지침](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117)처럼 효과를 꺼도 힘과 결과를 구분할 수 있나?
+
 ## 효과음을 새로 구할 때
 
 기존 소리를 먼저 듣는다. Freesound에서는 동작과 재료로 검색하고 라이선스 필터 없이 다운로드 많은 순으로 여러 후보를 듣는다. 게임 안에서 비슷한 음량으로 비교한다. 채택한 원본의 이용 조건과 출처, 필요한 저작자 표시를 기록한다. 미리듣기와 원본을 구분한다.
