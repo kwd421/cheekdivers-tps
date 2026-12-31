@@ -3,6 +3,7 @@ import { prepareRuntimeObjects, runtimeObjectRoots } from "./runtime-objects.js"
 import { delay, nextPaint } from "../../engine/lib/page-waits.js";
 import { creationSeal } from "../../engine/render/creation-seal.js";
 import { textureUploads } from "../../engine/render/staged-prepare.js";
+import { setFieldStyle, gouache } from "../../engine/core/scene-look.js";
 import { asHeld } from "../../engine/core/shadow-cache.js";
 import { surfaceTexturesLoaded } from "../../engine/world/surface-slots.js";
 
@@ -96,6 +97,33 @@ function ownShadowVariants(scene) {
   };
 }
 
+// Prelink the other field style with the same lights. Reuse the actual
+// meshes without reparenting them or spending the game's random numbers
+// on the UUID of the temporary group.
+function compileOtherFieldStyle(render, alternates) {
+  const { renderer, scene, camera } = render, seen = new Set();
+  const random = Math.random;
+  let field;
+  try {
+    Math.random = preparationRandom();
+    field = new THREE.Group();
+  } finally { Math.random = random; }
+  scene.traverse(mesh => {
+    const m = mesh.material;
+    if (!m?.userData?.fieldStyle || seen.has(m)) return;
+    field.children.push(mesh);
+    seen.add(m);
+  });
+  if (!seen.size) return;
+  try {
+    for (const m of seen) setFieldStyle(m, !gouache.value);
+    renderer.compile(field, camera, scene);
+    if (alternates) for (const m of seen) alternates.add(renderer.properties.get(m).currentProgram);
+  } finally {
+    for (const m of seen) setFieldStyle(m, gouache.value);
+  }
+}
+
 /** Start every program the scene (and detached weapon roots) needs at once,
  * so the driver links them in parallel (KHR_parallel_shader_compile), and
  * resolve when all are linked, the signal aborts or the context is lost.
@@ -115,8 +143,10 @@ export async function compileRaidPrograms(render, weaponRoots, signal, stage = n
   const restore = exposeForWarmup(render.scene), target = renderer.getRenderTarget(),
     face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
   let materials;
+  const alternates = new Set();
   try {
     renderer.setRenderTarget(null);
+    compileOtherFieldStyle(render, alternates);
     materials = renderer.compile(render.scene, render.camera);
   } finally { restore(); renderer.setRenderTarget(target, face, level); }
   for (const root of weaponRoots)
@@ -125,6 +155,7 @@ export async function compileRaidPrograms(render, weaponRoots, signal, stage = n
   // capture uploads every character and prop in a single frozen frame.
   const uploads = textureUploads(materials), pending = new Set();
   if (renderer.extensions.has("KHR_parallel_shader_compile")) {
+    for (const program of alternates) if (program) pending.add(program);
     for (const m of materials) {
       const program = renderer.properties.get(m).currentProgram;
       if (program) pending.add(program);
@@ -340,7 +371,7 @@ function releaseFixture(root) {
 }
 
 /** One finite production color/shadow draw and one depth-proxy upload draw. */
-export function warmRaidRenderResources(render, depth, weaponRoots = []) {
+export function warmRaidRenderResources(render, depth, weaponRoots = [], lightsChanged = false) {
   const renderer = render.renderer;
   const target = renderer.getRenderTarget();
   const face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
@@ -377,6 +408,7 @@ export function warmRaidRenderResources(render, depth, weaponRoots = []) {
     // Keep the REAL default framebuffer: offscreen color targets select
     // different color-space/tone-mapping programs from production sRGB + the game tone mapping (color-grade.js).
     renderer.setRenderTarget(null);
+    if (lightsChanged) compileOtherFieldStyle(render);
     const pixel = 1 / renderer.getPixelRatio();
     renderer.setViewport(0, 0, pixel, pixel);
     renderer.setScissor(0, 0, pixel, pixel);

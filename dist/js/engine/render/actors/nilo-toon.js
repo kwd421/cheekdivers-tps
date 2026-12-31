@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { animeRealism } from "../../core/scene-look.js";
+import { animeRealism, REALISM_STYLE } from "../../core/scene-look.js";
 import { allowInstanceShader, supportsInstanceShader } from "../instance-shader.js";
 import { toonRamp, toonRampRow } from "./toon-ramp.js";
 import { FACE_LIT, FACE_OPEN_LIVE, TO_SUN, faceOpenUniforms } from "./face-light.js";
@@ -376,7 +376,7 @@ export function niloToon(material, source = null) {
   const scatter = fixed && !face && material.userData.toonScatter;
   const foliage = Boolean(material.userData?.toonFoliage);
   const grain = shaded && !ground && material.userData?.toonGrain;
-  const style = shaded ? "uniform bool animeRealism;\n#define TOON_REALISM\n" +
+  const style = shaded ? REALISM_STYLE + "#define TOON_REALISM\n" +
     "uniform int flashCount; uniform vec4 flashSphere[2]; uniform vec3 flashColour[2];\n" +
     (ground ? "#define TOON_GROUND\n" : "") + (foliage ? "#define TOON_FOLIAGE\n" : "") : "";
   if (face && !material.userData.toonFaceAt && globalThis.__REEDLINE_DEV_API__) console.warn("toonFace without toonFaceAt: its shade is read at the mesh's origin");

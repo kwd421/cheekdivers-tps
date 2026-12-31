@@ -345,10 +345,10 @@ export class RenderSystem {
     this.cinematic?.apply(this.camera, this);
     this.atmosphere?.apply(this);
   }
-  updateSceneWorldMatrices() {
+  updateSceneWorldMatrices(gather = false) {
     if (this.frameWork)
       for (const actor of this.actorRoots) if (!actor.visible) this.frameWork.hiddenActors++;
-    this.sceneMatrices.update(this.scene, this.camera);
+    this.sceneMatrices.update(this.scene, this.camera, gather);
   }
   resetPresentationStencil() {
     // Owned pre-main-draw boundary, not a snapshot of arbitrary caller state.
@@ -372,7 +372,7 @@ export class RenderSystem {
     this.sceneLook?.configure(look, root);
     this.revision++;
   }
-  renderPreparedScene(scene, camera, playerAt) {
+  renderPreparedScene(scene, camera, playerAt, sources = null) {
     tickShaderTime(performance.now() / 1000);
     slideCloudShadow(shaderSeconds());
     const info = this.renderer.info, autoReset = info.autoReset;
@@ -398,7 +398,7 @@ export class RenderSystem {
         if (sun) this.staticShadow?.alignDepthForBlit();
         sun?.shadow.updateMatrices(sun);
         setSunShadowFade(this.staticShadow?.fade && !this.staticShadow.suspended ? sun?.shadow : null, this.shadowCenter);
-        this.liveInstances.begin(camera, sun?.shadow.getFrustum(), this.canBatchCaster, sun?.shadow.camera);
+        this.liveInstances.begin(camera, sun?.shadow.getFrustum(), this.canBatchCaster, sun?.shadow.camera, worldLook ? null : sources);
         this.spatialInstances.begin(camera, sun);
       }
       this.groundProjection.prepare(scene, camera, this.target);
@@ -480,7 +480,8 @@ export class RenderSystem {
     }
     const began = profile ? performance.now() : 0;
     // WorldLook reveals an alternate scene branch inside the prepared draw.
-    this.updateSceneWorldMatrices();
+    const sources = this.worldLook?.enabled ? null : this.sceneMatrices;
+    this.updateSceneWorldMatrices(!!sources);
     if (profile) {
       profile.sceneWorldUpdate = performance.now() - began;
       profile.sceneUpdates = 1;
@@ -489,7 +490,7 @@ export class RenderSystem {
     let gpuToken = null, rendered = false;
     try {
       try { gpuToken = this.gpuTimer?.begin() || null; } catch { /* Diagnostics never block a draw. */ }
-      this.renderPreparedScene(this.scene, this.camera, playerAt);
+      this.renderPreparedScene(this.scene, this.camera, playerAt, sources);
       rendered = true;
     } finally {
       try { this.gpuTimer?.end(gpuToken, rendered); } catch { /* Preserve render errors. */ }

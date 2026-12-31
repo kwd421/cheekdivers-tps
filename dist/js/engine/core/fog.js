@@ -125,8 +125,9 @@ export function installFog() {
   THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace("uniform float fogFar;",
     `uniform float fogFar;\n\t${FOG_AMOUNT}`).replace("varying float vFogDepth;", `varying float vFogDepth;\n\tvarying vec3 vFogDir;\n${SKY_COLOUR}`);
   THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("smoothstep( fogNear, fogFar, vFogDepth )",
-    "reedlineFog( vFogDepth, fogNear, fogFar, fogSky.w )").replace("mix( gl_FragColor.rgb, fogColor, fogFactor )",
-    "mix( gl_FragColor.rgb, reedlineFogColour( fogColor, vFogDir, fogFactor ), fogFactor )");
+    "vFogDepth > fogNear ? reedlineFog( vFogDepth, fogNear, fogFar, fogSky.w ) : 0.0")
+    .replace("gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor )",
+      "if (fogFactor > 0.) gl_FragColor.rgb = mix( gl_FragColor.rgb, reedlineFogColour( fogColor, vFogDir, fogFactor ), fogFactor )");
 }
 
 // [start (m over the eye), falloff (per m), floor]; none: no height term.

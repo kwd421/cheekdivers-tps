@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PAINT_STYLE, REALISM_STYLE } from "../core/scene-look.js";
 import { cloudField, levelFor, FIELD } from "./cloud-field.js";
 
 // Clouds: their shadows sliding over the ground (the stylized games' way: a
@@ -79,8 +80,7 @@ float cloudDensity( vec2 xz ) {
 // once more a rim towards the sun; each cut at the shadow's level, its edge
 // one pixel wide (fwidth: crisp at any range). Faded out from 0.4 of reach.
 export const CLOUD_SKY_GLSL = `${DENSITY}
-uniform bool animeRealism;
-uniform bool gouache;
+${REALISM_STYLE}${PAINT_STYLE}
 uniform vec2 skySunset;
 uniform vec3 cloudSkyLight, cloudSkyShade, cloudSkySun;
 float cloudCut( float n ) {

@@ -164,6 +164,7 @@ float viewAmbientAt(vec3 world){
  if(viewAmbientStrength<=0.)return 0.;
  if(dot(n,cameraPosition-world)<0.)n=-n;
  vec3 field=texture2D(viewAmbient,clamp((world.xz+n.xz*.1)/viewAmbientExtent+.5,0.,1.)).rgb;
+ if(field.x==0. && field.z==0.)return 0.;
  float lift=world.y-field.y, ao=0.;
  // Upward faces: the floor and low ledges (building foundations) take it,
  // crate and table tops do not.

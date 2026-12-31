@@ -3,7 +3,7 @@ import { random } from "../../engine/lib/math/scalar.js";
 import { canvasTexture } from "../../engine/world/materials.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { SPRAY_PAINT, FLOWER_PAINT, MEADOW_LIGHT } from "./gouache.js";
-import { animeRealism, gouache } from "../../engine/core/scene-look.js";
+import { animeRealism, gouache, PAINT_STYLE } from "../../engine/core/scene-look.js";
 
 // Match the turn between planted leaves when rebuilding their arch in GLSL.
 export const SPROUT_TURN = 2.4;
@@ -136,6 +136,7 @@ function sweptGrass(g, tile, rng, flower) {
 
 // Eight rooted sprays in the same 16 triangles. LOD drops whole sprays.
 export function meadowBlades(material) {
+  material.userData.fieldStyle = true;
   const prior = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + "-meadow";
   material.onBeforeCompile = shader => {
@@ -291,7 +292,7 @@ export function meadowBlades(material) {
           vDirectionalShadowCoord[0] -= directionalShadowMatrix[0][1] * (.78 * lift - .025);
         }
       #endif`);
-    shader.fragmentShader = FLOWER_PAINT + "\n" + varying + "uniform sampler2D meadowSheet;\n" + shader.fragmentShader.replace("#include <color_fragment>", `
+    shader.fragmentShader = FLOWER_PAINT + PAINT_STYLE + "varying vec3 vSpray; uniform sampler2D meadowSheet;\n" + shader.fragmentShader.replace("#include <color_fragment>", `
       #include <color_fragment>
       if ((animeRealism || gouache) && vSpray.z > .5) {
         vec4 ink = texture2D(meadowSheet, vSpray.xy);

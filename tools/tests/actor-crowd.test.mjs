@@ -374,3 +374,86 @@ test("skin uploads share identical poses only, never reordered limbs, stale fram
   kit.dispose();
   assert.equal(freed, 1);
 });
+
+test("unchanged instance streams keep pending uploads as a crowd shrinks and grows", () => {
+  const scene = new THREE.Scene(), batch = new LiveInstances(scene);
+  const a = new THREE.Mesh(geometry, material), b = new THREE.Mesh(geometry, material);
+  const camera = new THREE.PerspectiveCamera(60, 1, .1, 100);
+  camera.position.z = 8;
+  camera.updateMatrixWorld();
+  scene.add(a, b);
+  batch.prepare();
+  const [{ mesh, look }] = batch.batches, matrix = mesh.instanceMatrix;
+  function draw(n) {
+    scene.updateMatrixWorld();
+    batch.begin(camera);
+    assert.equal(mesh.count, n);
+    batch.end();
+    return [matrix.version, look.version];
+  }
+  const first = draw(2);
+  b.visible = false;
+  assert.deepEqual(draw(1), first);
+  assert.equal(matrix.updateRanges[0].count, 2 * matrix.itemSize);
+  matrix.clearUpdateRanges();
+  b.visible = true;
+  b.position.x = 1;
+  const moved = draw(2);
+  assert.deepEqual(moved, [first[0] + 1, first[1]]);
+  assert.equal(matrix.getComponent(1, 12), 1);
+  assert.deepEqual(draw(2), moved);
+  // While hidden from the shadow and colour passes the pending range can
+  // shrink. The old second slot must be submitted again on re-entry.
+  a.position.x = -1;
+  b.visible = false;
+  const short = draw(1);
+  assert.equal(matrix.updateRanges[0].count, matrix.itemSize);
+  b.visible = true;
+  assert.deepEqual(draw(2), [short[0] + 1, short[1]]);
+  assert.equal(matrix.updateRanges[0].count, matrix.array.length);
+  batch.dispose();
+});
+
+test("gathered loose parts agree with a fresh walk, including custom transforms and projection exclusions", () => {
+  const scene = new THREE.Scene(), matrices = new SceneMatrices(), batch = new LiveInstances(scene);
+  const rig = new THREE.Group(), spot = new THREE.Group(), skip = new THREE.Group(), custom = new THREE.Group();
+  spot.userData.groundProjectionReceiver = false;
+  skip.renderOrder = 1;
+  custom.updateMatrixWorld = function (force) { THREE.Group.prototype.updateMatrixWorld.call(this, force); };
+  const add = (parent, x) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.x = x;
+    parent.add(mesh);
+    return mesh;
+  };
+  scene.add(rig, spot, skip, custom);
+  const first = add(rig, 1), other = add(custom, 2), excluded = add(spot, 3), own = add(skip, 4);
+  add(spot, -3);
+  const spare = add(rig, -1);
+  spare.visible = false;
+  batch.prepare();
+  const camera = new THREE.PerspectiveCamera(60, 1, .1, 100);
+  camera.position.z = 8;
+  camera.updateMatrixWorld();
+  function snapshot(gather) {
+    matrices.update(scene, camera, gather);
+    batch.begin(camera, null, null, null, gather ? matrices : null);
+    try {
+      assert.equal(own.layers.mask, 1);
+      assert.equal(excluded.layers.mask, 0);
+      return batch.batches.map(({ mesh }) => [mesh.userData.groundProjectionReceiver,
+        ...Array.from({ length: mesh.count }, (_, i) => mesh.instanceMatrix.getComponent(i, 12))]);
+    } finally { batch.end(); }
+  }
+  const regular = snapshot(false);
+  assert.deepEqual(snapshot(true), regular);
+  assert.deepEqual(regular.map(row => row.slice(1)), [[1, 2], [3, -3]]);
+  first.visible = false;
+  spare.visible = true;
+  other.position.y = .25;
+  assert.deepEqual(snapshot(true), snapshot(false));
+  custom.visible = false;
+  assert.deepEqual(snapshot(true), snapshot(false));
+  assert.ok([first, spare, other, excluded].every(o => o.layers.mask === 1));
+  batch.dispose();
+});

@@ -1,10 +1,11 @@
 import { packedArray, ReuseList, sortPrefix, trim } from "../lib/object-shape.js";
 import * as THREE from "three";
-import { prepareStreamingAttribute, uploadStreamingPrefix } from "./effect-batch.js";
+import { prepareLiveAttribute, uploadLivePrefix } from "./effect-batch.js";
 import { instanceAppearance } from "./instance-appearance.js";
 import { instanceTransform, supportsInstanceShader } from "./instance-shader.js";
 import { lookMaterial, releaseLook, writeInstanceLook } from "./instance-look.js";
 import { InstancedSkin, instanceSkinSize, skinCapacity } from "./actors/instanced-skin.js";
+import { liveBranch } from "../core/scene-matrices.js";
 import { isFixedWorldBranch } from "../core/static-world.js";
 import { liveShadowRange, shadowReaches } from "./shadow-proxy.js";
 
@@ -68,7 +69,7 @@ function disposeShell(shell) {
 }
 
 function instanceAttribute(size, capacity, name) {
-  const attribute = prepareStreamingAttribute(new THREE.InstancedBufferAttribute(new Float32Array(size * capacity), size));
+  const attribute = prepareLiveAttribute(new THREE.InstancedBufferAttribute(new Float32Array(size * capacity), size));
   attribute.name = name;
   return attribute;
 }
@@ -177,9 +178,7 @@ export class LiveInstances {
   }
 
   collect(object, receiver, reserve, seen, casts = true, unit = null) {
-    if ((!reserve && (!object.visible || !object.matrixWorldAutoUpdate && isFixedWorldBranch(object))) ||
-        object.userData.renderPipeline === false || object.userData.groundProjection || object.userData.liveInstanceBatch ||
-        object.isGroup && object.renderOrder) return;
+    if ((!reserve && (!object.visible || !object.matrixWorldAutoUpdate && isFixedWorldBranch(object))) || !liveBranch(object)) return;
     receiver &&= object.userData.groundProjectionReceiver !== false;
     if ((object.isMesh || object.isSprite) && (casts || !object.castShadow)) {
       const record = this.record(object, receiver);
@@ -309,7 +308,7 @@ export class LiveInstances {
     }
     const { mesh } = batch;
     batch.capacity = capacity;
-    prepareStreamingAttribute(mesh.instanceMatrix);
+    if (!mesh.instanceMatrix.liveBits) prepareLiveAttribute(mesh.instanceMatrix);
     mesh.instanceMatrix.name ||= "instanceMatrix";
     mesh.geometry = shellGeometry(geometry);
     if (state.flash) batch.skin.prepareRig(mesh, object, capacity, state);
@@ -324,7 +323,7 @@ export class LiveInstances {
 
   // canCast(root): whether a unit's shadow casters may be batched (asked per
   // unit by the crowd).
-  begin(camera, shadow = null, canCast = null, shadowCamera = null) {
+  begin(camera, shadow = null, canCast = null, shadowCamera = null, sources = null) {
     const { projection, frustum, cameraTurn } = this;
     this.activeCount = 0;
     this.frame = (this.frame ?? 0) + 1;
@@ -335,7 +334,8 @@ export class LiveInstances {
     cameraTurn.setFromRotationMatrix(camera.matrixWorld);
     if (this.root.visible) for (const mesh of this.reserved) mesh.visible = false;
     this.root.visible = true;
-    this.collect(this.scene, true, false);
+    if (sources) sources.enlist(this);
+    else this.collect(this.scene, true, false);
     this.crowd?.collect(this, camera);
     const keys = this.pendingKeys.items;
     for (let k = 0; k < this.pendingKeys.count; k++) {
@@ -456,10 +456,10 @@ export class LiveInstances {
         this.suppressed.push(record);
       }
     }
-    uploadStreamingPrefix(mesh.instanceMatrix, mesh.count);
-    if (look) uploadStreamingPrefix(look, mesh.count);
-    if (uv) { uploadStreamingPrefix(uv, mesh.count); uploadStreamingPrefix(tint, mesh.count); }
-    if (payload) uploadStreamingPrefix(payload, mesh.count);
+    uploadLivePrefix(mesh.instanceMatrix, mesh.count);
+    if (look) uploadLivePrefix(look, mesh.count);
+    if (uv) { uploadLivePrefix(uv, mesh.count); uploadLivePrefix(tint, mesh.count); }
+    if (payload) uploadLivePrefix(payload, mesh.count);
     skin?.upload(mesh.count);
   }
 

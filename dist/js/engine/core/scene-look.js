@@ -12,6 +12,30 @@ const MIST_ALONG = 78, MIST_ACROSS = 48; // repeat distances in world metres
 export const animeRealism = { value: false };
 export const gouache = { value: false };
 
+// The river, grass and ground can each fill the screen. Specialize their
+// painted path so neither FFT reads nor relief shading have to stay live
+// in that program. The other looks keep their shared, switchable uniforms.
+export const PAINT_STYLE = `
+#ifdef REED_PAINT
+const bool gouache = true;
+#else
+uniform bool gouache;
+#endif
+`;
+export const REALISM_STYLE = `
+#ifdef REED_PAINT
+const bool animeRealism = false;
+#else
+uniform bool animeRealism;
+#endif
+`;
+export function setFieldStyle(material, painted) {
+  if (!material?.userData?.fieldStyle || !!material.defines?.REED_PAINT === painted) return;
+  if (painted) (material.defines ??= {}).REED_PAINT = 1;
+  else delete material.defines.REED_PAINT;
+  material.needsUpdate = true;
+}
+
 const fragmentPars = `
 uniform bool sceneLookActive;
 uniform vec3 sceneLookMid, sceneLookShadows, sceneLookHighlights;

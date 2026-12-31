@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { attachOutlines } from "../../dist/js/engine/render/actors/outline.js";
+import { attachOutlines, instanceOutlineKey } from "../../dist/js/engine/render/actors/outline.js";
 import { fadeDetail, installProjectedLods, levelShown, lodBands, prepareProjectedLods }
   from "../../dist/js/engine/render/model-lod.js";
 
@@ -41,18 +41,33 @@ function model(levels) {
   return root;
 }
 
-test("each level gets its own fade variant, and the level count must match the bands", () => {
+test("coverage follows the level through a shared program for body, ink and shadows", () => {
   const root = model(3);
   prepareProjectedLods(root, BANDS);
-  const meshes = root.children[0].children;
-  // three keys programs by material type plus this key: one variant per level and type.
-  for (const kind of [mesh => mesh.material, mesh => fadeDetail(mesh).depth, mesh => fadeDetail(mesh).distance])
-    assert.equal(new Set(meshes.map(mesh => kind(mesh).customProgramCacheKey())).size, 3);
+  const meshes = root.children[0].children.slice();
+  const limits = [[0, 0, ...BANDS[0]], BANDS.flat(), [...BANDS[1], 0, 0]];
   assert.deepEqual(meshes.map(mesh => [fadeDetail(mesh).near, fadeDetail(mesh).far]),
     [[null, BANDS[0]], [BANDS[0], BANDS[1]], [BANDS[1], null]]);
   installProjectedLods(root);
   const lod = root.children[0].children.find(child => child.isProjectedLod);
   assert.equal(lod.levels.length, 3);
+  for (const mesh of meshes) mesh.castShadow = true;
+  attachOutlines(root);
+  const ink = mesh => mesh.children.find(child => child.userData.outline);
+  for (const kind of [mesh => mesh.material, mesh => mesh.customDepthMaterial,
+    mesh => mesh.customDistanceMaterial, mesh => ink(mesh).material]) {
+    const materials = meshes.map(kind);
+    assert.equal(new Set(materials.map(m => m.customProgramCacheKey())).size, 1);
+    const values = materials.map(m => {
+      const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+      m.onBeforeCompile(shader);
+      return shader.uniforms.modelLodBands.value;
+    });
+    assert.deepEqual(values.map(v => v.toArray()), limits);
+  }
+  const keys = meshes.map(mesh => instanceOutlineKey(ink(mesh)));
+  assert.ok(keys.every(Boolean));
+  assert.equal(new Set(keys).size, meshes.length, "incompatible ink coverage cannot share a draw");
   assert.throws(() => prepareProjectedLods(model(3), [0.068, 0.105]), /3 LOD levels for 1 fade bands/);
 });
 

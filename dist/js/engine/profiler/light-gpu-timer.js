@@ -5,10 +5,20 @@
 // had one total ("그리기 전체") that rose from 2 to 4-8 ms with the same
 // draws, and could not say where. Each pass's draw calls and triangles go
 // to frame.passes. Results arrive a few frames late, into the frame that
-// drew them. Queries are kept and reused (no GL objects made mid-raid).
+// drew them. The timer reuses queries as their results arrive.
 // Off while the full profiler (its render probe times passes) or the
 // ?ai-log timer owns the query slot: timer queries cannot nest.
 const SCREEN = "화면", SHADOW = "그림자";
+
+// The same test as the exported hitch record. A driver whose intervals
+// repeatedly overlap cannot attribute time to individual branches. In that
+// case keep counting all passes without issuing more invalid queries.
+export function gpuOverlap(frame) {
+  if (!frame.wall || frame.cut) return;
+  let sum = 0;
+  for (const name in frame.gpu) sum += frame.gpu[name];
+  if (sum) return sum > 1.5 * frame.wall;
+}
 
 export function installLightGpuTimer(render, profiler) {
   const renderer = render.renderer, gl = renderer.getContext(), info = renderer.info.render;
@@ -17,6 +27,7 @@ export function installLightGpuTimer(render, profiler) {
   if (!ext) return () => {};
   const free = [], pending = [], names = new Map();
   let segment = null, segFrame = null, segPass = SCREEN, depth = 0, shadow = 0, calls = 0, triangles = 0, top = null;
+  let timing = true, measured = 0, overlap = 0;
   const active = () => profiler.light && !profiler.enabled && !render.gpuTimer && profiler.current && !gl.isContextLost();
   const targetPass = () => {
     const target = renderer.getRenderTarget();
@@ -36,22 +47,27 @@ export function installLightGpuTimer(render, profiler) {
     return name;
   };
   const close = () => {
-    if (!segment) return;
-    gl.endQuery(ext.TIME_ELAPSED_EXT);
+    if (!segFrame) return;
     const row = segFrame.passes[segPass] ||= { calls: 0, triangles: 0, programs: 0, cpu: 0 };
     row.calls += info.calls - calls; row.triangles += info.triangles - triangles;
-    pending.push(segment, segFrame, segPass);
-    segment = null;
+    if (segment) {
+      gl.endQuery(ext.TIME_ELAPSED_EXT);
+      pending.push(segment, segFrame, segPass);
+      segment = null;
+    }
+    segFrame = null;
   };
   // fresh: a top-level render that resets the renderer's counts as it starts.
   const open = (name, fresh = false) => {
     close();
-    segment = free.pop() || gl.createQuery();
     segFrame = profiler.current; segPass = name;
     calls = fresh ? 0 : info.calls; triangles = fresh ? 0 : info.triangles;
-    gl.beginQuery(ext.TIME_ELAPSED_EXT, segment);
+    if (timing) {
+      segment = free.pop() || gl.createQuery();
+      if (segment) gl.beginQuery(ext.TIME_ELAPSED_EXT, segment);
+    }
   };
-  const switchTo = (name) => { if (segment && name !== segPass) { branch = null; open(name); } };
+  const switchTo = (name) => { if (segFrame && name !== segPass) { branch = null; open(name); } };
   // The wrappers take three's own arguments by name: a rest parameter would
   // make an array on every draw call, always on (several MB a minute).
   // GPU segments only inside three's render calls: CPU gaps between them are not GPU time.
@@ -62,7 +78,11 @@ export function installLightGpuTimer(render, profiler) {
     // The main scene is "본 화면 · Scene" with SMAA on (the frame target,
     // engine/core/frame-passes.js), else "화면 · Scene"; "화면 · Mesh" is a
     // full-screen pass onto the canvas.
-    if (depth++ === 0) { top = scene; branch = null; open(drawName(top), renderer.info.autoReset); }
+    if (depth++ === 0) {
+      top = scene; branch = null;
+      open(drawName(top), renderer.info.autoReset);
+      if (!timing) segFrame.gpuOverlap = true;
+    }
     try { return render3.call(this, scene, camera); } finally { if (--depth === 0) { close(); top = null; } }
   };
   // Inside the main scene's draw: a row per scene branch (its top node under
@@ -94,7 +114,7 @@ export function installLightGpuTimer(render, profiler) {
   };
   const drawBuffer = renderer.renderBufferDirect;
   renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
-    if (segment && !shadow && top === render.scene) {
+    if (segFrame && !shadow && top === render.scene) {
       const name = branchOf(object);
       if (name !== branch) { branch = name; open(rowName(drawName(top), name)); }
     }
@@ -102,7 +122,7 @@ export function installLightGpuTimer(render, profiler) {
   };
   const shadowMap = renderer.shadowMap, shadowRender = shadowMap.render;
   shadowMap.render = function (lights, scene, camera) {
-    if (!segment) return shadowRender.call(this, lights, scene, camera);
+    if (!segFrame) return shadowRender.call(this, lights, scene, camera);
     shadow++;
     switchTo(SHADOW);
     try { return shadowRender.call(this, lights, scene, camera); } finally { shadow--; switchTo(drawName(top)); }
@@ -110,7 +130,7 @@ export function installLightGpuTimer(render, profiler) {
   const setTarget = renderer.setRenderTarget;
   renderer.setRenderTarget = function (target, face = 0, level = 0) {
     const value = setTarget.call(this, target, face, level);
-    if (segment && !shadow) switchTo(drawName(top));
+    if (segFrame && !shadow) switchTo(drawName(top));
     return value;
   };
   // Results that are ready, into their frames (called once a frame).
@@ -119,14 +139,27 @@ export function installLightGpuTimer(render, profiler) {
     if (gl.getParameter(ext.GPU_DISJOINT_EXT)) {
       for (let i = 0; i < pending.length; i += 3) free.push(pending[i]);
       pending.length = 0;
+      overlap = measured = 0;
       return;
     }
     let done = 0;
-    while (done < pending.length && gl.getQueryParameter(pending[done], gl.QUERY_RESULT_AVAILABLE)) {
+    while (done < pending.length && pending[done + 1] !== profiler.current &&
+        gl.getQueryParameter(pending[done], gl.QUERY_RESULT_AVAILABLE)) {
       const frame = pending[done + 1], name = pending[done + 2];
       frame.gpu[name] = (frame.gpu[name] || 0) + gl.getQueryParameter(pending[done], gl.QUERY_RESULT) / 1e6;
       free.push(pending[done]);
       done += 3;
+      // Ignore occasional short frames. Switch only on consistent overlap,
+      // counting a whole completed frame once, even across separate polls.
+      if (timing && pending[done + 1] !== frame) {
+        const over = gpuOverlap(frame);
+        if (over === undefined) continue;
+        if (over) overlap++;
+        if (++measured === 12) {
+          if (overlap >= 9) timing = false;
+          overlap = measured = 0;
+        }
+      }
     }
     if (done) pending.splice(0, done);
   };

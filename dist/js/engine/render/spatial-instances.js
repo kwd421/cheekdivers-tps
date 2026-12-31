@@ -3,7 +3,7 @@ import { batchOutline, ownsLines, stockOutlineKey } from "./actors/outline.js";
 import { cellFadeMaterial, isInstanceCell } from "./model-lod.js";
 import { prepareStreamingAttribute, uploadStreamingPrefix } from "./effect-batch.js";
 import { CellCulling } from "./cell-culling.js";
-import { SpatialBranches, shown } from "./spatial-branches.js";
+import { GrassCells, SpatialBranches, shown } from "./spatial-branches.js";
 import { derivedMaterial } from "./asset-registry.js";
 import { receiverBounds, receiverCells } from "./ground-receivers.js";
 
@@ -63,6 +63,7 @@ export class SpatialInstances {
     // nodes on the third-person field in every pass and updated each LOD
     // again after visitLod had (2026-12-19).
     this.wholeLods = [];
+    this.grass = [];
     this.hiddenLods = [];
     this.draws = 0;
     this.branches = new SpatialBranches();
@@ -234,7 +235,17 @@ export class SpatialInstances {
           entries.every(e => isInstanceCell(e.object) && e.object.parent === lod) &&
           lod.levels.every(level => level === last || batched.has(level.object))) blanks.set(lod, last);
     }
-    this.branches.build(this.batches, this.lods, blanks);
+    const grouped = new Set(), stands = new Set();
+    this.grass.length = 0;
+    for (const lod of blanks.keys()) if (lod.parent?.userData.grassCells) stands.add(lod.parent);
+    for (const stand of stands) {
+      if (!stand.children.every(lod => blanks.has(lod) && lod.autoUpdate && lod.update === THREE.LOD.prototype.update &&
+          lod.levels.every(({ object }) => !object.castShadow && !object.children.length))) continue;
+      for (const lod of stand.children) grouped.add(lod);
+      this.grass.push(new GrassCells(stand, blanks, batched));
+    }
+    this.wholeLods = this.wholeLods.filter(({ lod }) => !grouped.has(lod));
+    this.branches.build(this.batches, this.lods, blanks, grouped);
     this.cullCells(root);
   }
 
@@ -250,6 +261,7 @@ export class SpatialInstances {
     view.shadow = sun?.shadow.getFrustum() ?? null;
     // Only what changed is counted again: an entry's drawn and shadow counts
     // move its batch's totals (count), and a batch is uploaded only then.
+    for (const stand of this.grass) stand.draw(camera, this);
     this.branches.walk(this.visitLod, this.visitEntry, this.clearEntry);
     for (const batch of this.batches) {
       const { mesh, caster, entries } = batch;
@@ -383,7 +395,7 @@ export class SpatialInstances {
       caster?.dispose();
     }
     this.batches.length = 0;
-    this.wholeLods.length = 0;
+    this.wholeLods.length = this.grass.length = 0;
     this.lods.clear();
     this.branches.build(this.batches, this.lods);
     this.cells.dispose();

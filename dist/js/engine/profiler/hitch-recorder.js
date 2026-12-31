@@ -1,7 +1,7 @@
 import { profiler as sharedProfiler, WAIT_UPDATE, WAIT_NEXT } from "./frame-profiler.js";
 import { saveJSON } from "./save-json.js";
 import { creationSeal } from "../render/creation-seal.js";
-import { installLightGpuTimer } from "./light-gpu-timer.js";
+import { gpuOverlap, installLightGpuTimer } from "./light-gpu-timer.js";
 
 // Hitch record (always on in the game, the shipped build too): the frame
 // profiler runs in its light mode (top-level sections, no render probe) and
@@ -187,7 +187,7 @@ export class HitchRecorder {
   }
   report() {
     const { raid } = this, canvas = this.render.renderer.domElement, t0 = raid?.t0 ?? 0;
-    return { kind: "reedline-hitches", version: 1, about: "끊김 프레임(hitchFrames)과 그 앞 30프레임. drop: 최근 30프레임 중앙값이 기준(최근 600프레임 중앙값, baseline)의 1.3배를 넘은 지속 하락. 시간은 ms, 힙은 KB. gpu: 패스별 GPU 시간(그림자·렌더 타깃·화면), passes: 패스별 [드로우콜, 삼각형], gl.camera: 카메라 [x, y, z, zoom]. gpuTiming.reliable이 false면(애플 M 계열 등 타일 GPU) 패스별 GPU 시간은 서로 겹쳐 재져 믿을 수 없음. 가벼운 기록(lightSections): 뷰 사건은 수만 세고 시간은 그 사건이 나온 규칙 구역에 들어감. 종류별 시간은 F9 프로파일러.", raidStarted: raid?.started ?? null, saved: new Date().toISOString(),
+    return { kind: "reedline-hitches", version: 1, about: "끊김 프레임(hitchFrames)과 그 앞 30프레임. drop: 최근 30프레임 중앙값이 기준(최근 600프레임 중앙값, baseline)의 1.3배를 넘은 지속 하락. 시간은 ms, 힙은 KB. gpu: 패스별 GPU 시간(그림자·렌더 타깃·화면), passes: 패스별 [드로우콜, 삼각형], gl.camera: 카메라 [x, y, z, zoom]. gpuTiming.reliable이 false면(애플 M 계열 등 타일 GPU) 패스별 GPU 시간을 신뢰할 수 없음. skippedOverlap은 반복해서 겹치는 GPU 시간 측정을 중단하고 패스별 드로·삼각형만 센 프레임 수. 가벼운 기록(lightSections): 뷰 사건은 수만 세고 시간은 그 사건이 나온 규칙 구역에 들어감. 종류별 시간은 F9 프로파일러.", raidStarted: raid?.started ?? null, saved: new Date().toISOString(),
       rule: HITCH_RULE, liveFrames: raid?.frames ?? 0, medianWall: round(this.median), droppedRecords: raid?.dropped ?? 0,
       machine: this.machine(canvas), gpuTiming: this.gpuTiming(), lightSections: !this.profiler.enabled, storageWrites: this.writes,
       hitches: this.records.map(r => this.recordOut(r, t0)) };
@@ -208,15 +208,15 @@ export class HitchRecorder {
   // rows add up to over 1.5 times their wall time mark the record's GPU
   // times unreliable, so nobody reads them as costs.
   gpuTiming() {
-    let frames = 0, over = 0;
-    for (const record of this.records) for (const f of record.frames) {
-      let sum = 0;
-      for (const key in f.gpu) sum += f.gpu[key];
-      if (!sum || !f.wall) continue;
+    let frames = 0, over = 0, skippedOverlap = 0;
+    for (const record of this.records) for (const frame of record.frames) {
+      if (frame.gpuOverlap) skippedOverlap++;
+      const overlap = gpuOverlap(frame);
+      if (overlap === undefined) continue;
       frames++;
-      if (sum > 1.5 * f.wall) over++;
+      if (overlap) over++;
     }
-    return { framesWithGpu: frames, overWall: over, reliable: frames > 0 && over / frames < 0.1 };
+    return { framesWithGpu: frames, overWall: over, skippedOverlap, reliable: frames > 0 && !skippedOverlap && over / frames < 0.1 };
   }
   machine(canvas) {
     if (!this.gpu) {

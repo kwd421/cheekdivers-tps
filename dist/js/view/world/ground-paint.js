@@ -191,6 +191,7 @@ function fieldBlend(ground, width, depth, tiles) {
   const flags = "#define FIELD_RELIEF\n" + (tiles.palette ? "#define FIELD_PALETTE\n" : "");
   const cover = tiles.palette && tiles.cover;
   mat.fieldPaint = mask;
+  mat.userData.fieldStyle = Boolean(tiles.palette);
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       groundMask: { value: mask }, tileRock: { value: rock.texture }, tileBank: { value: bank.texture },

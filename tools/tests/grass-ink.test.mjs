@@ -3,6 +3,8 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { createCanvas, Path2D } from "@napi-rs/canvas";
 import { attachOutlines } from "../../dist/js/engine/render/actors/outline.js";
+import { installInstanceDetails, registerInstanceCell, registerInstanceDetail } from "../../dist/js/engine/render/model-lod.js";
+import { SpatialInstances } from "../../dist/js/engine/render/spatial-instances.js";
 import { GrassBend } from "../../dist/js/engine/render/grass-bend.js";
 import { applyGrassInk } from "../../dist/js/engine/render/grass-ink.js";
 import { cloudField } from "../../dist/js/engine/render/cloud-field.js";
@@ -318,4 +320,55 @@ test("field grass, leaves and flowers share anchored geometry and the meadow sha
       }
     }
   }
+});
+
+test("grouped grass keeps its zoom hysteresis, density and independent material overrides", () => {
+  const scene = new THREE.Scene(), root = new THREE.Group(), view = new THREE.PerspectiveCamera(60, 1, .1, 400);
+  const spatial = new SpatialInstances(scene), geometry = new THREE.BoxGeometry(), material = new THREE.MeshBasicMaterial();
+  scene.add(root);
+  const cells = [0, -90].map(z => {
+    const mesh = new THREE.InstancedMesh(geometry, material, 2);
+    mesh.position.z = z;
+    mesh.userData.grass = true;
+    registerInstanceCell(mesh);
+    registerInstanceDetail(mesh, [null], [0, 20], 16);
+    root.add(mesh);
+    return mesh;
+  });
+  installInstanceDetails(root);
+  scene.updateMatrixWorld(true);
+  root.traverse(o => { o.matrixWorldAutoUpdate = false; });
+  spatial.prepare(root);
+  const stand = cells[0].parent.parent;
+  function draw(z, count, zoom = 1, own = false) {
+    view.position.z = z;
+    view.zoom = zoom;
+    view.updateProjectionMatrix();
+    view.updateMatrixWorld();
+    spatial.begin(view, null);
+    try {
+      assert.equal(spatial.batches[0].mesh.count, count);
+      if (root.visible) assert.equal(stand.visible, own);
+    } finally { spatial.end(); }
+    assert.ok(stand.visible && cells.every(mesh => mesh.layers.mask === 1));
+  }
+  draw(80, 0);
+  draw(16, 2);
+  draw(21, 0);
+  draw(19, 0);
+  draw(17, 2);
+  draw(33, 0);
+  draw(33, 2, 2);
+  cells[0].count = 1;
+  draw(33, 1, 2);
+  root.visible = false;
+  draw(33, 0, 2);
+  root.visible = true;
+  draw(-80, 2);
+  cells[1].material = material.clone();
+  draw(-80, 0, 1, true);
+  cells[1].material = material;
+  draw(-80, 2);
+  draw(15, 1);
+  spatial.dispose();
 });

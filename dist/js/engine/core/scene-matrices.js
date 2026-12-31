@@ -1,4 +1,5 @@
 import { Object3D, SkinnedMesh, Camera } from "three";
+import { ReuseList } from "../lib/object-shape.js";
 import { isFixedWorldBranch } from "./static-world.js";
 import { deriveFromWorldMatrix } from "./world-matrix-derived.js";
 
@@ -146,16 +147,31 @@ export function sharePoseMark(objects) {
 // the object's change record.
 export { updateNode, stateOf, ordinary, world as worldMatrix };
 
+// Reserve-time traversal and the live matrix walk agree on where a
+// batch would change the render order or the ground projection pass.
+export function liveBranch(object) {
+  return object.userData.renderPipeline !== false && !object.userData.groundProjection &&
+    !object.userData.liveInstanceBatch && !(object.isGroup && object.renderOrder);
+}
+
+// Preserve traversal order (including transparent items). The draw takes
+// each material after presentation passes have restored their overrides.
+// Custom matrix updaters own their descendants: collect those as a tree.
+const RECEIVER = 1, EXCLUDED = 2, SUBTREE = 4;
+
 export class SceneMatrices {
   // units: roots (children of the walked scene) that another system walks
   // (the actor crowd, render/crowd/actor-crowd.js): skipped here.
   constructor(units = null) {
     this.units = units;
+    this.sources = new ReuseList();
+    this.flags = [];
   }
   // walked: the nodes the last update visited (the profiler's count).
-  update(scene, camera) {
+  update(scene, camera, gather = false) {
     this.walked = 0;
-    this.walk(scene, 0, camera);
+    this.sources.clear();
+    this.walk(scene, 0, camera, gather ? RECEIVER : 0);
   }
   invalidate(object) {
     const state = object[STATE];
@@ -166,7 +182,23 @@ export class SceneMatrices {
     return world(object, parentRevision);
   }
 
-  walk(object, parentRevision, camera) {
+  enlist(owner) {
+    const { items, count } = this.sources;
+    for (let i = 0; i < count; i++) {
+      const object = items[i], mode = this.flags[i], receiver = (mode & RECEIVER) !== 0;
+      if (mode & SUBTREE) owner.collect(object, receiver, false);
+      else {
+        const record = owner.record(object, receiver);
+        if (record) {
+          record.unit = null;
+          owner.enlist(record);
+        }
+      }
+    }
+    this.sources.clear();
+  }
+
+  walk(object, parentRevision, camera, mode = 0) {
     // Hidden leaves first (pooled effects, idle instance batches): a property
     // read is cheaper than the fixed-branch lookup.
     if (!object.visible && !object.userData.skinJoint && object.userData.renderPipeline !== false) return;
@@ -176,11 +208,23 @@ export class SceneMatrices {
       object.updateMatrixWorld(true);
       return;
     }
+    if (mode) {
+      if (!object.visible || !liveBranch(object)) mode = 0;
+      else if (object.userData.groundProjectionReceiver === false) mode = EXCLUDED;
+    }
     const update = object.updateMatrixWorld;
     if (update !== Object3D.prototype.updateMatrixWorld && update !== SkinnedMesh.prototype.updateMatrixWorld &&
         update !== Camera.prototype.updateMatrixWorld) {
       object.updateMatrixWorld(true);
+      if (mode) {
+        this.flags[this.sources.count] = mode | SUBTREE;
+        this.sources.push(object);
+      }
       return;
+    }
+    if (mode && (object.isMesh || object.isSprite)) {
+      this.flags[this.sources.count] = mode;
+      this.sources.push(object);
     }
     const revision = world(object, parentRevision);
     this.walked++;
@@ -190,7 +234,7 @@ export class SceneMatrices {
       object.update(camera);
     }
     if (!object.isScene) {
-      for (const child of object.children) this.walk(child, revision, camera);
+      for (const child of object.children) this.walk(child, revision, camera, mode);
       return;
     }
     // A root's presentation that animates while drawn runs first
@@ -199,7 +243,7 @@ export class SceneMatrices {
     for (const child of object.children) {
       if (units?.has(child)) continue;
       child.userData.beforeDraw?.();
-      this.walk(child, revision, camera);
+      this.walk(child, revision, camera, mode);
     }
   }
 }

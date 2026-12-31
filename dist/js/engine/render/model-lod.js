@@ -72,6 +72,7 @@ export function copyInstanceDetail(source, chunk) {
   if (instanceDetails.has(source)) instanceDetails.set(chunk, instanceDetails.get(source));
 }
 export function installInstanceDetails(root) {
+  let grass;
   const meshes = [];
   root.traverse(mesh => { if (instanceDetails.has(mesh)) meshes.push(mesh); });
   for (const mesh of meshes) {
@@ -122,7 +123,16 @@ export function installInstanceDetails(root) {
     lod.visible = mesh.visible;
     mesh.visible = true;
     for (const level of levels.slice(1)) level.visible = false;
-    parent.add(lod);
+    // Group contiguous immutable grass placements so all their source
+    // levels can leave the scene walk together. No change in draw order.
+    if (mesh.userData.grass && !mesh.castShadow && !blend && geometries.at(-1) === null) {
+      if (!grass || grass !== parent.children.at(-1)) {
+        grass = new THREE.Group();
+        grass.userData.grassCells = true;
+        parent.add(grass);
+      }
+      grass.add(lod);
+    } else parent.add(lod);
     // A chunk's frozen world transform predates the new parent.
     for (const level of levels) level.matrixWorldAutoUpdate = true;
   }
@@ -242,31 +252,34 @@ export function cellFadeMaterial(source) {
 
 // In a band the nearer (more detailed) level keeps the fragments under the
 // coverage and the farther level the rest.
-function bandFade([lo, hi], nearer) {
-  const low = lo.toFixed(6), high = hi.toFixed(6);
+function bandFade(pair, nearer) {
   return `
-if (modelLodSize > ${low} && modelLodSize < ${high}) {
-  float coverage = smoothstep(${low}, ${high}, modelLodSize);
+if (modelLodSize > modelLodBands.${pair[0]} && modelLodSize < modelLodBands.${pair[1]}) {
+  float coverage = smoothstep(modelLodBands.${pair[0]}, modelLodBands.${pair[1]}, modelLodSize);
   float threshold = ${threshold};
   if (threshold ${nearer ? ">=" : "<"} coverage) discard;
 }`;
 }
+const discardBands = bandFade("xy", false) + bandFade("zw", true);
 
-// near: the band to the previous level, far: to the next (null at the ends).
-function fadeMaterial(material, { near, far }) {
+// One program per material type for all levels. The previous and next
+// transitions follow the material into the ink and both shadow passes.
+// A missing neighbour has the empty open interval (0, 0).
+function fadeMaterial(material, detail) {
   const instanceCompatible = supportsInstanceShader(material);
   const prior = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     prior.call(material, shader, renderer);
     Object.assign(shader.uniforms, cameras);
+    shader.uniforms.modelLodBands = detail.uniform;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${VERTEX_PARS}`)
       .replace("#include <project_vertex>", VERTEX);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float modelLodSize;")
+      .replace("#include <common>", "#include <common>\nvarying float modelLodSize;\nuniform vec4 modelLodBands;")
       .replace("#include <alphatest_fragment>", `
-#include <alphatest_fragment>${near ? bandFade(near, false) : ""}${far ? bandFade(far, true) : ""}`);
+#include <alphatest_fragment>${discardBands}`);
   };
-  material.customProgramCacheKey = () => `${key}-model-lod:${near ?? ""}:${far ?? ""}`;
+  material.customProgramCacheKey = () => `${key}-model-lod:bands`;
   if (instanceCompatible) allowInstanceShader(material);
   return material;
 }
@@ -278,7 +291,7 @@ export function prepareProjectedLods(root, range) {
   for (const levels of projectedSets(root)) {
     if (levels.length !== bands.length + 1)
       throw new Error(`${levels[0].name}: ${levels.length} LOD levels for ${bands.length} fade bands`);
-    // Each level owns a shader variant. Copies of the rig share its materials.
+    // Copies of the rig share each level’s material and fade thresholds.
     levels.forEach((mesh, index) => {
       const source = mesh.material;
       mesh.material = source.clone();
@@ -288,7 +301,10 @@ export function prepareProjectedLods(root, range) {
       mesh.material.onBeforeCompile = source.onBeforeCompile;
       mesh.material.customProgramCacheKey = source.customProgramCacheKey;
       if (supportsInstanceShader(source)) allowInstanceShader(mesh.material);
-      const detail = { bands, near: bands[index - 1] ?? null, far: bands[index] ?? null };
+      const near = bands[index - 1] ?? null, far = bands[index] ?? null;
+      // Preserve the precision of the former shader constants.
+      const limits = [...(near ?? [0, 0]), ...(far ?? [0, 0])].map(n => Number(n.toFixed(6)));
+      const detail = { bands, near, far, uniform: { value: new THREE.Vector4().fromArray(limits) } };
       fadeMaterial(mesh.material, detail);
       detail.depth = fadeMaterial(new THREE.MeshDepthMaterial(), detail);
       detail.distance = fadeMaterial(new THREE.MeshDistanceMaterial(), detail);
@@ -324,7 +340,12 @@ export function installProjectedLods(root) {
 export function fadeDetail(mesh) { return projectedDetails.get(mesh) ?? projectedDetails.get(mesh.material) ?? null; }
 export function fadeModelOutline(mesh, material) {
   const detail = fadeDetail(mesh);
-  if (detail) fadeMaterial(material, detail);
+  if (detail) {
+    fadeMaterial(material, detail);
+    // Batches share one uniform. A common program alone no longer
+    // guarantees the two hulls have the same coverage.
+    material.userData.outlineBands = detail.uniform.value.toArray().join(",");
+  }
 }
 
 // The meshes under root that share a material, drawn as one each (in root's

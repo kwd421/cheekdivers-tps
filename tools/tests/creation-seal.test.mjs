@@ -169,3 +169,89 @@ test("three reports full program re-selections; the seal flags a material re-sel
     assert.equal(seal.report().reselected, 12);
   } finally { console.error = error; }
 });
+
+test("raid warmup links both field looks without moving hidden meshes or leaving the wrong style", async t => {
+  const THREE = await import("three");
+  const { compileRaidPrograms } = await import("../../dist/js/view/core/raid-render-warmup.js");
+  const { setFieldStyle, gouache } = await import("../../dist/js/engine/core/scene-look.js");
+  const scene = new THREE.Scene(), parent = new THREE.Group(), mat = new THREE.MeshToonMaterial();
+  mat.userData.fieldStyle = true;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(), mat), sibling = new THREE.Mesh();
+  parent.visible = false;
+  scene.add(parent);
+  parent.add(grass, sibling);
+  const old = gouache.value;
+  t.after(() => { gouache.value = old; });
+  let target = {}, fail = false;
+  const properties = new Map(), initial = target, linked = [];
+  const renderer = {
+    getRenderTarget: () => target, setRenderTarget(v) { target = v; },
+    getActiveCubeFace() {}, getActiveMipmapLevel() {}, extensions: { has: () => true },
+    getContext: () => ({ isContextLost: () => false }), properties,
+    compile(root, camera, lights = root) {
+      assert.equal(lights, scene);
+      assert.equal(grass.parent, parent);
+      assert.equal(target, null);
+      const seen = new Set();
+      root.traverseVisible(mesh => {
+        const m = mesh.material;
+        if (!m) return;
+        const style = m === mat ? !!m.defines.REED_PAINT : "other";
+        seen.add(m);
+        properties.set(m, { currentProgram: { isReady: () => true, getUniforms() { linked.push(style); } } });
+      });
+      if (fail) throw Error("link interrupted");
+      return seen;
+    },
+  };
+  const load = () => compileRaidPrograms({ renderer, scene, updateCamera() {} }, [], new AbortController().signal);
+  for (const first of [true, false]) {
+    linked.length = 0;
+    gouache.value = first;
+    setFieldStyle(mat, first);
+    await load();
+    assert.deepEqual(new Set(linked), new Set([true, false, "other"]));
+    assert.equal(!!mat.defines.REED_PAINT, first);
+    assert.equal(parent.visible, false);
+    assert.equal(target, initial);
+  }
+  fail = true;
+  await assert.rejects(load, /link interrupted/);
+  assert.equal(!!mat.defines.REED_PAINT, gouache.value);
+  assert.equal(grass.parent, parent);
+  assert.equal(parent.visible, false);
+  assert.equal(target, initial);
+});
+
+test("releasing one held model keeps the ink of other copies resident", async () => {
+  const THREE = await import("three");
+  const { attachOutlines } = await import("../../dist/js/engine/render/actors/outline.js");
+  const { WeaponEquipmentView } = await import("../../dist/js/view/combat/weapon-equipment-view.js");
+  const scene = new THREE.Scene();
+  const equipment = new WeaponEquipmentView({ player: { model: {} }, view: { render: { scene } } });
+  const hold = geometry => {
+    const root = new THREE.Group(), mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
+    mesh.castShadow = true;
+    root.add(mesh);
+    scene.add(root);
+    attachOutlines(root);
+    const ink = mesh.children.find(o => o.userData.outline).geometry;
+    assert.notEqual(ink, geometry);
+    return { model: { root }, ink };
+  };
+  for (const merged of [false, true]) {
+    const shared = new THREE.BoxGeometry();
+    shared.userData.shared = true;
+    if (merged) shared.userData.parts = [{ geometry: new THREE.BoxGeometry(), matrix: new THREE.Matrix4() }];
+    const held = hold(shared), other = hold(shared), own = hold(new THREE.BoxGeometry());
+    assert.equal(other.ink, held.ink);
+    const disposed = new Set();
+    for (const part of [shared, other.ink, own.ink]) part.addEventListener("dispose", () => disposed.add(part));
+    equipment.release(held);
+    equipment.release(own);
+    assert.equal(other.model.root.parent, scene);
+    assert.ok(!disposed.has(shared) && !disposed.has(other.ink), "the remaining holder still draws the shared hull");
+    assert.ok(disposed.has(own.ink), "private ink leaves with its sole holder");
+    equipment.release(other);
+  }
+});

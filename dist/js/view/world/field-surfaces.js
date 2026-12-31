@@ -1,3 +1,4 @@
+import { PAINT_STYLE } from "../../engine/core/scene-look.js";
 import { MEADOW_PAINT, PAINTED_TURF } from "./gouache.js";
 
 // A field with a shared set of natural surfaces can shade them in its solid
@@ -11,7 +12,7 @@ uniform sampler2D groundMask, tileRock, tileBank, tileYard, tileTrail, groundNoi
 uniform vec2 inverseField;
 float fieldGloss = 0.;
 #ifdef FIELD_PALETTE
-uniform bool gouache;
+${PAINT_STYLE}
 float grassAmount = 0.;
 ${MEADOW_PAINT}
 uniform sampler2D turfSheet;

@@ -13,6 +13,29 @@ export const uploadStreamingPrefix = (attr, count) => {
   attr.needsUpdate = true;
 };
 
+// A live batch often changes just one stream (pose, tint or opacity).
+// Compare the exact Float32 bits, even across a change in member order.
+// The snapshot is the prefix we last submitted, including a pending range
+// if every pass skipped this batch. Never clear such a range on a match.
+export function prepareLiveAttribute(attr) {
+  const { array } = attr;
+  attr.liveBits = new Uint32Array(array.buffer, array.byteOffset, array.length);
+  attr.liveCopy = new Uint32Array(array.length);
+  attr.liveLength = 0;
+  return prepareStreamingAttribute(attr);
+}
+
+export function uploadLivePrefix(attr, count) {
+  const { liveBits, liveCopy, liveLength } = attr;
+  const n = count * attr.itemSize;
+  let i = 0;
+  while (i < n && i < liveLength && liveBits[i] === liveCopy[i]) i++;
+  if (i === n) return;
+  for (; i < n; i++) liveCopy[i] = liveBits[i];
+  attr.liveLength = n;
+  uploadStreamingPrefix(attr, count);
+}
+
 // One geometry/program for an effect part. Repack just the live instances;
 // the CPU makes no scene objects as effects start, change or expire.
 export class MeshEffectBatch {

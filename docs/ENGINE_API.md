@@ -75,7 +75,10 @@ arguments, update its line here in the same commit.
   edge radius as `box`. Pass `0` for a straight lattice member seen at distance.
 - **Shared GPU data**: geometry and materials marked `userData.shared = true`
   are never disposed by the objects that use them. Everything else is owned by
-  whoever created it and disposed there. Exception: Three Sprite geometry is
+  whoever created it and disposed there. `attachOutlines` gives the cached ink
+  hull of a shared model the same lifetime as its source. Removing a held
+  weapon must leave that hull available to its other copies. Private hulls
+  leave with the mesh that owns them. Exception: Three Sprite geometry is
   internally shared without this marker. Name labels use `userData.dispose()`
   for their material/map; do not dispose their geometry or free the map twice.
 - **Lifecycle objects** (below) own their per-frame work; nothing polls them
@@ -934,8 +937,13 @@ preset. New profiles start in `"gouache"`. Loading older settings maps
 `applyGraphicsSettings()` updates the shared `gouache` and `animeRealism`
 uniforms from `engine/core/scene-look.js`. Both are false in classic mode.
 Reuse the uniform objects in scene material hooks so a switch reaches the
-current meshes, their shadow casters, the rig and the sky together. Keep
-the program key independent of their live values.
+current meshes, their shadow casters, the rig and the sky together.
+For the field palette, blades and painted shore only, set
+`material.userData.fieldStyle` and include `PAINT_STYLE` or `REALISM_STYLE`
+where the uniform is declared. `setFieldStyle(material, painted)` selects
+a prelinked `REED_PAINT` variant in gouache. Style changes restore the
+shared uniforms for the other looks. Warm both programs under the current
+lights, including after enabling or disabling shadows in the options menu.
 
 Gouache uses the same world-space colours and sunlight for the meadow
 and the grass growing there. On non-face toon surfaces, `toonSunVisibility`
@@ -2622,6 +2630,12 @@ identical skeletons and palette revisions. Each batch owns and disposes
 its original texture. During a draw, only active batch meshes appear in
 `LiveInstances.root.children`. The complete pool returns on `end()`.
 
+For a live instance stream with a fixed Float32 array, reserve its snapshot
+using `prepareLiveAttribute(attribute)` and call `uploadLivePrefix(attribute,
+count)` once packed. Only this path may write the array and request uploads.
+An unchanged prefix keeps the current version and any pending upload.
+Effects rewritten every frame can keep `uploadStreamingPrefix` directly.
+
 Actor roots registered in `render.actorRoots` (children of the scene) are the
 actor crowd (`engine/render/crowd/actor-crowd.js` `ActorCrowd`, `render.crowd`):
 the scene's matrix walk leaves them out, and each frame the live instances'
@@ -2684,7 +2698,14 @@ indoors (`PlayerVision.eachShade`), so either batch has room for them all and
 an enemy walking through a door makes nothing. Another state that splits units
 between batches in play needs the same.
 
-`LiveInstances.begin(camera, shadowFrustum, canCast, shadowCamera)`
+The main view calls `SceneMatrices.update(scene, camera, true)` to collect
+loose mesh and sprite candidates in transform order. Pass that object as
+`sources` for the same draw only, with the same visible hierarchy.
+Custom transform roots keep their own subtree walks. Omit it for alternate
+views, warmup draws or changes of hierarchy. The actor crowd still walks
+its own roots.
+
+`LiveInstances.begin(camera, shadowFrustum, canCast, shadowCamera, sources)`
 uses the union of camera and light coverage. Passing the sun camera lets
 opaque batches pack its casters first and shorten only that shadow draw.
 For off-screen static instances, `shadowReaches` tests a sphere swept along
@@ -2888,7 +2909,12 @@ with distance).
   triangles in `frame.passes`; render targets carry `texture.name` for these
   rows; a record's `gpuTiming.reliable` is false when the rows add up to
   over 1.5 times the frame's wall time, as on tiled GPUs where the pass
-  segments overlap) and `profiler.onFrame(listener)` (each frame once its
+  segments overlap). After repeated overlap (at least nine of twelve
+  completed frames with results), the light recorder stops submitting
+  queries for this renderer. It still counts draws and triangles per pass.
+  `gpuTiming.skippedOverlap` counts affected frames in the report and
+  `reliable` stays false. F9 and the separate GPU log keep their own timers.
+  The profiler also exposes `profiler.onFrame(listener)` (each frame once its
   wall time is known; `null` when a raid loads). `hitches.attach(render,
   { live, context, storage })` (the frame loop): a live frame over 25 ms, or
   over twice the running median (120 live frames) and 12 ms, is stored with
@@ -3143,6 +3169,10 @@ intermediate posts. The prop's default scene is used for standalone placements.
 `modelLevels(root)` groups them by the name before the suffix. Passing `false`
 collects a single prop's levels. `createModelLod(levels, distances)` mounts
 prop copies and selects them by camera distance in metres.
+For projected levels the material holds the previous and next fade bands
+in `modelLodBands`. Keep the same uniform for colour, ink, depth and
+distance. Different levels can share a program. Ink with different bands
+must keep separate batches.
 A model whose parts move has one such set per part, each under the part's own
 node (`door_l` holding `door_l_LOD0`, `door_l_LOD1`): `installPartLods(copy,
 distances)` mounts one LOD under each node, and every part shows the level the
@@ -3157,6 +3187,11 @@ instancing batches meshes that share one (keyed by it). A level may instead be
 `{ geometry, material, depth }`: drawn with its own material and shadow depth
 material (the modelled trees' far cards). Use `null` as a final level after a fade
 to skip all placement uploads and draws beyond the last distance.
+The fixed grass cells with an empty last level, no blend, no shadow and all
+leaves batched share a parent. Keep these generated cells and their levels
+fixed. A list around the camera includes a margin for motion. Three still
+selects each nearby level with its normal hysteresis and zoom. Changing a
+leaf material allows the original mesh to draw again.
 Set `blend` for a pair of canopy levels whose placements both batch and do not
 cast shadows. The two shapes shrink and grow across the existing hysteresis
 band. Each active placement uses a signed byte for coverage. Changes to that

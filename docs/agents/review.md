@@ -19,6 +19,19 @@
 2. 원인을 고치거나 원문과 같은 조건에서 반증한다. 원래 실패와 이웃 사례를 다시 확인한 뒤에만 **통과**로 바꾼다. 재현이 안 되면 조건과 한계를 남긴다.
 3. 재개·인계 때는 미결 항목부터 연다. 빌드나 촬영 조건이 바뀌면 영향받은 판정을 다시 연다. 요청한 범위가 충족된 빌드만 승인 범위에서 공개한다. 배포 성공과 공개 주소에서 실제 동작 확인은 따로 적는다.
 
+## 2027-01-01 강에서 움직이며 재장전할 때
+
+원자료는 작업 공간의 `field-review/river-turn-2026-12-31/`에 있다. [강가 이동 사격과 과슈 렌더링](../level-design/river-fight.md)에 판본·측정 조건과 시간 분포를 남겼다.
+
+- “최적화 100배”, “지금 방식에 문제가 있는데도 낑낑 고치고 있다면, 새로운 방식을 시도해도 좋아” → 카메라를 돌려 적이 보이는 순간까지 이어서 쟀다. 일반판에서 네 종류의 빌드를 비교하고, 같은 물에서 인물·풀·프로파일러 처리에 드는 비용을 따로 살폈다. 풀 원본을 가리기 위해 건드리는 물체 수는 1,415 → 2개다. 전체 FPS 100배는 달성하지 못했다.
+- `input/last.json`에서 GPU 각 구간을 더한 시간이 159프레임 모두 실제 프레임 간격의 1.5배를 넘었다. 한 번에 한 구간으로 합쳐도 159개 중 68개가 겹쳤다. GPU 구간별 절대 시간으로 병목을 판정하지 않는다. 반복해서 겹칠 때 F7의 자동 구간 측정만 중지한다. `far/at.json`에서 159프레임 모두 드로·삼각형 합계를 대조했다. 정상 타이머와 별도 정밀 기록은 유지했다.
+- `gear-first.log`의 `AssertionError [ERR_ASSERTION]: the remaining holder still draws the shared hull` → 같은 총을 든 한 사람의 무기를 놓자 다른 사람의 외곽선 버퍼까지 사라졌다. `fern/reuse1.json`에서 쓰러질 때 18개와 약 3초 뒤 3개, 총 36,666바이트가 다시 올라갔다. 공용 원본에서 빌린 외곽선은 유지하고 개별 외곽선은 놓는다. `gear-last.log`의 두 소유자 검사와 `shore/dropped{1,2}.json`에서 재확인했다. 두 판 모두 쓰러진 뒤 각각 5.1초와 8.4초까지 새 버퍼가 없었다. 두 번째는 체력 100과 탄 40발로 돌아왔다.
+- `orig/approach-miss-s5/shore-s5.log`와 `old/approach-miss-s6/shore-s6.log`의 `AssertionError [ERR_ASSERTION]: Did not reach the same riverbank` → 함선에서 같은 시간만큼 걸어도 두 시도는 조준 전에 기준점과의 거리가 0.9m 이상이었다. 두 시도의 출발 사진과 지도를 보관하고 입력과 허용 거리를 유지해 다시 출격했다. 재시도는 0.51m와 0.06m였다. 60Hz에서 다섯 번째 직전 과슈 교전이 43.8 FPS였던 결과까지 집계했다.
+- `sleeve.log`의 `surf/motion2-45-small true 1.71537 2 59 -> 0 1`, `input/motion2-45-low true 1.74269 2 1585 -> 0 0` → 옷자락의 일부가 한 실행에서만 달라진다. 같은 물속에서 12번 다시 그려 확인했다. `bendPalette`에서 자세가 다른 두 메시의 뼈를 첫 자세와 맞춰 비교하자 모든 화면에서 최대 채널 차이가 1 이하였다. 이 비교는 별도 검사에서만 자세를 고정했다. 게임의 옷 물리와 눈을 감는 시점은 고정하지 않았다.
+- `shore/dispatch.txt`의 `WARNING:ui/gl/angle_platform_impl.cc:39] SizedMRUCache.h:152 (TrimCache): Overflowed the render pipeline cache limit of 64 elements, removing the least recently used to make room.` → 처음 좌우로 몸을 피하며 재장전한 2.8~8.05초에는 `orig/dispatch.txt`와 개선판 모두 이 경고가 없었다. 그 뒤 14~17초 구간은 445 → 233회다. 한 번씩 더 잰 결과로 캐시 경고가 해소됐다고 볼 수 없다. [기록 시점과 캐시의 동작](../level-design/river-fight.md#chrome의-렌더-파이프라인)을 같이 확인한다.
+- `input/repeat-memory.log`, `surf/repeat-memory.log`에서 함선에 갔다 올 때마다 텍스처 13개와 DOM 노드 281개가 늘었다. 한 번의 출격에서 얻은 프레임 측정만으로 반복 출격의 자원 관리를 판정하지 않는다.
+- `all-check.log`의 `note  repeated literals` 23건은 작업 전 `river-fight-2026-12-31/check.log`와 줄 번호를 제외하고 같았다. 전체 검사 200단계를 마치고 다시 만든 일반 빌드는 실전에서 사용한 `shore`와 번들까지 일치했다.
+
 ## 2026-12-31 수정할 때 발목 잡는 일회성 검사
 
 - `bdd146e`에서 총기 음색·연사음 간격·풀 표시 거리·지원 도착 시간·재장전 시간·적 체력을 바꾸자 관련 검사 7건이 수치 차이로 실패했다. 같은 변경을 메모리에서만 적용해 다시 실행했을 때 정리한 검사 42건은 모두 통과했다.

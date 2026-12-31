@@ -6,7 +6,7 @@ import { RIG_LOOK } from "../../engine/render/actors/rig-look.js";
 import { DynamicResolution } from "../../engine/core/dynamic-resolution.js";
 import { settings, screenResolution, resolutionHeight } from "../../rules/settings/settings.js";
 import { onSettingsChange } from "../../engine/core/settings.js";
-import { animeRealism, gouache } from "../../engine/core/scene-look.js";
+import { animeRealism, gouache, setFieldStyle } from "../../engine/core/scene-look.js";
 import { SHADOW_SIZES } from "../../content/settings/settings.js";
 import { RenderSystem as Renderer } from "../../engine/core/renderer.js";
 import { GrassBend } from "../../engine/render/grass-bend.js";
@@ -125,14 +125,14 @@ export class RenderSystem extends Renderer {
       this.sun.shadow.mapSize.set(size, size);
       this.revision++;
     }
+    this.applyWorldDetails(this.scene);
     if (this.sunShadowsEnabled !== Boolean(size)) {
       this.setSunShadowsEnabled(Boolean(size));
       // Changing the shadow light count selects a different Three program.
       // Prepare it in the options menu, before the next live frame. A raid
       // launched without shadows has no depth buffers to reuse yet.
-      creationSeal.allow(() => warmRaidRenderResources(this, null));
+      creationSeal.allow(() => warmRaidRenderResources(this, null, [], true));
     }
-    this.applyWorldDetails(this.scene);
     const exposure = 1.02 * settings.graphics.brightness;
     if (this.renderer.toneMappingExposure !== exposure) {
       this.renderer.toneMappingExposure = exposure;
@@ -151,6 +151,7 @@ export class RenderSystem extends Renderer {
   // instanced tree hulls duplicate silhouettes in the lit environment.
   applyWorldDetails(root) {
     root.traverse((o) => {
+      setFieldStyle(o.material, gouache.value);
       if (o.userData.outline && !o.userData.liveInstanceBatch && (o.isBatchedMesh || o.isInstancedMesh)) {
         o.visible = !animeRealism.value && !gouache.value;
         return;

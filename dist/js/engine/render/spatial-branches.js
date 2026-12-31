@@ -18,7 +18,7 @@ export function shown(object) {
 export class SpatialBranches {
   constructor() { this.build([], []); }
 
-  build(batches, lods, blankLevels) {
+  build(batches, lods, blankLevels, grouped) {
     const index = new Map(), found = [], parents = [];
     const add = (node) => {
       if (!node) return -1;
@@ -32,8 +32,9 @@ export class SpatialBranches {
       return at;
     };
     const items = [], lodItems = [];
-    for (const { entries } of batches) for (const entry of entries) items.push([add(entry.object.parent), entry]);
-    for (const lod of lods) lodItems.push([add(lod.parent), lod]);
+    for (const { entries } of batches) for (const entry of entries)
+      if (!grouped?.has(entry.object.parent)) items.push([add(entry.object.parent), entry]);
+    for (const lod of lods) if (!grouped?.has(lod)) lodItems.push([add(lod.parent), lod]);
     // Depth-first order, children in the order they were found.
     const children = found.map(() => []), tops = [];
     for (let i = 0; i < found.length; i++) (parents[i] < 0 ? tops : children[parents[i]]).push(i);
@@ -96,5 +97,81 @@ export class SpatialBranches {
       pos++;
     }
     for (const entry of this.looseEntries) onEntry(entry, null);
+  }
+}
+
+// Only generated grass cells with an empty far level, no shadow and every
+// leaf in a batch. Keep a fringe around the camera. Rebuild the short list
+// when it leaves that fringe or zoom changes, never on a rotation alone.
+// Three still chooses the exact level, including hysteresis, at every edge.
+const FRINGE = 12;
+export class GrassCells {
+  constructor(root, blanks, batched) {
+    this.root = root;
+    this.rows = root.children.map(lod => ({
+      lod, blank: blanks.get(lod), entries: lod.levels.slice(0, -1).map(l => batched.get(l.object)),
+      close: false, live: false,
+    }));
+    this.near = [];
+    this.zoom = 0;
+    this.x = this.y = this.z = 0;
+  }
+
+  select(camera, owner, x, y, z) {
+    const first = !this.zoom || this.layers !== camera.layers.mask;
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.zoom = camera.zoom;
+    this.layers = camera.layers.mask;
+    this.near.length = 0;
+    for (const row of this.rows) {
+      const { lod, blank } = row, m = lod.matrixWorld.elements;
+      const dx = x - m[12], dy = y - m[13], dz = z - m[14];
+      const limit = blank.distance * this.zoom + FRINGE;
+      if (dx*dx + dy*dy + dz*dz <= limit*limit || !lod.autoUpdate || !lod.layers.test(camera.layers)) {
+        row.close = true;
+        this.near.push(row);
+      } else if (first || row.close) {
+        // Give the departing cells their last update to the empty level.
+        lod.update(camera);
+        this.clear(row, owner);
+        row.close = false;
+      }
+    }
+  }
+
+  clear(row, owner) {
+    if (!row.live) return;
+    for (const entry of row.entries) owner.clearEntry(entry);
+    row.live = false;
+  }
+
+  draw(camera, owner) {
+    if (!shown(this.root)) {
+      for (const row of this.near) this.clear(row, owner);
+      return;
+    }
+    const m = camera.matrixWorld.elements;
+    const dx = this.x - m[12], dy = this.y - m[13], dz = this.z - m[14];
+    if (camera.zoom !== this.zoom || camera.layers.mask !== this.layers || dx*dx + dy*dy + dz*dz >= FRINGE*FRINGE)
+      this.select(camera, owner, m[12], m[13], m[14]);
+    let all = this.root.children.length === this.rows.length;
+    for (const row of this.near) {
+      const { lod, entries } = row;
+      const auto = lod.visible && lod.autoUpdate && lod.layers.test(camera.layers);
+      if (auto) lod.update(camera);
+      if (!lod.visible || (auto && row.blank.object.visible)) {
+        this.clear(row, owner);
+        continue;
+      }
+      row.live = true;
+      for (const entry of entries) owner.visitEntry(entry, lod);
+      if (entries[0].whole.self === owner.draws) all = false;
+    }
+    if (all) {
+      this.root.visible = false;
+      owner.hiddenLods.push(this.root);
+    }
   }
 }

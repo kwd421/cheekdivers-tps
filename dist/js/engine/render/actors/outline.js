@@ -385,7 +385,7 @@ export function instanceOutlineKey(object, m = object.material) {
   if (!state || object.onBeforeRender !== state.hook || m.onBeforeCompile !== state.compile ||
       !supportsInstanceShader(m)) return null;
   const { r, g, b } = m.color;
-  instanceKeys.begin().push("outline", m.customProgramCacheKey(), m.map?.id, m.vertexColors, r, g, b,
+  instanceKeys.begin().push("outline", m.customProgramCacheKey(), m.userData.outlineBands, m.map?.id, m.vertexColors, r, g, b,
     m.stencilWrite, m.stencilWriteMask, m.stencilRef, m.side, m.depthTest, m.depthWrite, m.depthFunc,
     m.colorWrite, m.alphaTest, m.alphaToCoverage, m.polygonOffset, m.polygonOffsetFactor,
     m.polygonOffsetUnits, m.fog, m.toneMapped, m.blending);
@@ -455,6 +455,9 @@ export function attachOutlines(root, skip = () => false) {
       mesh.getWorldScale(scale);
       const cell = HULL_CELL / Math.max(scale.x, scale.y, scale.z);
       geometry = geometry.userData.parts ? partsHull(geometry, cell) : hullGeometry(geometry, cell);
+      // Copies of a shared model borrow the same cached hull. Releasing a
+      // held copy must not evict buffers still bound by other instances.
+      if (mesh.geometry.userData.shared) geometry.userData.shared = true;
     }
     const args = [source, blended, mesh.geometry,
       geometry !== mesh.geometry && !!geometry.attributes.color];

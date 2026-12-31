@@ -101,6 +101,7 @@ export function createRiverWater({ width, color = "#527f7b", flow = 0.9, waves =
     riverCrossing: { value: crossing },
   });
   const material = new THREE.MeshToonMaterial({ color, gradientMap: ramp, transparent: true, opacity: 0.9, depthWrite: false });
+  material.userData.fieldStyle = Boolean(shore);
   material.customProgramCacheKey = () => shore ? "river-water-shore" : "river-water";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
