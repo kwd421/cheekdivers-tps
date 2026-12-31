@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { animeRealism, gouache } from "../../engine/core/scene-look.js";
-import { cloudShadowUniforms, cloudSkyUniforms, CLOUD_SKY_GLSL } from "../../engine/render/cloud-shadow.js";
+import { cloudShadowUniforms, cloudSkyUniforms } from "../../engine/render/cloud-shadow.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { RiverWakes } from "./river-wakes.js";
-import { RIVER_PAINT } from "./river-paint.js";
+import { RIVER_SURFACE } from "./river-layer.js";
+import { RiverReflection } from "./river-reflection.js";
 import { OceanSim, defaultOceanParams } from "../../engine/render/water/ocean-sim.js";
 import { ramp } from "../actors/sd-toon.js";
 import { shaderTimePhase } from "../../engine/render/shader-basics.js";
@@ -14,6 +15,12 @@ import { shaderTimePhase } from "../../engine/render/shader-basics.js";
 const SCROLL_LOOP = 84;
 
 const detail = { value: true };
+// Standalone previews have no field profile. Zero lens and screen scales
+// select direct sky shading without reading either render target.
+const preview = {
+  riverBase: { value: null }, riverScreen: { value: new THREE.Vector2() },
+  riverClouds: { value: null }, riverMirror: { value: null }, riverLens: { value: new THREE.Vector4(0, 0, 0, 0) },
+};
 
 export function setRiverWaterQuality(quality) {
   const high = quality === "high";
@@ -26,13 +33,14 @@ export function setRiverWaterQuality(quality) {
 // A single spectrum serves the mill and the FFT styles at any strip width.
 export function createRiverWaves(banks = null, surfaceAt = null) {
   const wakes = new RiverWakes(surfaceAt);
+  const reflection = banks ? new RiverReflection(banks, detail) : null;
   const uniforms = {
-    ...banks?.uniforms, ...wakes.uniforms,
+    ...wakes.uniforms,
     uSlopeA: { value: null }, uSlopeB: { value: null }, uDispA: { value: null },
   };
   let sim = null, renderer = null, seen = false, wait = 0, users = 0;
   return {
-    uniforms,
+    reflection, uniforms,
     retain() {
       users++;
       let live = true;
@@ -40,6 +48,7 @@ export function createRiverWaves(banks = null, surfaceAt = null) {
         if (!live) return;
         live = false;
         if (--users > 0) return;
+        reflection?.dispose();
         banks?.dispose();
         sim?.dispose();
         sim = renderer = null;
@@ -86,10 +95,8 @@ export function createRiverWater({ width, color = "#527f7b", flow = 0.9, waves =
     uShoreHeights: { value: shore?.texture ?? null }, uShoreOrigin: { value: shore?.origin ?? new THREE.Vector2() },
     uShoreSize: { value: shore?.size ?? new THREE.Vector2(1, 1) }, uShoreBase: { value: shore?.base ?? 0 },
   };
-  if (shore) Object.assign(uniforms, cloudShadowUniforms, cloudSkyUniforms, {
+  if (shore) Object.assign(uniforms, cloudShadowUniforms, cloudSkyUniforms, waves.reflection?.uniforms ?? preview, {
     gouache, riverBrush: { value: cloudField().texture }, riverPhase: { value: 0 },
-    riverGrid: waves.uniforms.riverGrid ?? { value: new THREE.Vector2() },
-    riverLand: waves.uniforms.riverLand ?? { value: null },
     riverBed: { value: new THREE.Vector3(deep, cut ? 1 : 0, ford ? 1 : 0) },
     riverCrossing: { value: crossing },
   });
@@ -119,7 +126,7 @@ float riverFoam;
 ` + shader.fragmentShader
       .replace("#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
-${shore ? CLOUD_SKY_GLSL + RIVER_PAINT : "uniform bool animeRealism;"}`)
+${shore ? RIVER_SURFACE : "uniform bool animeRealism;"}`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   vec2 riverP = vec2(vRiverUv.x * uWidth, vRiverUv.y * uWidth - uRiverScroll);
   // The current runs down v even on bends and sluices. In broad water
@@ -159,16 +166,11 @@ ${shore ? CLOUD_SKY_GLSL + RIVER_PAINT : "uniform bool animeRealism;"}`)
     // on the ground's slope there (a steep bank: a short way); the foam and
     // shallow bands in that distance, the shallows also in depth (bars),
     // the deep colour in depth.
-    vec2 riverAt = (vRiverWorld.xz - uShoreOrigin) / uShoreSize, riverTexel = 1.0 / vec2(textureSize(uShoreHeights, 0));
+    vec2 riverAt = (vRiverWorld.xz - uShoreOrigin) / uShoreSize;
     float riverGround = texture2D(uShoreHeights, riverAt).r;
     float riverDepth = vRiverWorld.y - uShoreBase - riverGround;
-    vec2 riverGrad = vec2(texture2D(uShoreHeights, riverAt + vec2(riverTexel.x, 0.0)).r - texture2D(uShoreHeights, riverAt - vec2(riverTexel.x, 0.0)).r,
-      texture2D(uShoreHeights, riverAt + vec2(0.0, riverTexel.y)).r - texture2D(uShoreHeights, riverAt - vec2(0.0, riverTexel.y)).r)
-      / (2.0 * riverTexel * uShoreSize);
-    // A field's cut bed ends in a wall at the ribbon's edge: there the edge
-    // is the shore.
-    float riverGrade = max(length(riverGrad), .05);
-    float riverShore = min(max(riverDepth, 0.0) / riverGrade, min(vRiverUv.x, 1.0 - vRiverUv.x) * uWidth);
+    float riverGrade = paintedRiver ? 1. : riverGradient(riverAt);
+    float riverShore = stripShore(riverDepth,riverGrade);
     float riverEdge = 1.0 - smoothstep(0.05, 0.6, riverShore);
     float riverShallow = min(smoothstep(0.4, 2.2, riverShore), smoothstep(0.15, 1.2, riverDepth));
   #else
@@ -182,7 +184,7 @@ ${shore ? CLOUD_SKY_GLSL + RIVER_PAINT : "uniform bool animeRealism;"}`)
   // entire standard toon light loop inside the FFT branch.
   #ifdef RIVER_SHORE
   if (paintedRiver) {
-    vec4 pool = paintRiver(vRiverWorld, riverDepth, riverGrade, riverShore);
+    vec4 pool = riverSurface(riverAt,riverDepth);
     totalEmissiveRadiance = pool.rgb;
     diffuseColor.a = pool.a;
   } else
@@ -336,10 +338,14 @@ ${shore ? CLOUD_SKY_GLSL + RIVER_PAINT : "uniform bool animeRealism;"}`)
     attach(mesh) {
       mesh.userData.visionTerrain = true;
       mesh.receiveShadow = true;
-      mesh.onBeforeRender = (r) => {
-        waves.seen(r, !shore || !gouache.value);
+      const scroll = () => {
         if (shore) uniforms.riverPhase.value = shaderTimePhase(120) / 120;
         uniforms.uRiverScroll.value = flow ? shaderTimePhase(SCROLL_LOOP / Math.abs(flow)) * flow : 0;
+      };
+      if (shore && waves.reflection && !crossing) waves.reflection.register(material, uniforms, scroll);
+      mesh.onBeforeRender = (r) => {
+        waves.seen(r, !shore || !gouache.value);
+        scroll();
       };
     },
     step: waves.step,

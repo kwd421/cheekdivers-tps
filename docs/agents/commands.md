@@ -12,6 +12,7 @@ TPS 루트에서 Node 24를 사용한다. 새 사본은 `npm ci`로 준비한다
 | 개발용 실행 | `python3 -m http.server 8733 --bind 127.0.0.1 --directory dist` 후 `http://localhost:8733/?dev&seed=79` |
 | 린트·규칙·테스트·빌드 | `node tools/check.mjs` |
 | 실제 브라우저까지 포함 | `node tools/check.mjs --headless` |
+| 강가와 수면 프레임 비교 | 개발 빌드에서 `node tools/headless/perf-river.mjs --out /tmp/river.json`. 별도 실행에서 `--uncapped --isolate`를 더한다. [측정 조건](../level-design/water-paint.md#수면-최적화-비교) |
 | 생활관·강 건너기 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/field-barracks.test.mjs tools/tests/field-water.test.mjs` |
 | 차량·협동 인도 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/job-cargo.test.mjs tools/tests/coop-truck.test.mjs` |
 | 모델과 장비 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/r41-faces.test.mjs tools/tests/r41-equipment.test.mjs` |

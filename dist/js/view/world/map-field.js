@@ -208,6 +208,7 @@ export function createField(value, { only } = {}) {
   data.groundCoverHoles = [{ at: (x, z) => water.deepAt(x, z, 1) || water.shallowAt(x, z, 1) }];
   const banks = !only && waters.length && T.riverShore !== "ribbon" ? new RiverLandscape() : null;
   const waves = createRiverWaves(banks, water.surfaceAt);
+  if (waves.reflection) data.riverReflection = waves.reflection;
   const elements = outdoorElements(root, layout, {
     rivers: (river, i) => {
       const line = waters[i];

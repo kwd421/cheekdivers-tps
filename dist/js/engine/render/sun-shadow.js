@@ -46,3 +46,22 @@ export function installSunShadowFade() {
   chunks.lights_fragment_begin = fadeSunLight(chunks.lights_fragment_begin);
   chunks.shadowmask_pars_fragment = fadeSunLight(chunks.shadowmask_pars_fragment);
 }
+
+// The centre tap of the current directional shadow is already a bilinear
+// depth comparison. The full kernel still handles occluded taps and other
+// light layouts. Include after <shadowmask_pars_fragment>.
+export const SUN_EXPOSURE = /* glsl */ `
+float sunExposure() {
+  #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF) && NUM_DIR_LIGHT_SHADOWS == 1 && NUM_SUN_LIGHT_SHADOWS == 0 && NUM_POINT_LIGHT_SHADOWS == 0 && NUM_SPOT_LIGHT_SHADOWS == 0
+    vec3 probe = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
+    DirectionalLightShadow sun = directionalLightShadows[0];
+    #ifdef USE_REVERSED_DEPTH_BUFFER
+      probe.z -= sun.shadowBias;
+    #else
+      probe.z += sun.shadowBias;
+    #endif
+    if (texture(directionalShadowMap[0],probe) == 1.) return 1.;
+  #endif
+  return getShadowMask();
+}
+`;

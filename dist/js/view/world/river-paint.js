@@ -5,8 +5,7 @@ import { CONTACT_CAPACITY, WAKE_CAPACITY } from "./river-wakes.js";
 // The only animated coordinates are the current, capillary ripples and sky.
 export const RIVER_PAINT = /* glsl */ `
 ${SHADER_BASICS}
-uniform sampler2D riverBrush, riverLand;
-uniform vec2 riverGrid;
+uniform sampler2D riverBrush;
 uniform vec3 riverBed;
 uniform float riverPhase;
 uniform vec4 riverWakes[${WAKE_CAPACITY}];
@@ -14,45 +13,27 @@ uniform int riverWakeCount;
 uniform vec4 riverContact[${CONTACT_CAPACITY}];
 uniform int riverContactCount;
 
-// Intersect the upward reflection with a coarse, two-layer representation
-// of the opposite bank. A feathered hit fades first between distant trees.
-// The empty part of the profile lets a ray skip open water without stepping
-// past the narrow trunks at its far edge.
-vec3 oppositeBank(vec3 eye, vec3 ray, vec3 sky, float dusk, float day) {
-  if (riverGrid.x <= 0. || ray.y > .81) return sky;
-  float land = 0., cover = 0., timber = 0., rise = 0.;
-  // Allocate samples where the trunks meet the water. Fade high crests
-  // into the sky so a steep ray is finished after the first few steps.
-  float dist = .64;
-  float stepSize = uRiverDetail ? .78 : 1.4;
-  for (int i = 0; i < 17; ++i) {
-    vec3 q = eye + ray * dist;
-    vec2 uv = q.xz * riverGrid + .5;
-    if (dist * ray.y > 12. || any(greaterThan(abs(uv - .5), vec2(.499)))) break;
-    vec4 heights = textureLod(riverLand, uv, 0.);
-    float softness = .12 + .019 * dist;
-    float near = (1. - smoothstep(24., 52., dist)) * (1. - smoothstep(8.,12.,dist * ray.y));
-    float soil = smoothstep(-softness,softness,heights.r - q.y);
-    float leaves = smoothstep(-softness,softness,min(q.y - heights.g, heights.b - q.y));
-    float crown = smoothstep(.035,.42,abs(heights.a)) * leaves;
-    float open = max(0.,1. - land - cover);
-    cover += near * open * crown;
-    timber += near * open * crown * clamp(heights.a, 0., 1.);
-    rise += near * open * soil * (1. - crown) * smoothstep(.56,3.7,q.y - eye.y);
-    land += near * open * soil * (1. - crown);
-    if (land + cover > .995) break;
-    // Never jump more than a few metres over the continuous ground.
-    float clear = min(heights.r - heights.g,3.6 + .066 * dist);
-    dist += max(stepSize + dist * .041,clear);
-    if (dist > 52.) break;
-  }
-  vec3 bank = mix(vec3(.037,.118,.103),vec3(.181,.29,.157),rise);
-  bank = mix(bank,vec3(.186,.088,.116),dusk);
-  vec3 trees = mix(vec3(.014,.042,.073),vec3(.026,.105,.089),timber);
-  trees = mix(trees,vec3(.049,.031,.093),dusk);
-  float strength = 1. - smoothstep(.59,.81,ray.y);
-  vec3 pigment = land * bank * (.08 + .92 * day) + cover * trees * (.12 + .88 * day);
-  return sky * (1. - (land + cover) * strength) + pigment * strength;
+#ifdef RIVER_LAYER
+bool riverSharp = false;
+#endif
+
+// Look up the sky with the bent sight line. A nearer object shifts less:
+// a point 9 m past the water moves by 9 / (9 + eye distance) of the bend.
+// Smooth the filtered cloud edge again without changing its aerial fade.
+uniform sampler2D riverMirror, riverClouds;
+uniform vec4 riverLens;
+vec3 riverReflection(vec3 ray, float reach, vec3 sky) {
+  vec3 bent = mat3(viewMatrix) * vec3(ray.x,-ray.y,ray.z);
+  vec2 center = riverLens.zw - riverLens.xy * vViewPosition.xy / vViewPosition.z;
+  vec2 offset = riverLens.zw - riverLens.xy * bent.xy / min(-.01,bent.z);
+  vec4 clouds = textureLod(riverClouds,offset,0.);
+  vec4 bank = textureLod(riverMirror,mix(center,offset,9. / (9. + reach)),0.);
+  float coverage = smoothstep(.24,.76,clouds.a);
+  vec3 light = sky + clouds.rgb * (coverage / max(.001,clouds.a));
+  #ifdef RIVER_LAYER
+    riverSharp = riverSharp || (clouds.a > .11 && clouds.a < .89 && bank.a < .99);
+  #endif
+  return light * (1. - bank.a) + bank.rgb;
 }
 
 // Broken, expanding double arcs with a thicker leading lip. The displacement
@@ -102,6 +83,7 @@ float sunStroke(vec2 p, vec2 forward, float size, float width, float gleam) {
   vec2 cell = p / size;
   vec3 seed = reedHash3(floor(cell));
   float pulse = sin(6.2831853 * (seed.z + floor(44. + seed.x * 46.) * riverPhase));
+  if (pulse <= .46 - .52 * gleam) return 0.;
   float lit = smoothstep(.46 - .52 * gleam,1.,pulse);
   vec2 a = fract(cell) - .5 - .41 * (seed.xy - .5);
   vec2 q = vec2(dot(a,vec2(-forward.y,forward.x)),dot(a,forward));
@@ -109,19 +91,40 @@ float sunStroke(vec2 p, vec2 forward, float size, float width, float gleam) {
   float x = abs(q.x) / end;
   float y = abs(q.y + .085 * q.x - .138 * abs(q.x + .048 * seed.z));
   float broad = (.015 + .022 * seed.x) * (1. - x*x);
-  float aa = max(.002,.61 * width / size);
-  float stroke = 1. - smoothstep(-aa,aa,y - broad);
   float nick = abs(q.y - .064 - .04 * q.x) + .17 * abs(q.x - .04);
-  float tip = 1. - smoothstep(.008,.023 + aa,nick);
-  return lit * (stroke + seed.y * tip) * (1. - smoothstep(.031,.103,aa));
+  #ifdef RIVER_LAYER
+    // Keep a texel around narrow strokes for the native-resolution draw.
+    float guard = 1.18 * width / size;
+    riverSharp = riverSharp || y - broad < guard || nick < .023 + guard;
+    return 0.;
+  #else
+    float aa = max(.002,.61 * width / size);
+    float stroke = 1. - smoothstep(-aa,aa,y - broad);
+    float tip = 1. - smoothstep(.008,.023 + aa,nick);
+    return lit * (stroke + seed.y * tip) * (1. - smoothstep(.031,.103,aa));
+  #endif
 }
 
-vec4 paintRiver(vec3 p, float depth, float grade, float stripShore) {
+// The main draw only refines some pixels. Derivatives inside that branch
+// are undefined, so measure the footprint once before branching. Each rate
+// is the approximate number of brush texels per world metre for that band.
+vec4 sampleRiver(vec2 uv, float rate, float footprint) {
+  return textureLod(riverBrush,uv,max(0.,log2(rate * footprint)));
+}
+
+float riverAcross(float vertical) {
+  return 1. - smoothstep(.06,.74,abs(vertical));
+}
+
+float riverOpacity(float depth, float across) {
+  return mix(mix(.376,.98,smoothstep(0.,1.24,depth)), .98, across * .69);
+}
+vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footprint, float sun) {
+  float reach = length(vViewPosition);
   vec3 sight = reedSafeNormalize(p - cameraPosition,vec3(0.,-1.,0.));
   vec2 at = p.xz;
-  float reach = length(vViewPosition);
   float distant = smoothstep(14.,62.,reach);
-  float width = clamp(.42 * length(fwidth(at)),.001,.16);
+  float width = clamp(.42 * footprint,.001,.16);
   float shore = max(depth,0.) / grade;
   if (riverBed.y > .5) shore = stripShore;
   float bank = smoothstep(.0,1.7,shore);
@@ -129,12 +132,12 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore) {
   // in the actual river's tangent frame, including the 84 m scroll wrap.
   vec2 channel = vRiverUv * uWidth;
   channel.y -= uRiverScroll;
-  vec2 swell = texture2D(riverBrush,at * .021 + vec2(-1.,1.) * riverPhase).rg - .5;
-  vec2 sweep = texture2D(riverBrush,channel / vec2(18.,21.) + .023 * swell).rg - .5;
-  vec2 broad = texture2D(riverBrush,at * vec2(.055,.128) + .024 * swell + vec2(1.,-3.) * riverPhase).rg - .5;
-  vec2 cut = texture2D(riverBrush,vec2(.147 * at.y, .221 * at.x + .048 * at.y)
-                      + vec2(-2.,-5.) * riverPhase + .041 * broad + .03 * swell).rg - .5;
-  vec2 shortWave = texture2D(riverBrush,at * vec2(.19,.42) + .061 * broad + .032 * cut + vec2(4.,-7.) * riverPhase).rg - .5;
+  vec2 swell = sampleRiver(at * .021 + vec2(-1.,1.) * riverPhase,4.,footprint).rg - .5;
+  vec2 sweep = sampleRiver(channel / vec2(18.,21.) + .023 * swell,10.,footprint).rg - .5;
+  vec2 broad = sampleRiver(at * vec2(.055,.128) + .024 * swell + vec2(1.,-3.) * riverPhase,23.,footprint).rg - .5;
+  vec2 cut = sampleRiver(vec2(.147 * at.y, .221 * at.x + .048 * at.y)
+                      + vec2(-2.,-5.) * riverPhase + .041 * broad + .03 * swell,43.,footprint).rg - .5;
+  vec2 shortWave = sampleRiver(at * vec2(.19,.42) + .061 * broad + .032 * cut + vec2(4.,-7.) * riverPhase,77.,footprint).rg - .5;
   float curl = cut.r + .59 * shortWave.r + .57 * cut.g;
   vec3 rings = surfaceRings(at, curl, width);
   float bow = broad.r + .54 * cut.r + .28 * sweep.r + .17 * shortWave.r;
@@ -150,9 +153,8 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore) {
 
   float day = skySunset.x;
   float dusk = 4. * day * (1. - day);
-  float sun = getShadowMask();
   if (cloudShadowShape.x > .5) {
-    float cloud = cloudDensity(at);
+    float cloud = cloudDensity(at,footprint);
     sun *= 1. - cloudShadowShape.w * smoothstep(cloudShadowShape.z - cloudShadowSpread.y,
       cloudShadowShape.z + cloudShadowSpread.y, cloud);
   }
@@ -162,11 +164,11 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore) {
     if (fogSky.x > .5) {
       toward = fogSunDir;
       sky = reedlineSky(ray);
-      if (uRiverDetail) sky = skyClouds(sky, ray);
+      if (riverLens.x == 0. && uRiverDetail) sky = skyClouds(sky, ray);
     }
   #endif
-  vec3 mirrored = oppositeBank(p,ray,sky,dusk,day);
-  float across = 1. - smoothstep(.06,.74,abs(sight.y));
+  vec3 mirrored = riverLens.x == 0. ? sky : riverReflection(ray,reach,sky);
+  float across = riverAcross(sight.y);
   float reflection = (.131 + .62 * across) * (.55 + .45 * bank);
   float ford = riverBed.z;
   float deep = max(.08, riverBed.x);
@@ -177,21 +179,20 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore) {
   vec3 green = mix(vec3(.159,.616,.461),vec3(.017,.395,.393),shoal);
   vec3 water = mix(green,sea,channelDeep);
   water = mix(water,water * vec3(1.06,.48,.74) + vec3(.083,.014,.095),dusk);
-  water *= mix(vec3(.041,.066,.142), vec3(.38,.56,.81) + vec3(.62,.44,.19) * sun, day);
   float facets = smoothstep(-.133,-.115,ripple) + smoothstep(.124,.144,ripple);
   water *= .942 + .075 * facets + .112 * swell.r;
+  water *= mix(vec3(.041,.066,.142), vec3(.38,.56,.81) + vec3(.62,.44,.19) * sun, day);
   // Light patches on the stream bed live below the current. They break
   // across the shallows but vanish in the shade or the deep channel.
   if (uRiverDetail) {
     vec2 bed = at + .172 * depth * toward.xz;
-    float caustic = texture2D(riverBrush,bed * .142 + .026 * broad + .016 * cut).g;
+    float caustic = sampleRiver(bed * .142 + .026 * broad + .016 * cut,27.,footprint).g;
     float lace = 1. - smoothstep(.009,.036 + .36 * width,abs(caustic - .37));
     float flicker = smoothstep(.0,.19,sweep.r + shortWave.x * .54);
     water += vec3(.138,.159,.083) * lace * flicker * sun * day * (1. - channelDeep);
   }
   vec3 color = mix(water,mirrored * vec3(.75,.882,.982),reflection);
-  float alpha = mix(.376,.98,smoothstep(0.,1.24,depth));
-  alpha = mix(alpha, .98, across * .69);
+  float alpha = riverOpacity(depth,across);
 
   // A few short, bright strokes on a broad quiet pool, strongest on the
   // line from the sun to the eye. Unresolved facets merge in the distance.
@@ -219,6 +220,9 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore) {
   float foam = line * (.15 + .79 * breakUp) + .43 * (1. - smoothstep(.01,.092,shore))
              + .55 * lace * breakUp * smoothstep(-.15,.24,sweep.x + shortWave.x);
   float edge = clamp(max(foam,rings.x),0.,1.);
+  #ifdef RIVER_LAYER
+    riverSharp = riverSharp || edge > .001 || abs(rings.y) > .001;
+  #endif
   vec3 foamColor = mix(vec3(.022,.063,.148),vec3(.46,.728,.816) + .66 * pearl * sun,day);
   color = mix(color,foamColor,edge);
   alpha = mix(alpha,1.,edge);

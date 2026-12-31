@@ -45,6 +45,7 @@ export const mapReviewMethods = {
     render.elevation = map.cameraElevation ?? 0.82;
     render.scene.add(map.root);
     applyMapEnvironment(render, map);
+    map.riverReflection?.mount(render, map.root);
     render.view(map.reviewViews[0].at, fittedViewSize(map.reviewViews[0], map, this.canvas));
     if (!map.modelOnly) render.fit(map.root);
     if (!preparation && !map.modelOnly) mountGreybox(render, map, new WorldQuery(map));

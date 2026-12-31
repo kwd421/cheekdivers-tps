@@ -192,7 +192,8 @@ test("paint and the mill share a warm spectrum, step once and release the bank w
     assert.ok(!plain.fragmentShader.includes("vec4 paintRiver("));
     assert.equal(u.uSlopeA, plain.uniforms.uSlopeA);
     assert.equal(u.skySunset, cloudSkyUniforms.skySunset);
-    assert.equal(u.riverLand, land.uniforms.riverLand);
+    assert.equal(waves.reflection.material.uniforms.riverLand, land.uniforms.riverLand);
+    assert.equal(u.riverLand, undefined);
     assert.equal(u.gouache, gouache);
     const key = river.material.customProgramCacheKey();
     const map = { animated: [river, fall].map(({ step }) => ({ type: "water", step })) };
@@ -240,5 +241,126 @@ test("paint and the mill share a warm spectrum, step once and release the bank w
     skipShaderTime(start - shaderSeconds());
     gouache.value = original;
     river.material.dispose(); fall.material.dispose();
+  }
+});
+
+test("the shared river passes follow the active view and restore the renderer after each capture", () => {
+  const land = landscape(), waves = createRiverWaves(land, () => 0), capture = waves.reflection;
+  const original = gouache.value, sky = capture.material.uniforms.fogSky.value, before = sky.x;
+  const root = new THREE.Group(), geom = new THREE.PlaneGeometry(6, 24, 3, 12).rotateX(-Math.PI / 2);
+  let hidden = false, outside = false, borrowed = 0, resets = 0, disposed = 0;
+  // The whole coast box can straddle a ridge even when all its parts are hidden.
+  root.userData.behindRidge = (eye, x, top, z, radius) => hidden && radius <= 24;
+  geom.addEventListener("dispose", () => borrowed++);
+  const strip = (crossing = false) => {
+    const shore = bakeShoreHeights(() => -1, [-4, 4, -12, 12]);
+    const water = createRiverWater({ width: 6, waves, shore, crossing });
+    const mesh = new THREE.Mesh(geom, water.material);
+    water.attach(mesh);
+    root.add(mesh);
+    return water;
+  };
+  const river = strip(), other = strip(), ford = strip(true);
+  const coast = root.children[0].clone(false);
+  coast.scale.set(32, 1, 4);
+  root.add(coast);
+  let initial = {};
+  const color = new THREE.Color(0x654321), state = { target: initial, alpha: .4, color: color.clone() };
+  const calls = [], layers = new Set();
+  let width = 3200, height = 1800;
+  const renderer = {
+    getRenderTarget() { return state.target; }, getActiveCubeFace() { return 3; }, getActiveMipmapLevel() { return 2; },
+    getClearColor(out) { return out.copy(state.color); }, getClearAlpha() { return state.alpha; },
+    setClearColor(rgb, alpha) { state.color.set(rgb); state.alpha = alpha; },
+    setRenderTarget(t, face, mip) {
+      if (t === initial) { assert.equal(face, 3); assert.equal(mip, 2); }
+      state.target = t;
+    },
+    getDrawingBufferSize(out) { return out.set(width, height); },
+    shadowMap: { enabled: true }, autoClear: true,
+    clear(rgb, depth, stencil) { assert.ok(rgb && depth && !stencil); assert.equal(state.alpha, 0); },
+    render(scene, camera) {
+      assert.equal(camera, render.camera);
+      assert.equal(this.shadowMap.enabled, false);
+      assert.equal(this.autoClear, false);
+      const visible = scene.children.filter(s => s.visible);
+      assert.equal(visible.length, 3, "the crossing has no extra image");
+      assert.ok(visible.every(s => s.geometry === geom && s.material !== river.material));
+      if (state.target === capture.paint) for (const strip of visible) layers.add(strip.material);
+      calls.push(state.target);
+    },
+  };
+  const render = { renderer, camera: new THREE.PerspectiveCamera(60, 16/9, .1, 1000),
+    actorView: { intersectsBox: () => !outside }, presentationPasses: new Set(), resetPresentationStencil() { resets++; } };
+  const assertRestored = () => {
+    assert.equal(state.target, initial); assert.equal(state.alpha, .4); assert.ok(state.color.equals(color));
+    assert.equal(renderer.shadowMap.enabled, true); assert.equal(renderer.autoClear, true);
+  };
+  try {
+    const a = compile(river), b = compile(other);
+    assert.equal(a.uniforms.riverMirror, b.uniforms.riverMirror);
+    assert.equal(a.uniforms.riverBase, b.uniforms.riverBase);
+    assert.ok(!a.fragmentShader.includes("oppositeBank("), "the main full-resolution program cannot march riverLand");
+    assert.ok(capture.material.fragmentShader.includes("oppositeBank("));
+    assert.equal(capture.material.uniforms.riverLand, land.uniforms.riverLand);
+    assert.ok(capture.target.width * capture.target.height <= 60000);
+    capture.mount(render, root);
+    assert.deepEqual([...render.presentationPasses], [capture.prepare]);
+    gouache.value = false; sky.x = 1; outside = true;
+    capture.prepare(true);
+    assert.deepEqual(calls, [capture.target, capture.paint], "link both passes while out of view and in another style");
+    assertRestored();
+    assert.equal(layers.size, 2, "chunks reuse the same layer material");
+    assert.ok([...layers].every(m => m.uniforms.riverWakes === a.uniforms.riverWakes));
+    assert.equal(capture.paint.width, 1, "an offscreen draw keeps the small target");
+    initial = state.target = null;
+    capture.prepare(true);
+    assert.equal(capture.paint.width, 1024, "prepare even if a different look is selected at load");
+    assertRestored();
+    calls.length = 0;
+    outside = false;
+    capture.prepare(false);
+    gouache.value = true;
+    render.worldLook = { enabled: true };
+    capture.prepare(false);
+    render.worldLook.enabled = false;
+    sky.x = 0;
+    capture.prepare(false);
+    sky.x = 1; outside = true;
+    capture.prepare(false);
+    outside = false; hidden = true;
+    capture.prepare(false);
+    assert.equal(calls.length, 0);
+    assert.equal(a.uniforms.riverLens.value.x, 0);
+    hidden = false;
+    capture.prepare(false);
+    assert.deepEqual(calls, [capture.target, capture.paint]);
+    assert.equal(a.uniforms.riverScreen.value.x, 1 / width);
+    assertRestored();
+    width = 960; height = 540;
+    calls.length = 0;
+    capture.prepare(false);
+    assert.deepEqual(calls, [capture.target]);
+    assert.ok(a.uniforms.riverLens.value.x > 0);
+    assert.equal(a.uniforms.riverScreen.value.x, 0);
+    renderer.render = () => { throw new Error("capture aborted"); };
+    assert.throws(() => capture.prepare(false), /capture aborted/);
+    assertRestored();
+    assert.equal(resets, 5);
+    outside = true;
+    capture.prepare(false);
+    assert.equal(a.uniforms.riverLens.value.x, 0, "never reuse the previous camera after culling");
+    for (const owner of [capture.material, capture.target, capture.paint, ...layers])
+      owner.addEventListener("dispose", () => disposed++);
+    river.dispose(); ford.dispose();
+    assert.equal(disposed, 0);
+    other.dispose(); other.dispose();
+    assert.equal(disposed, 5);
+    assert.equal(render.presentationPasses.size, 0);
+    assert.equal(borrowed, 0);
+  } finally {
+    gouache.value = original; sky.x = before;
+    for (const part of [river, other, ford]) { part.dispose(); part.material.dispose(); }
+    geom.dispose();
   }
 });

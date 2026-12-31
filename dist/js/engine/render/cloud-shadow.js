@@ -55,11 +55,22 @@ uniform vec4 cloudSkyLayer;
 float cloudRise( float y ) {
   return y + cloudSkyLayer.w * ( 1.0 - smoothstep( 0.0, 0.76, y ) );
 }
-float cloudDensity( vec2 xz ) {
+// In a fragment branch only some neighbours run the texture lookup.
+// Callers there can pass the footprint measured before the branch.
+vec4 cloudSample( vec2 uv, float footprint, float scale ) {
+  if ( footprint < 0. ) return texture2D( cloudShadowMap, uv );
+  float texels = footprint * scale * float( textureSize( cloudShadowMap, 0 ).x );
+  return textureLod( cloudShadowMap, uv, log2( max( 1., texels ) ) );
+}
+float cloudDensity( vec2 xz, float footprint ) {
   vec2 turned = vec2( xz.x * ${f(Math.cos(FIELD.turn))} - xz.y * ${f(Math.sin(FIELD.turn))}, xz.x * ${f(Math.sin(FIELD.turn))} + xz.y * ${f(Math.cos(FIELD.turn))} );
-  float coverage = texture2D( cloudShadowMap, turned * cloudShadowSpread.x + cloudShadowSlide.zw ).r;
-  float billow = texture2D( cloudShadowMap, xz * cloudShadowShape.y + cloudShadowSlide.xy + ( coverage - 0.5 ) * ${f(FIELD.warp)} ).g;
+  float coverage = cloudSample( turned * cloudShadowSpread.x + cloudShadowSlide.zw, footprint, cloudShadowSpread.x ).r;
+  vec2 at = xz * cloudShadowShape.y + cloudShadowSlide.xy + ( coverage - 0.5 ) * ${f(FIELD.warp)};
+  float billow = cloudSample( at, footprint, cloudShadowShape.y ).g;
   return coverage + ( billow - 0.5 ) * ${f(FIELD.weight)};
+}
+float cloudDensity( vec2 xz ) {
+  return cloudDensity( xz, -1. );
 }`;
 
 // GLSL for a sky shader: skyClouds(sky, dir) is the sky colour `sky` with the
@@ -76,7 +87,10 @@ float cloudCut( float n ) {
   float w = max( fwidth( n ), 1e-4 );
   return smoothstep( cloudShadowShape.z - w, cloudShadowShape.z + w, n );
 }
-vec3 skyClouds( vec3 sky, vec3 dir ) {
+// A filtered reflection can reconstruct an edge from the cloud cover
+// before the atmospheric fade. The ordinary dome still takes the RGB result.
+vec3 skyClouds( vec3 sky, vec3 dir, out float cover ) {
+  cover = 0.;
   if ( cloudShadowShape.x < 0.5 || dir.y < 0.01 ) return sky;
   // Keep the overhead shadow projection. Near the horizon, curve the
   // layer down gently: a cloud's round top no longer stretches into a line.
@@ -87,6 +101,7 @@ vec3 skyClouds( vec3 sky, vec3 dir ) {
     float cloud = cloudCut( cloudDensity( xz ) ) * ( 1.0 - smoothstep( cloudSkyLayer.z * 0.4, cloudSkyLayer.z, dist ) );
     vec2 toSun = cloudSkySun.xz / max( length( cloudSkySun.xz ), 1e-3 ) * cloudSkyLayer.y;
     float lit = 1.0 - cloudCut( cloudDensity( xz + toSun ) );
+    cover = cloud;
     return mix( sky, mix( cloudSkyShade, cloudSkyLight, lit ), cloud );
   }
   float rise = cloudRise( dir.y );
@@ -150,7 +165,12 @@ vec3 skyClouds( vec3 sky, vec3 dir ) {
     light = mix( cloudSkyShade, cloudSkyLight, lit );
     light += cloudSkyLight * pow( max( dot(dir, sun), 0.0 ), 12.0 ) * ( 0.46 - 0.3 * cloud );
   }
+  cover = cloud;
   return mix( sky, light, cloud * air );
+}
+vec3 skyClouds( vec3 sky, vec3 dir ) {
+  float cover;
+  return skyClouds(sky,dir,cover);
 }`;
 
 const PARS = `${DENSITY}

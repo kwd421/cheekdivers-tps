@@ -3206,7 +3206,8 @@ Outdoor builders can pass a shared `createRiverWaves(banks, surfaceAt)` instance
 to `createRiverWater`. Both arguments are optional. Register every strip's
 `step` and `dispose` with `map.animated`. `animateMap(map, dt, traversal)`
 steps the shared water once per tick. The final strip releases the field's
-bank profile and spectrum. Each strip owns its own shore texture.
+bank profile, reflection targets, presentation pass and spectrum. Each strip
+owns its own shore texture.
 
 With a baked shore, `gouache` uses [painted water](level-design/water-paint.md).
 The field collects tree, stone and bridge positions in a `RiverLandscape` and
@@ -3215,6 +3216,26 @@ clearances. Rays from the surface find nearby silhouettes, with colour from
 the current sky, clouds and lights. Low water quality keeps the bank, the
 sky gradient, highlights and foot contacts. High adds reflected clouds,
 shallows lit through the water, smaller glints and denser bank sampling.
+
+Expose `waves.reflection` as `map.riverReflection` when there is a bank profile.
+`loadMap` calls `map.riverReflection?.mount(render, map.root)` once, after the
+static geometry has been split. It borrows the resulting strips, excluding
+levelled crossing duplicates. Keep each strip's material and transform intact
+after mounting. The presentation pass projects only water geometry into two
+320×176 colour buffers in one draw per visible strip. A second pass shades
+broad colour on larger canvases. Both programs warm with the raid. For small
+canvases and offscreen targets the main water material shades colour directly.
+When no profile is mounted, previews can still show the sky and current.
+
+`SUN_EXPOSURE` from `engine/render/sun-shadow.js` provides `sunExposure()`
+after `<shadowmask_pars_fragment>` for the painted water. With a single PCF
+directional shadow, a lit centre sample skips the wider kernel. This can trim
+the fringe of a shadow. Other light layouts keep the standard mask.
+`skyClouds(sky, dir, out float cover)` also returns cloud coverage before
+the curved layer's atmospheric fade. The two-argument call still returns RGB.
+When sampling the cloud shadow in a nonuniform fragment branch, measure the
+world-space pixel footprint before branching and use `cloudDensity(xz, footprint)`
+for explicit mip selection. The one-argument call keeps implicit derivatives.
 
 `fieldWater(lines).surfaceAt(x, z)` returns the height of the water sheet or
 `undefined`. Check it against the actor's foot height. The visual query
