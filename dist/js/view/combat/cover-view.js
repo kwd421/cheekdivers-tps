@@ -56,6 +56,7 @@ export class CoverView {
   open(record, seconds, combat) {
     const object=record?.object;
     if (!record?.disabled && object?.openDoor?.(seconds)) {
+      object.userData.siteMoved = true;
       this.opening.add(object);
       this.sound.at.copy(object.doorway).applyMatrix4(object.matrixWorld);
       combat?.ai?.audioView?.cue?.("plant:open",this.sound);
@@ -66,6 +67,7 @@ export class CoverView {
     if (!object) return;
     if (object.fallApart) {
       if (object.fallApart(side, impactSpeed)) {
+        object.userData.siteMoved = true;
         this.opening.delete(object);
         this.fx=combat?.grenades?.view?.fx;
         this.particles=this.fx?.particles;

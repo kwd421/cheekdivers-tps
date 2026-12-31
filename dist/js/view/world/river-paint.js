@@ -116,8 +116,9 @@ float riverAcross(float vertical) {
   return 1. - smoothstep(.06,.74,abs(vertical));
 }
 
+const float riverFullDepth = 1.24;
 float riverOpacity(float depth, float across) {
-  return mix(mix(.376,.98,smoothstep(0.,1.24,depth)), .98, across * .69);
+  return mix(mix(.376,.98,smoothstep(0.,riverFullDepth,depth)), .98, across * .69);
 }
 vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footprint, float sun) {
   float reach = length(vViewPosition);

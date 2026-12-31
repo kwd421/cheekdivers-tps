@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bindInstanceRig } from "../../engine/render/instance-appearance.js";
 import { RigActor } from "../../engine/render/actors/rig-actor.js";
 import { bindRigShapes } from "../../engine/render/actors/rig-file.js";
 import { MIXAMO_NAMES } from "../../content/actors/mixamo-bones.js";
@@ -160,7 +161,10 @@ export function skinEyes(group, fit, animator, flash) {
     }
   }
   group.traverse(mesh => {
-    if (mesh.material?.userData.rigSurface) mesh.onBeforeRender = shade;
+    if (mesh.material?.userData.rigSurface) {
+      mesh.onBeforeRender = shade;
+      bindInstanceRig(mesh, flash, dizzy.value);
+    }
     const index = mesh.morphTargetDictionary;
     if (!index) return;
     const at = name => index[name] ?? -1;

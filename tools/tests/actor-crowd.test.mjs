@@ -6,6 +6,7 @@ import { LiveInstances } from "../../dist/js/engine/render/live-instances.js";
 import { ActorCrowd } from "../../dist/js/engine/render/crowd/actor-crowd.js";
 import { posedSkeleton } from "../../dist/js/engine/render/crowd/posed-skeleton.js";
 import { registerMaterialVariant } from "../../dist/js/engine/render/instance-look.js";
+import { bindInstanceRig } from "../../dist/js/engine/render/instance-appearance.js";
 import { InstancedSkin } from "../../dist/js/engine/render/actors/instanced-skin.js";
 import { PlayerVision } from "../../dist/js/view/game/player-vision.js";
 
@@ -257,4 +258,119 @@ test("a branch marked worldOnRead is left to its readers while it draws nothing,
   const ours = slide.children[0].children[0].matrixWorld.clone();
   scene.updateMatrixWorld(true);
   assert.ok(close(ours.elements, slide.children[0].children[0].matrixWorld.elements));
+});
+
+test("the camera and shadow walk see only this frame's batches, in warmup order", () => {
+  const scene = new THREE.Scene(), roots = new Set(), crowd = new ActorCrowd(roots);
+  const live = new LiveInstances(scene, crowd), view = camera();
+  for (const u of [unit(0), unit(2)]) { scene.add(u.root); roots.add(u.root); }
+  live.prepare([], [...roots]);
+  const all = [...live.root.children];
+  assert.ok(all.length);
+  live.end();
+  for (const showing of [true, false, true]) {
+    for (const root of roots) root.visible = showing;
+    live.begin(view);
+    const active = all.filter(mesh => mesh.visible);
+    assert.equal(active.length > 0, showing);
+    assert.ok(active.length < all.length, "reserved fades stay out of the draw");
+    assert.deepEqual(live.root.children.map(m => m.id), active.map(m => m.id));
+    live.end();
+    assert.equal(live.root.visible, false);
+    assert.ok(all.every(m => m.parent === live.root && !m.visible));
+    assert.equal(live.root.children.length, all.length);
+  }
+  live.dispose();
+  assert.equal(live.root.children.length, 0);
+});
+
+test("a shared rig keeps each face, blink and muzzle light on its own row, including a reused row", () => {
+  const scene = new THREE.Scene(), roots = new Set(), live = new LiveInstances(scene, new ActorCrowd(roots));
+  const view = camera(), geo = skinnedGeometry(), shared = { value: new THREE.Vector4() };
+  geo.morphAttributes.position = [geo.attributes.position.clone()];
+  geo.morphTargetsRelative = true;
+  const mat = new THREE.ShaderMaterial({ uniforms: { flashAt: shared, dizzy: { value: new THREE.Vector2() } } });
+  mat.userData.rigSurface = {};
+  const a = unit(-1), b = unit(1);
+  for (const [i, u] of [a, b].entries()) {
+    const mesh = u.skin;
+    mesh.geometry = geo;
+    mesh.material = mat;
+    mesh.userData.iris = true;
+    mesh.updateMorphTargets();
+    mesh.morphTargetInfluences[0] = i + .25;
+    mesh.onBeforeRender = () => {};
+    u.flash = new THREE.Vector4(i, 3, -4, 1 - i);
+    u.eyes = new THREE.Vector2(i, -1);
+    bindInstanceRig(mesh, u.flash, u.eyes);
+    scene.add(u.root);
+    roots.add(u.root);
+  }
+  live.prepare([], [...roots]);
+  const batch = live.root.children.find(o => o.material.defines?.REED_RIG);
+  assert.equal(batch.material.uniforms.flashAt, shared);
+  assert.equal(batch.material.defines.REED_EYES, 1);
+  assert.equal(mat.defines.REED_RIG, undefined);
+  const tex = batch.morphTexture;
+  assert.equal(tex.image.height, 2);
+  live.end();
+  const check = units => {
+    live.begin(view);
+    assert.equal(batch.count, units.length);
+    for (const [i, u] of units.entries()) {
+      const attr = batch.geometry.attributes;
+      assert.deepEqual(new THREE.Vector4().fromBufferAttribute(attr.reedInstanceLook, i), u.flash);
+      assert.deepEqual(new THREE.Vector2().fromBufferAttribute(attr.reedEyes, i), u.eyes);
+      assert.equal(tex.image.data[i * 2 + 1], u.skin.morphTargetInfluences[0]);
+    }
+    live.end();
+  };
+  check([a, b]);
+  a.root.visible = false;
+  b.eyes.set(.5, 1);
+  b.flash.set(-1, -2, -3, 1);
+  b.skin.morphTargetInfluences[0] = .375;
+  check([b]);
+  a.root.visible = true;
+  a.skin.onBeforeRender = () => {};
+  assert.equal(live.record(a.skin, true), null, "unregistered hooks draw individually");
+  check([b]);
+  live.dispose();
+  assert.equal(batch.morphTexture, null);
+});
+
+test("skin uploads share identical poses only, never reordered limbs, stale frames or different binds", () => {
+  const pages = new WeakMap(), body = new InstancedSkin(3, 12, pages), kit = new InstancedSkin(3, 12, pages);
+  const a = unit(-1).skin, b = unit(2).skin, c = unit(0).skin;
+  const draw = (skin, parts, frame) => {
+    parts.forEach((m, i) => skin.write(i, m, frame));
+    skin.upload(parts.length);
+    return skin.uniform.value;
+  };
+  const source = draw(body, [a, b], 1);
+  assert.equal(source.image.height, 12, "pool capacity stays on the GPU");
+  assert.equal(source.userData.streamRows, 2, "only active skeletons are sent");
+  const version = source.version;
+  assert.equal(draw(kit, [a, b], 1), source);
+  assert.equal(source.version, version, "no second transfer");
+  draw(body, [a, b], 2);
+  assert.notEqual(draw(kit, [b, a], 2), source);
+  draw(body, [a, b], 3);
+  assert.notEqual(draw(kit, [a, c], 3), source);
+  draw(body, [a, b], 4);
+  assert.equal(draw(kit, [a], 4), source);
+  assert.notEqual(draw(kit, [a], 5), source, "the first draw in a new frame must refresh its own rows");
+  draw(body, [a], 6);
+  assert.notEqual(draw(kit, [a, b], 6), source, "the last row cannot come from a prior frame");
+  draw(body, [a, b], 7);
+  b.bindMatrix.makeTranslation(0, 1, 0);
+  assert.notEqual(draw(kit, [a, b], 7), source);
+  assert.equal(draw(kit, [a, b], 8), kit.texture);
+  assert.equal(draw(body, [a, b], 8), kit.texture);
+  let freed = 0;
+  kit.texture.addEventListener("dispose", () => freed++);
+  body.dispose();
+  assert.equal(freed, 0, "borrowing the palette does not transfer ownership");
+  kit.dispose();
+  assert.equal(freed, 1);
 });

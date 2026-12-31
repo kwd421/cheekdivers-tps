@@ -38,10 +38,19 @@ test("nearby shadows survive a whole stand switching to and from billboards", t 
   finalizeStaticMatrices(root, new Set());
   const sun = new THREE.DirectionalLight(), eye = new THREE.PerspectiveCamera();
   seeShadowProxies(sun.shadow.camera, eye);
-  const cache = new StaticShadowCache({ scene, sun, renderer: { shadowMap: {} } }, { root });
+  let seen = 0, fail = false;
+  const shadowMap = { enabled: true, render(lights, group) {
+    group.traverseVisible(o => { if (o.userData.shadowProxy) seen += o.count; });
+    if (fail) throw new Error("interrupted shadow pass");
+  } };
+  const cache = new StaticShadowCache({ scene, sun, renderer: { shadowMap } }, { root });
   t.after(() => cache.dispose());
-  const [caster] = cache.group.children, lod = near.parent;
+  const [proxies] = cache.group.children, [caster] = proxies.children, lod = near.parent;
   assert.equal(cache.group.children.length, 1);
+  assert.equal(proxies.children.length, 1);
+  assert.equal(proxies.visible, false, "the camera skips the whole branch");
+  assert.equal(cache.copy.material.colorWrite, false);
+  assert.equal(cache.copy.material.depthWrite, false);
   assert.ok(hideable.castShadow && fading.castShadow, "visibility-dependent levels still cast live");
   assert.ok(caster.castShadow && !caster.layers.test(eye.layers) && caster.layers.test(sun.shadow.camera.layers));
   assert.equal(caster.geometry, near.geometry);
@@ -56,6 +65,13 @@ test("nearby shadows survive a whole stand switching to and from billboards", t 
     assert.ok(lod.levels.every(({ object }) => !object.castShadow));
     assert.equal(caster.count, 3);
   }
+  cache.suspended = true;
+  shadowMap.render([sun], scene, eye);
+  assert.equal(seen, 3, "the live fallback sees the fixed tree shapes");
+  assert.equal(proxies.visible, false);
+  fail = true;
+  assert.throws(() => shadowMap.render([sun], scene, eye), /interrupted shadow pass/);
+  assert.equal(proxies.visible, false, "even a failed fallback restores camera visibility");
 });
 
 test("the sun bakes only nearby cells at every quality and the world owns their buffers", () => {
@@ -88,13 +104,20 @@ test("the sun bakes only nearby cells at every quality and the world owns their 
     renderer: { shadowMap, renderLists: { dispose() {} }, getContext: () => ({ isContextLost: () => true }) } };
   const cache = new StaticShadowCache(render, { root });
   let meshesFreed = 0, geometriesFreed = 0;
-  for (const mesh of cache.group.children) mesh.addEventListener("dispose", () => meshesFreed++);
+  let copies = 0;
+  cache.group.traverse(mesh => {
+    if (!mesh.userData.shadowProxy) return;
+    copies++;
+    mesh.addEventListener("dispose", () => meshesFreed++);
+  });
+  assert.equal(copies, 2);
   shape.addEventListener("dispose", () => geometriesFreed++);
   try {
     for (const [size, target] of [[1024, 1536], [2048, 3072], [4096, 4096]]) {
       sun.shadow.mapSize.set(size, size);
       shadowMap.render([sun], scene, eye);
       assert.equal(cache.target.width, target);
+      cache.group.traverseVisible(mesh => assert.ok(!mesh.userData.shadowProxy, "bake leaves the branch closed"));
       assert.equal(cache.texelExact(), size !== 4096);
       assert.equal(cache.half, 54);
       render.shadowCenter.x = 17.9;

@@ -189,6 +189,7 @@ function fieldBlend(ground, width, depth, tiles) {
   // MeshToonMaterial.copy resets defines. The static world can clone this
   // material before its first draw, so carry the switches in the hook.
   const flags = "#define FIELD_RELIEF\n" + (tiles.palette ? "#define FIELD_PALETTE\n" : "");
+  const cover = tiles.palette && tiles.cover;
   mat.fieldPaint = mask;
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
@@ -198,6 +199,7 @@ function fieldBlend(ground, width, depth, tiles) {
       inverseField: { value: new THREE.Vector2(1 / width, 1 / depth) },
     });
     if (tiles.palette) {
+      if (cover) Object.assign(shader.uniforms, cover);
       shader.uniforms.gouache = gouache;
       shader.uniforms.turfSheet = { value: surfaceTexture("field_relief").texture };
       for (const name of ["Meadow", "Sunlight", "Stone", "Earth", "Grit"]) {
@@ -210,8 +212,9 @@ function fieldBlend(ground, width, depth, tiles) {
     shader.vertexShader = "attribute vec4 fieldContact; attribute float fieldGrass; varying vec4 vContact, vTerrain; varying vec3 vEarth;\n" + shader.vertexShader
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vEarth = position; vContact = fieldContact; vTerrain = vec4(normal, ${growth});`);
-    shader.fragmentShader = flags + shader.fragmentShader
-      .replace("void main() {", RELIEF_NORMAL + "\n" + FIELD_SURFACES + "\nvoid main() {")
+    const bed = cover ? "\n if (belowWater()) return;\n" : "";
+    shader.fragmentShader = (cover ? "#define RIVER_BED\n" : "") + flags + shader.fragmentShader
+      .replace("void main() {", RELIEF_NORMAL + "\n" + FIELD_SURFACES + "\nvoid main() {" + bed)
       .replace("#include <map_fragment>", "diffuseColor.rgb *= fieldAlbedo();")
       .replace("#include <color_fragment>", `
         // Keep the terrain's concave shading, but soften its moisture
@@ -246,7 +249,7 @@ function fieldBlend(ground, width, depth, tiles) {
         #include <opaque_fragment>
       `);
   };
-  mat.customProgramCacheKey = () => tiles.palette ? "field-surfaces-palette" : "field-surfaces";
+  mat.customProgramCacheKey = () => cover ? "covered-field" : tiles.palette ? "field-surfaces-palette" : "field-surfaces";
   ground.material = niloToon(mat);
   return {
     names,

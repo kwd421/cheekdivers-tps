@@ -141,7 +141,9 @@ export class RiverReflection {
     this.scene = new THREE.Scene();
     this.layers = new Map();
     this.strips = [];
-    this.paint = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    this.paint = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, count: 2 });
+    this.paint.textures[1].format = THREE.RGFormat;
+    this.paint.textures[1].name = "강바닥 가림";
     this.paint.texture.name = "물빛";
     this.color = new THREE.Color();
     this.size = new THREE.Vector2();
@@ -155,6 +157,9 @@ export class RiverReflection {
       riverMirror: { value: this.target.texture }, riverClouds: { value: this.target.textures[1] },
       riverLens: { value: new THREE.Vector4(0, 0, 0, 0) },
     };
+    // Same pass and depth test as the paint. Zero screen scale also
+    // disables this hint when the capture was skipped or has no viewport.
+    this.cover = { riverShield: { value: this.paint.textures[1] }, riverScreen: this.uniforms.riverScreen };
     this.prepare = warmup => this.draw(warmup);
   }
   register(material, uniforms, scroll) {

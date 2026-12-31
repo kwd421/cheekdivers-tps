@@ -1,7 +1,6 @@
-import { packedArray, ReuseList, sortPrefix } from "../lib/object-shape.js";
+import { packedArray, ReuseList, sortPrefix, trim } from "../lib/object-shape.js";
 import * as THREE from "three";
 import { prepareStreamingAttribute, uploadStreamingPrefix } from "./effect-batch.js";
-
 import { instanceAppearance } from "./instance-appearance.js";
 import { instanceTransform, supportsInstanceShader } from "./instance-shader.js";
 import { lookMaterial, releaseLook, writeInstanceLook } from "./instance-look.js";
@@ -13,6 +12,7 @@ const white = new THREE.Color(1, 1, 1);
 const billboard = new THREE.PlaneGeometry(1, 1);
 const forward = new THREE.Vector3(0, 0, 1);
 const compareDepth = (a, b) => b.z > a.z ? 1 : b.z < a.z ? -1 : a.object.id - b.object.id;
+const byOrder = (a, b) => a.id - b.id;
 const IN_VIEW = 1, CULLED = 0, OWN_DRAW = 2;
 
 function makeMaterial(source) {
@@ -110,14 +110,15 @@ export class LiveInstances {
   constructor(scene, crowd = null) {
     this.scene = scene;
     this.crowd = crowd;
-    // The batches live under one node: walks of the scene (this collection,
-    // the ground projection's receivers) pass them with one visit, not one
-    // per batch (sawmill fight: ~250 a walk).
     this.root = new THREE.Group();
     this.root.name = "Live instances";
     this.root.matrixAutoUpdate = this.root.matrixWorldAutoUpdate = false;
     this.root.userData.liveInstanceBatch = true;
-    // Lists refilled every frame keep their storage (ReuseList).
+    // Warmup and disposal see every batch. During the draw only the
+    // packed meshes are visited, in their original creation order.
+    this.reserved = this.root.children;
+    this.active = [];
+    this.skinSources = new WeakMap();
     this.unitPlans = new ReuseList();
     this.hiddenUnits = new ReuseList();
     this.inputs = packedArray(13, undefined);
@@ -147,19 +148,17 @@ export class LiveInstances {
     const bones = object.isSkinnedMesh ? instanceSkinSize(object) : 0;
     if (!geometry || Object.getPrototypeOf(object) !== THREE.Mesh.prototype && !object.isSprite && !bones ||
         !object.matrixWorldAutoUpdate || !geometry.attributes.position ||
-        hasMorphs(geometry) ||
         !instancedDepth(object.customDepthMaterial) || !instancedDepth(object.customDistanceMaterial) ||
         object.onBeforeShadow !== THREE.Object3D.prototype.onBeforeShadow ||
         object.onAfterShadow !== THREE.Object3D.prototype.onAfterShadow) return null;
     const state = instanceAppearance(object);
-    if (!state || object.castShadow && !state.exact || bones && !state.exact) return null;
-    // Compare the batch inputs in place: joining them into a key string for
-    // every candidate mesh every frame was most of record()'s cost in a fight.
+    if (!state || hasMorphs(geometry) && !(bones && state.flash) || (object.castShadow || bones) && !state.exact) return null;
+    // Compare in place. Build a key string only when an input changes.
     // A presentation variant batches as its base (state.material), drawn
     // see-through when it is (a fade): its own values go per instance.
     const inputs = this.inputs, material = object.material;
     inputs[0] = geometry.id; inputs[1] = state.outline || state.material.id; inputs[2] = object.layers.mask;
-    inputs[3] = object.renderOrder; inputs[4] = state.exact; inputs[5] = Boolean(state.data);
+    inputs[3] = object.renderOrder; inputs[4] = state.exact; inputs[5] = state.eyes ? "eyes" : state.flash ? "rig" : Boolean(state.data);
     inputs[6] = object.castShadow; inputs[7] = object.receiveShadow; inputs[8] = receiver; inputs[9] = bones;
     inputs[10] = object.customDepthMaterial?.id; inputs[11] = object.customDistanceMaterial?.id;
     inputs[12] = state.exact && material.transparent;
@@ -178,8 +177,9 @@ export class LiveInstances {
   }
 
   collect(object, receiver, reserve, seen, casts = true, unit = null) {
-    if (object.userData.renderPipeline === false || object.userData.groundProjection || object.userData.liveInstanceBatch ||
-        (object.isGroup && object.renderOrder) || (!reserve && (!object.visible || !object.matrixWorldAutoUpdate && isFixedWorldBranch(object)))) return;
+    if ((!reserve && (!object.visible || !object.matrixWorldAutoUpdate && isFixedWorldBranch(object))) ||
+        object.userData.renderPipeline === false || object.userData.groundProjection || object.userData.liveInstanceBatch ||
+        object.isGroup && object.renderOrder) return;
     receiver &&= object.userData.groundProjectionReceiver !== false;
     if ((object.isMesh || object.isSprite) && (casts || !object.castShadow)) {
       const record = this.record(object, receiver);
@@ -236,6 +236,7 @@ export class LiveInstances {
     const seen = new Set();
     for (const root of units) this.collect(root, true, true, seen, true, root);
     for (const root of [this.scene, ...roots]) this.collect(root, true, true, seen);
+    this.root.visible = true;
     const show = batch => { batch.mesh.count = 1; batch.mesh.visible = true; };
     for (const list of this.pending.values()) {
       const records = list.items.slice(0, list.count);
@@ -248,7 +249,7 @@ export class LiveInstances {
       // and with room for every member: a blast fells many at once, and a
       // batch that grows then is rebuilt (buffers, VAO, bone texture) mid-raid.
       const first = records[0];
-      if (first.unit && first.state.exact && !first.inputs[12]) {
+      if (first.unit && first.state.exact && !first.state.flash && !first.inputs[12]) {
         const inputs = first.inputs.slice();
         inputs[12] = true;
         show(this.reserve([{ ...first, inputs, key: inputs.join("/") }], capacity));
@@ -270,7 +271,7 @@ export class LiveInstances {
         material.defines.REED_INSTANCE_DATA = "";
         material.needsUpdate = true;
       }
-      const skin = bones ? new InstancedSkin(bones, capacity) : null;
+      const skin = bones ? new InstancedSkin(bones, capacity, this.skinSources) : null;
       // Exact materials draw through a copy with the instance look
       // (instance-look.js: a flashed or fading member's own values).
       const mesh = new THREE.InstancedMesh(geometry, skin ? skin.material(material, transparent) :
@@ -285,7 +286,7 @@ export class LiveInstances {
       mesh.userData.outline = object.userData.outline;
       mesh.userData.groundProjectionReceiver = receiver;
       mesh.userData.liveInstanceBatch = true;
-      if (exact) mesh.onBeforeRender = object.onBeforeRender;
+      if (exact && !state.flash) mesh.onBeforeRender = object.onBeforeRender;
       if (skin && object.castShadow) {
         mesh.customDepthMaterial = skin.material(object.customDepthMaterial ?? new THREE.MeshDepthMaterial(), false, false);
         mesh.customDistanceMaterial = skin.material(object.customDistanceMaterial ?? new THREE.MeshDistanceMaterial(), false, false);
@@ -311,6 +312,7 @@ export class LiveInstances {
     prepareStreamingAttribute(mesh.instanceMatrix);
     mesh.instanceMatrix.name ||= "instanceMatrix";
     mesh.geometry = shellGeometry(geometry);
+    if (state.flash) batch.skin.prepareRig(mesh, object, capacity, state);
     if (exact) mesh.geometry.setAttribute("reedInstanceLook", batch.look = instanceAttribute(4, capacity, "reedInstanceLook"));
     else {
       mesh.geometry.setAttribute("reedInstanceUv", batch.uv = instanceAttribute(4, capacity, "reedInstanceUv"));
@@ -324,16 +326,15 @@ export class LiveInstances {
   // unit by the crowd).
   begin(camera, shadow = null, canCast = null, shadowCamera = null) {
     const { projection, frustum, cameraTurn } = this;
+    this.activeCount = 0;
     this.frame = (this.frame ?? 0) + 1;
     this.shadow = shadow;
     this.sun = shadowCamera?.isOrthographicCamera ? shadowCamera : null;
     this.canCast = canCast;
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     cameraTurn.setFromRotationMatrix(camera.matrixWorld);
-    for (const { mesh } of this.batches) {
-      mesh.visible = false;
-      mesh.count = 0;
-    }
+    if (this.root.visible) for (const mesh of this.reserved) mesh.visible = false;
+    this.root.visible = true;
     this.collect(this.scene, true, false);
     this.crowd?.collect(this, camera);
     const keys = this.pendingKeys.items;
@@ -361,6 +362,9 @@ export class LiveInstances {
       list.clear();
     }
     this.pendingKeys.clear();
+    trim(this.active, this.activeCount);
+    sortPrefix(this.active, this.activeCount, byOrder);
+    this.root.children = this.active;
     const plans = this.unitPlans.items;
     for (let p = 0; p < this.unitPlans.count; p++) {
       const plan = plans[p];
@@ -413,6 +417,7 @@ export class LiveInstances {
       if (n > 1) sortPrefix(visible, n, compareDepth);
     }
     syncShell(mesh.geometry);
+    this.active[this.activeCount++] = mesh;
     mesh.visible = true;
     mesh.count = n;
     for (let i = 0; i < n; i++) {
@@ -430,8 +435,9 @@ export class LiveInstances {
         matrix = billboardMatrix.compose(origin, billboardTurn, scale);
       }
       mesh.setMatrixAt(i, matrix);
-      skin?.write(i, object, this.frame);
-      if (look) writeInstanceLook(look, i, object.material);
+      skin?.write(i, object, this.frame, state);
+      if (state.flash) state.flash.toArray(look.array, i * 4);
+      else if (look) writeInstanceLook(look, i, object.material);
       if (uv) {
         uv.setXYZW(i, rect?.x ?? 0, rect?.y ?? 0, rect?.z ?? 1, rect?.w ?? 1);
         const color = (state.atlas ? object.material.color : state.color) || white;
@@ -463,7 +469,12 @@ export class LiveInstances {
     this.hiddenUnits.clear();
     for (let i = 0; i < this.suppressed.count; i++) suppressed[i].object.layers.mask = suppressed[i].mask;
     this.suppressed.clear();
-    for (const { mesh } of this.batches) mesh.visible = false;
+    for (const mesh of this.root.children) {
+      mesh.visible = false;
+      mesh.count = 0;
+    }
+    this.root.children = this.reserved;
+    this.root.visible = false;
   }
 
   dispose() {
@@ -480,7 +491,7 @@ export class LiveInstances {
         skin.dispose();
       }
     }
-    this.batches.length = 0;
+    this.active.length = this.batches.length = 0;
     this.byKey.clear();
     this.pending.clear();
     this.pendingKeys.clear();

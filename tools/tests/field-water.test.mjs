@@ -3,10 +3,51 @@ import { createField } from "../../dist/js/view/world/map-field.js";
 import { WorldQueryRules } from "../../dist/js/rules/game/world-query-rules.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createFieldData, fieldWaterLevel, fieldHeight, fieldWater } from "../../dist/js/content/maps/map-field-rules.js";
+import { createFieldData, fieldWaterLevel, fieldHeight, fieldWater, lineLevel, fieldDeepWater } from "../../dist/js/content/maps/map-field-rules.js";
 import { WORLD_RECIPES } from "../../dist/js/content/maps/world-recipes.js";
 import { decodeValue, encodeValue } from "../../dist/js/engine/world/recipes.js";
 import { hd2FieldDocument } from "../../dist/js/content/maps/mapgen/hd2-field.js";
+
+test("the river index keeps the closest segment, including ties and repeated bends, after transfer", () => {
+  const p = [[-9, -1, 7], [9, -1, 9], [9, 1, 10], [-9, 1, 12], [-9, 1, 12]];
+  for (let j = 1; j <= 32; j++) p.push([-9 - j * 4, 1 + j % 3, 12 + j / 2]);
+  const reference = lineLevel(p), stream = fieldWater([{ p, w: 6, deep: 1.1 }]), blobs = [];
+  for (const water of [stream, decodeValue(encodeValue(stream, blobs), blobs, WORLD_RECIPES)]) {
+    assert.equal(water.surfaceAt(0, 0), 8, "the earlier segment wins the equal distance");
+    assert.equal(water.surfaceAt(0, 1e-8), 11);
+    assert.equal(water.surfaceAt(12, -1), undefined, "strict edge");
+    assert.equal(water.deepAt(12, -1, .1), true, "bank margin");
+    assert.equal(water.deepAt(16, -1, 4.1), true, "margin wider than the index");
+    for (let i = 1; i < p.length; ++i) {
+      const [x, z] = p[i];
+      for (const [a, b] of [[0, 0], [2.99, 0], [-1.2, 1.8], [0, -2.99]]) {
+        const level = reference(x + a, z + b);
+        assert.equal(water.surfaceAt(x + a, z + b), level);
+        assert.equal(water.deepLevelAt(x + a, z + b), level - 1.1);
+      }
+    }
+  }
+  assert.equal(reference(-200, 0), p.at(-1)[2], "the ribbon mesh also samples past the end");
+});
+
+test("repeated depth tests reuse exact points without shifting a waterline or a float", () => {
+  let calls = 0;
+  const test = fieldDeepWater((x, z, surface) => {
+    calls++;
+    return surface ? 1 : x - z;
+  }, () => 0, 20, 20, 1);
+  assert.equal(test(0, 0), false);
+  assert.equal(test(0, 0), false);
+  assert.equal(calls, 1);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(test(.001, 0), true);
+    assert.equal(test(.001, .001), false);
+    assert.equal(test(.002, .001), true);
+    assert.equal(test(0, 0), false);
+  }
+  assert.equal(test.surfaceAt(0, 0), 1);
+  assert.equal(test.surfaceAt(0, 0, 1), undefined);
+});
 
 test("a ford follows the sloping channel for contact but keeps the shallow crossing rules", () => {
   const water = fieldWater([

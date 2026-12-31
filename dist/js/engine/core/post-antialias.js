@@ -16,6 +16,9 @@ export class PostAntialias {
     // Edges and weights fit in 8 bits (SMAA's reference formats): half the
     // memory traffic of three's half-float targets on the 780M.
     for (const target of [edges, weights]) target.texture.type = THREE.UnsignedByteType;
+    // SMAA stores a horizontal and a vertical edge. The weight pass
+    // samples only RG. Keep all four directional weights in its own RGBA.
+    edges.texture.format = THREE.RGFormat;
     // Work only where there are edges: the edge pass marks its pixels in a
     // stencil both targets share, the weight pass runs on marked pixels only;
     // unmarked pixels keep no weight, and the blend writes them as the frame

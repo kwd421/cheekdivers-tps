@@ -220,6 +220,14 @@ function watchReselect(source) {
 				program = ( needsProgramVariant === true )`);
 }
 
+// A streaming data texture reserves the full height at allocation. Only
+// its first rows are live. Three's per-range path sends each row separately
+// and accepts RGBA only. Keep a single upload for this contiguous rectangle.
+function streamRows(source) {
+  const upload = "state.texSubImage2D( _gl.TEXTURE_2D, 0, 0, 0, image.width, image.height, glFormat, glType, image.data );";
+  return replace(source, upload, upload.replace("image.height", "texture.userData.streamRows ?? image.height"));
+}
+
 export const threeWebGL = {
   name: "three-webgl",
   setup(context) {
@@ -230,7 +238,7 @@ export const threeWebGL = {
       // walks the full binding table once for every one of them.
       const init = "bindingStates = new WebGLBindingStates( _gl, attributes );";
       const module = replace(source, init, init + "\n\t\t\t_this.releaseVertexArrays = bindingStates.dispose;");
-      return { contents: watchReselect(programFallback(twoSidedTransparency(screenProgramTargets(splitShadowMaterials(reuseUniformStorage(module)))))), resolveDir: dirname(path), loader: "js" };
+      return { contents: watchReselect(programFallback(twoSidedTransparency(screenProgramTargets(splitShadowMaterials(reuseUniformStorage(streamRows(module))))))), resolveDir: dirname(path), loader: "js" };
     });
     context.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }, async ({ path }) => {
       const source = (await readFile(path, "utf8")).replace(/\r\n/g, "\n");

@@ -87,7 +87,12 @@ export const LOOK_FRAGMENT = "uniform bool animeRealism;uniform vec3 lookTint,ri
   "return mix(c,hazeC,hazeK*smoothstep(hazeNear,hazeFar,distance(cameraPosition,W)));}" +
   // One brief, local warm light per actor. Keep the response on the rim
   // facing it, with no new scene light or transparent pass.
-  `uniform vec4 flashAt;
+  `
+  #ifdef REED_RIG
+    varying vec4 flashAt;
+  #else
+    uniform vec4 flashAt;
+  #endif
   vec3 lookC(vec3 c,vec3 n){
     vec3 v=normalize(cameraPosition-W);
     float f=pow(1.-clamp(abs(dot(n,v)),0.,1.),1.6);

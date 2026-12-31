@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { clusteredIndex, shadowProxy, SHADOW_LAYER, shadowReaches, seeShadowProxies } from "../../dist/js/engine/render/shadow-proxy.js";
+import { hideBehindRidges, ridgeBounds } from "../../dist/js/engine/core/actor-shadows.js";
 import { LiveInstances } from "../../dist/js/engine/render/live-instances.js";
 
 test("an offscreen tower still casts across a valley, including with no second tower to batch", () => {
@@ -81,4 +82,32 @@ test("the proxy casts on the shadow layer and the original stops", () => {
   assert.ok(proxy.castShadow && !mesh.castShadow);
   assert.equal(proxy.layers.mask, 1 << SHADOW_LAYER);
   assert.equal(proxy.geometry.attributes.position, mesh.geometry.attributes.position);
+});
+
+test("distant fixtures outside the camera keep nearby shadows and moving fragments", () => {
+  const camera = new THREE.PerspectiveCamera(65, 1, .1, 400);
+  const render = { camera, shadowCenter: new THREE.Vector3(), offView: [],
+    actorView: new THREE.Frustum().setFromProjectionMatrix(camera.projectionMatrix),
+    sun: { shadow: { camera: { right: 40 } } },
+    staticShadow: { fade: true, behindRidge: () => false, sites: [] } };
+  function fixture(x, z) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(4, 4, 4)));
+    render.staticShadow.sites.push(ridgeBounds(group));
+    return group;
+  }
+  const far = fixture(180, -18), near = fixture(29, -5), shown = fixture(0, -120);
+  const moved = fixture(150, 10), warm = fixture(155, -20);
+  moved.userData.siteMoved = true;
+  warm.frustumCulled = false;
+  hideBehindRidges(render);
+  assert.equal(render.offView.length, 1);
+  assert.equal(render.offView[0], far);
+  assert.equal(far.visible, false);
+  assert.ok(near.visible && shown.visible && moved.visible && warm.visible);
+  far.visible = true;
+  render.staticShadow.suspended = true;
+  hideBehindRidges(render);
+  assert.equal(far.visible, true);
 });

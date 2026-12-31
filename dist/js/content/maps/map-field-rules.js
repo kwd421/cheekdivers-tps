@@ -60,13 +60,25 @@ export const fieldWaterLevel = (i) => Math.fround(-0.21 + (i + 1) * 0.001);
 export const levelled = (p) => Number.isFinite(p[0][2]);
 // The surface height of a levelled line at (x, z): its nearest segment's, between its ends.
 export function lineLevel(p) {
+  return segmentLevel(p);
+}
+
+// Queries already inside a ribbon need only segments reaching that cell.
+// Keep the source order (including ties at a bend), and use the full line
+// for mesh vertices, which can extend past the ends of the ribbon.
+function segmentLevel(p, segments, index) {
   if (p.every(q => q[2] === p[0][2])) return p[0][2];
   return (x, z) => {
     let best = Infinity, y = p[0][2];
-    for (let j = 1; j < p.length; j++) {
-      const [ax, az, ay] = p[j - 1], [bx, bz, by] = p[j], dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+    const nearby = index ? index.at(x, z) : segments;
+    const count = nearby ? nearby.length : p.length - 1;
+    for (let i = 0; i < count; ++i) {
+      const s = nearby?.[i];
+      if (s && (x < s.left || x > s.right || z < s.near || z > s.far)) continue;
+      const j = s ? s.start : i, a = p[j], b = p[j + 1];
+      const ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az, l = dx * dx + dz * dz;
       const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0, d = Math.hypot(x - ax - dx * t, z - az - dz * t);
-      if (d < best) { best = d; y = ay + (by - ay) * t; }
+      if (d < best) { best = d; y = a[2] + (b[2] - a[2]) * t; }
     }
     return y;
   };
@@ -89,11 +101,13 @@ export const fieldWater = recipe("field-water", (waters) => {
     const segments = [];
     for (let j = 1; j < water.p.length; j++) {
       const [ax, az] = water.p[j - 1], [bx, bz] = water.p[j];
-      segments.push({ ax, az, bx, bz, left: Math.min(ax, bx) - m, right: Math.max(ax, bx) + m,
+      segments.push({ start: j - 1, ax, az, bx, bz, left: Math.min(ax, bx) - m, right: Math.max(ax, bx) + m,
         near: Math.min(az, bz) - m, far: Math.max(az, bz) + m });
     }
-    const flat = levelled(water.p) ? lineLevel(water.p) : fieldWaterLevel(i), level = typeof flat === "number" ? () => flat : flat;
-    return { ...water, half: m, segments, index: waterIndex(segments), level, cut: !levelled(water.p),
+    const index = waterIndex(segments);
+    const flat = levelled(water.p) ? segmentLevel(water.p, segments, index) : fieldWaterLevel(i);
+    const level = typeof flat === "number" ? () => flat : flat;
+    return { ...water, half: m, segments, index, level, cut: !levelled(water.p),
       box: [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m] };
   });
   const deep = boxed.filter(water => !water.shallow), shallow = boxed.filter(water => water.shallow);
@@ -176,9 +190,20 @@ export const fieldDeepWater = recipe("field-deep-water", (deepLevelAt, height, w
     );
     return vertices[i];
   };
+  // Several agents probe the same fixed path edges. Hashing selects
+  // a slot only. Never snap a foot to a grid or reuse a nearby point.
+  const bits = 13, slots = 1 << bits;
+  const xs = new Float64Array(slots), zs = new Float64Array(slots), wet = new Uint8Array(slots);
+  xs.fill(NaN);
   const submerged = (x, z) => {
+    const key = (Math.imul(x * 32, 73856093) ^ Math.imul(z * 32, 19349663)) >>> (32 - bits);
+    if (xs[key] === x && zs[key] === z) return wet[key] !== 0;
     const level = deepLevelAt(x, z);
-    return level !== undefined && groundSurfaceHeight(x, z, meshWidth, meshDepth, sx, sz, vertexHeight) < level;
+    const result = level !== undefined && groundSurfaceHeight(x, z, meshWidth, meshDepth, sx, sz, vertexHeight) < level;
+    xs[key] = x;
+    zs[key] = z;
+    wet[key] = result;
+    return result;
   };
   // Rebuilt with the same worker recipe. The float rests on the surface,
   // not at the wading threshold. No second copy of the river index.

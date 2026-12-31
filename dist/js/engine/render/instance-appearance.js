@@ -5,6 +5,18 @@ import { supportsInstanceShader } from "./instance-shader.js";
 import { KeyCache } from "./key-cache.js";
 import { variantBase } from "./instance-look.js";
 
+// The ordinary draw changes the shared material for each actor. A
+// batch carries these values as attributes. Register only that hook.
+const rigLights = new WeakMap();
+export function bindInstanceRig(object, flash, eyes) {
+  const material = object.material;
+  if (flash && object.isSkinnedMesh && material.isShaderMaterial && material.userData.rigSurface &&
+      material.uniforms.flashAt && !material.transparent) {
+    rigLights.set(object, { material, flash, eyes: object.userData.iris ? eyes : null,
+      hook: object.onBeforeRender, compile: material.onBeforeCompile });
+  }
+}
+
 const atlasPages = new WeakMap(), atlasKeys = new KeyCache("/");
 // The last appearance handed out per object: the same answer is the same
 // object, not a new one each frame.
@@ -75,6 +87,19 @@ export function instanceAppearance(object) {
   if (stencil && (material.stencilFunc !== THREE.AlwaysStencilFunc ||
       material.stencilFail !== THREE.KeepStencilOp || material.stencilZFail !== THREE.KeepStencilOp ||
       material.stencilZPass !== THREE.ReplaceStencilOp)) return null;
+  // A stencil wrapper has its own material and render state while
+  // sharing the rig's live uniforms. Distinct shaders draw separately.
+  if (own.isShaderMaterial && object.isSkinnedMesh) {
+    const rig = rigLights.get(object);
+    if (rig && !own.transparent && own.depthWrite && own.depthTest && rig.hook === object.onBeforeRender &&
+        rig.compile === own.onBeforeCompile && rig.material.uniforms.flashAt === own.uniforms.flashAt &&
+        rig.material.vertexShader === own.vertexShader && rig.material.fragmentShader === own.fragmentShader) {
+      const state = reuse(object, own, false);
+      state.flash = rig.flash;
+      state.eyes = rig.eyes;
+      return state;
+    }
+  }
   if (!stencil && material.instanceAppearance && object.onBeforeRender === defaultHook)
     return material.instanceAppearance;
   const outline = object.userData.outline && !material.transparent &&

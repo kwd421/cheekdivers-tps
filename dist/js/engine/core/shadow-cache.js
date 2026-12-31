@@ -124,6 +124,10 @@ export class StaticShadowCache {
     // The same fixed placements can switch from solid crowns to billboards
     // while their shadows are still close. Keep the nearest shape in the
     // sun's cache, sharing the cell's transforms across every camera LOD.
+    const proxies = new THREE.Group();
+    this.group.add(proxies);
+    proxies.updateMatrixWorld(true);
+    proxies.matrixAutoUpdate = false;
     for (const lod of cells) {
       const first = lod.levels[0]?.object;
       if (!first?.isInstancedMesh || !lod.levels.every(({ object }) => object.castShadow && !object.userData.liveShadow &&
@@ -137,13 +141,16 @@ export class StaticShadowCache {
       copy.castShadow = copy.userData.shadowProxy = true;
       copy.layers.set(SHADOW_LAYER);
       first.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
-      this.group.attach(copy);
+      proxies.attach(copy);
       copy.matrixAutoUpdate = false;
       for (const { object } of lod.levels) object.castShadow = false;
     }
     // Shadow-only copies of what is held live but never moves once the raid
     // has started: roofs (hidden indoors) and the population loot crates.
-    this.shadowCopies = [];
+    // The camera never draws these copies. A cache bake opens this
+    // whole branch, as does any pass falling back to live shadows.
+    proxies.visible = false;
+    this.shadowCopies = [proxies];
     const held = (map.buildings || []).map((building) => building.userData.roof);
     root.traverse((o) => { if (o.userData.openRoof) held.push(o); });
     if (map.extraLootRoot?.parent) held.push(map.extraLootRoot);
@@ -173,14 +180,18 @@ export class StaticShadowCache {
     this.blits = 0;
     this.point = new THREE.Vector3();
 
-    // The copy: one triangle over the whole map, first in the scene so the
-    // shadow pass draws it right after its clear. Never drawn in colour.
+    // The shadow pass copies the cache first. With shadows off, warmup
+    // can also submit this quad to a colour buffer. Give that shader a
+    // valid output and leave colour and depth untouched.
     const quad = new THREE.BufferGeometry();
     quad.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]), 3));
     this.uniforms = { cache: { value: null }, toCache: { value: new THREE.Matrix4() }, fromCache: { value: new THREE.Matrix4() },
       area: { value: new THREE.Vector4(-1, -1, 1, 1) } };
     this.copy = new THREE.Mesh(quad, new THREE.ShaderMaterial({
-      vertexShader: "void main(){gl_Position=vec4(0.);}", fragmentShader: "void main(){}", side: THREE.DoubleSide }));
+      vertexShader: "void main(){gl_Position=vec4(2.,2.,2.,1.);}",
+      fragmentShader: "void main(){gl_FragColor=vec4(0.);}",
+      colorWrite: false, depthWrite: false, side: THREE.DoubleSide,
+    }));
     this.copy.customDepthMaterial = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: "uniform vec4 area;\nvarying vec2 vNdc;\nvoid main(){vNdc=mix(area.xy,area.zw,position.xy);gl_Position=vec4(vNdc,0.,1.);}",
@@ -225,9 +236,11 @@ export class StaticShadowCache {
     shadowMap.render = (lights, renderScene, camera) => {
       if (render.worldLook?.drawing && renderScene === scene) return;
       // Suspended (a scripted shot with its own sun, CinematicAtmosphere): three's own pass draws every caster live.
-      if (this.suspended) return this.original.call(shadowMap, lights, renderScene, camera);
-      if (!shadowMap.enabled || lights.length !== 1 || lights[0] !== sun || renderScene !== scene)
-        return this.original.call(shadowMap, lights, renderScene, camera);
+      if (this.suspended || !shadowMap.enabled || lights.length !== 1 || lights[0] !== sun || renderScene !== scene) {
+        proxies.visible = true;
+        try { return this.original.call(shadowMap, lights, renderScene, camera); }
+        finally { proxies.visible = false; }
+      }
       if (this.stale()) this.bake(camera);
       this.blitting = this.texelExact();
       if (this.blitting) this.alignDepth();

@@ -2604,6 +2604,24 @@ one stem built from the parts' stems (`a+b+c_LOD0`), and only when every level
 of that stem set merges, so `installProjectedLods` still pairs them. The
 parts' GLB extras stay in `userData.mergedExtras`.
 
+For a skinned GLTF rig, call `bindInstanceRig(mesh, flash, eyes)` from
+`engine/render/instance-appearance.js` after installing the per-actor draw hook.
+Keep those vectors alive. An eligible opaque rig carries its local light in
+`reedInstanceLook`, its eye state in `reedEyes` when needed, and the face
+weights in Three's instance morph texture. Its shader uses the actor's
+world transform for normals, lighting and the head's shadow sample. A stencil
+wrapper must preserve the hook, shader and shared light uniform. Transparent
+rigs, other morphs and unrelated callbacks keep their own draw.
+
+The renderer reserves full-height palettes at load. The WebGL build reads
+`texture.userData.streamRows` on an ordinary contiguous DataTexture upload
+to limit it to the active rows from zero. Leave it unset for a full upload.
+Do not combine this with update ranges. A second mesh can read another
+batch's texture for the same draw only if all its rows, in order, have
+identical skeletons and palette revisions. Each batch owns and disposes
+its original texture. During a draw, only active batch meshes appear in
+`LiveInstances.root.children`. The complete pool returns on `end()`.
+
 Actor roots registered in `render.actorRoots` (children of the scene) are the
 actor crowd (`engine/render/crowd/actor-crowd.js` `ActorCrowd`, `render.crowd`):
 the scene's matrix walk leaves them out, and each frame the live instances'
@@ -2690,6 +2708,12 @@ when the tell began (its load-time occlusion copy), so a drone that falls lit or
 after a tell needs no copy made in a live frame.
 `render.movingRoots` (the player's root) are moving roots that are not crowd
 actors: like actors and batches, ground marks are not projected onto them.
+
+The static shadow cache hides its fixed LOD proxy group during the normal
+camera pass. Both a cache bake and a fallback to live shadows expose it.
+For a movable fixture registered in the ridge cache, set
+`object.userData.siteMoved = true` when it opens or breaks apart so its
+rest bounds can no longer exclude moving pieces from the view.
 
 Shadow proxies (`engine/render/shadow-proxy.js`): a caster's sun shadow drawn from a cheap
 copy. `shadowProxy(mesh, cell, contour?)` uses an optional precomputed contour index when
@@ -3239,6 +3263,13 @@ after mounting. The presentation pass projects only water geometry into two
 broad colour on larger canvases. Both programs warm with the raid. For small
 canvases and offscreen targets the main water material shades colour directly.
 When no profile is mounted, previews can still show the sky and current.
+
+The second pass also supplies `waves.reflection.cover` to the painted
+terrain. Its RG16F attachment stores camera depth and a flag for fully
+painted deep water. Only a covered bed behind the sheet may skip fine
+surface shading. A zero `riverScreen` disables this path on small screens,
+skipped passes and alternate views. The main water draw retains full
+resolution shadow, foam, glint, wake and opacity calculations.
 
 `SUN_EXPOSURE` from `engine/render/sun-shadow.js` provides `sunExposure()`
 after `<shadowmask_pars_fragment>` for the painted water. With a single PCF

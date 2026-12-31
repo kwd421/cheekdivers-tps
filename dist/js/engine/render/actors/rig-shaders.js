@@ -175,8 +175,26 @@ export function rigMaterial(m, texture, shared, lineLook, shade) {
 const SKIN = `
 #include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
+#ifdef REED_RIG
+  attribute vec4 reedInstanceLook;
+  varying vec4 flashAt;
+#endif
+#ifdef REED_EYES
+  attribute vec2 reedEyes;
+  varying vec2 dizzy;
+#endif
+mat4 rigWorld;
 vec3 rigPoint,rigNormal;
 void stand(){
+  rigWorld=modelMatrix;
+  #ifdef REED_RIG
+    rigWorld*=instanceMatrix;
+    flashAt=reedInstanceLook;
+  #endif
+  #ifdef REED_EYES
+    dizzy=reedEyes;
+  #endif
+  #include <morphinstance_vertex>
   #include <skinbase_vertex>
   #include <beginnormal_vertex>
   #include <morphnormal_vertex>
@@ -233,7 +251,14 @@ export function surfaceShader(m, shade) {
       * min(1., mark.z / feather);
     c = mix(c,vec3(1.,.998,.967),lit);
   }`;
-  if (m.iris || m.gaze) f = "uniform vec2 dizzy;varying vec2 rigIris;\n" + f + DIZZY;
+  if (m.iris || m.gaze) f = `
+    #ifdef REED_EYES
+      varying vec2 dizzy;
+    #else
+      uniform vec2 dizzy;
+    #endif
+    varying vec2 rigIris;
+  ` + f + DIZZY;
   // Keep warm creases and liner in the same atlas untouched.
   if (m.closedInk && m.blink) f = "uniform float squeeze;\n" + f +
     `c=mix(c,vec3(${n3(m.closedInk)}),smoothstep(.57,.97,squeeze)*(1.-smoothstep(.045,.14,c.r-c.b)));`;
@@ -269,6 +294,9 @@ export function surfaceShader(m, shade) {
     vertex = "uniform vec3 L;varying vec3 localLight;\n" + vertex
       .replace("U=uv;", "U=uv;localLight=normalize(mat3(modelMatrix)*L);")
       .replace(SCREEN, "vec3 transformed=p;\n#include <project_vertex>\n#include <fog_vertex>\n");
+    // The same transform for normals, the local key, world position
+    // and face shadow sampling. The projection chunk handles placement.
+    vertex = vertex.replaceAll("modelMatrix", "rigWorld");
     f = f.replace("uniform vec3 L;", "varying vec3 localLight;")
       .replace("void main(){", "void main(){vec3 L=localLight;\n#include <alphatest_fragment>\n");
   }

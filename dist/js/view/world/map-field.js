@@ -336,7 +336,7 @@ export function createField(value, { only } = {}) {
     }
     const moisture = T.moisture && ((x, z) => gridHeight(T.moisture, doc.width, doc.depth, x, z) / 100);
     const ground = terrain(root, doc.width, doc.depth, h, T.color, T.seed, T.resolution, T.tile, T.paint, T.outskirts, moisture,
-      T.surfaces && { ...T.surfaces, blocks: layout.blocks });
+      T.surfaces && { ...T.surfaces, blocks: layout.blocks, cover: waves.reflection?.cover });
     banks?.bake(ground.geometry);
     const { pavedAt, reserved } = builtGround(layout.blocks,T.surfaces?.paving);
     if (T.surfaces?.paving) hardstand(root,root.userData.groundSurfaceHeight,T.surfaces.paving);

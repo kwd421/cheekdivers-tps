@@ -21,6 +21,42 @@ float fieldHeight = 0.;
 vec2 fieldSlope = vec2(0.);
 #endif
 
+// The bed contributes at most 2% under deep paint. Keep the local
+// meadow, sand, rock, vertex tint and sky/sun. Reserve fine marks,
+// relief and per-pixel lighting for land and the visible shallows.
+#ifdef RIVER_BED
+uniform sampler2D riverShield;
+uniform vec2 riverScreen;
+bool belowWater() {
+  if (riverScreen.x <= 0. || !gouache) return false;
+  vec2 c = textureLod(riverShield,gl_FragCoord.xy * riverScreen,0.).rg;
+  // A filtered flag below one means a bank or an empty neighbour.
+  // Keep near intersections, distant silhouettes and all foreground.
+  if (c.y < .99999 || c.x > 90. || vViewPosition.z <= c.x + max(.16,.01*c.x)) return false;
+  vec2 p = vEarth.xz;
+  vec4 zones = textureLod(groundMask,.5 + p*inverseField,0.);
+  vec2 wide = textureLod(groundNoise,p/154.,0.).rg - .5;
+  vec2 local = textureLod(groundNoise,p/13.,0.).rg - .5;
+  vec3 grass = meadowWash(p,wide,local);
+  float sand = smoothstep(.13,.86,zones.g);
+  vec3 bed = mix(grass,textureLod(tileBank,p*.2356,2.).rgb,sand);
+  bed = mix(bed,fieldStone*.75,smoothstep(.16,.83,zones.r));
+  #ifdef USE_COLOR
+    bed *= mix(vColor.rgb,vec3(vColor.g),.88 * (1.-sand));
+  #endif
+  vec3 light = vec3(.03);
+  #if NUM_DIR_LIGHTS > 0
+    light += directionalLights[0].color * .34;
+  #endif
+  #if NUM_HEMI_LIGHTS > 0
+    light += hemisphereLights[0].skyColor * .17;
+  #endif
+  bed *= light;
+  gl_FragColor = linearToOutputTexel(vec4(bed,1.));
+  return true;
+}
+#endif
+
 vec3 fieldAlbedo() {
   vec2 p = vEarth.xz;
   // Two scales of continuous variation. Vary the boundary itself instead

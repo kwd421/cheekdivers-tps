@@ -65,6 +65,7 @@ void main() {
 const fragmentShader = /* glsl */ `
 #define USE_FOG
 #define RIVER_LAYER
+layout(location = 1) out vec2 bedCover;
 varying vec3 vRiverWorld, vViewPosition;
 varying vec2 vRiverUv;
 uniform sampler2D uShoreHeights;
@@ -82,6 +83,9 @@ void main() {
   float grade = riverGradient(at);
   float shore = stripShore(depth,grade);
   gl_FragColor = paintRiver(vRiverWorld,depth,grade,shore,length(fwidth(vRiverWorld.xz)),1.);
+  // Keep real depth even at narrow highlights. Only the full-opacity
+  // part of the ramp can shield the bed. The high sea fades separately.
+  bedCover = vec2(vViewPosition.z,step(riverFullDepth,depth) * step(cameraPosition.y,30.));
   gl_FragColor.a = riverSharp ? 0. : vViewPosition.z;
 }
 `;

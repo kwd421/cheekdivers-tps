@@ -46,23 +46,26 @@ export function actorShadowInView(root, view, sunOffset, screen = null) {
 export function ridgeBounds(object) {
   const box = new THREE.Box3().setFromObject(object).expandByScalar(3);
   const center = box.getCenter(new THREE.Vector3());
-  return { object, center, top: box.max.y, radius: Math.max(box.max.x - center.x, box.max.z - center.z) };
+  return { object, center, box, top: box.max.y, radius: Math.max(box.max.x - center.x, box.max.z - center.z) };
 }
 
-function screened(render, c, top, radius) {
+function screened(render, c, top, radius, box = null) {
   // The shadow fades to zero within the sun's half width. Always keep
   // nearby bodies, including a shadow tail and the snapped focus offset.
   const keep = render.sun.shadow.camera.right + MAX_LENGTH * 2 + 2 + radius;
   return c.distanceToSquared(render.shadowCenter) > keep * keep &&
-    render.staticShadow.behindRidge(render.camera.position, c.x, top, c.z, radius);
+    ((box && !render.actorView.intersectsBox(box)) ||
+     render.staticShadow.behindRidge(render.camera.position, c.x, top, c.z, radius));
 }
 
 export function hideBehindRidges(render) {
   const cache = render.staticShadow;
   if (!cache?.behindRidge || !render.camera.isPerspectiveCamera || !cache.fade ||
       cache.suspended || render.worldLook?.enabled) return null;
-  for (const { object, center, top, radius } of cache.sites) {
-    if (object.visible && object.frustumCulled && screened(render, center, top, radius)) {
+  for (const { object, center, top, radius, box } of cache.sites) {
+    // A hinge or detached part may leave the box measured at load.
+    if (!object.visible || !object.frustumCulled || object.userData.siteMoved) continue;
+    if (screened(render, center, top, radius, box)) {
       object.visible = false;
       render.offView.push(object);
     }
