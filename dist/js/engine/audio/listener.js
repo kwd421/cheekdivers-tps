@@ -1,20 +1,40 @@
+import { inverseShare } from "./acoustics.js";
 // The one listener of an audio context's placed sounds (voice-pool.js
 // spatialize: PannerNodes): standing at `at` (world metres), facing as the
 // camera of `frame` looks (engine/lib/geometry/viewport.js frame: its world
 // matrix's back axis and up axis), so that left and right, before and behind,
 // above and below are the camera's. Moved with a 20 ms glide.
 export const LISTENER_GLIDE = 0.02;
+const listenerState = new WeakMap();
+function makeState(listener) {
+  const result = new Float64Array(9).fill(NaN);
+  listenerState.set(listener, result);
+  return result;
+}
+function target(cache, i, param, value, time) {
+  if (Math.abs(value - cache[i]) < .00001) return;
+  cache[i] = value;
+  param.setTargetAtTime(value, time, LISTENER_GLIDE);
+}
 // Returns where it stands (`ear`, filled when given).
 export function placeListener(context, at, frame, ear = { x: 0, y: 0, z: 0 }) {
   const listener = context.listener, m = frame.world.elements, t = context.currentTime;
-  const values = [at.x, at.y, at.z, -m[8], -m[9], -m[10], m[4], m[5], m[6]];
   if (listener.positionX) {
-    const params = [listener.positionX, listener.positionY, listener.positionZ, listener.forwardX, listener.forwardY,
-      listener.forwardZ, listener.upX, listener.upY, listener.upZ];
-    for (let i = 0; i < 9; i++) params[i].setTargetAtTime(values[i], t, LISTENER_GLIDE);
+    // Reuse the destination and skip stationary axes. Repeated identical
+    // targets still add automation events on the audio thread.
+    const cache = listenerState.get(listener) ?? makeState(listener);
+    target(cache, 0, listener.positionX, at.x, t);
+    target(cache, 1, listener.positionY, at.y, t);
+    target(cache, 2, listener.positionZ, at.z, t);
+    target(cache, 3, listener.forwardX, -m[8], t);
+    target(cache, 4, listener.forwardY, -m[9], t);
+    target(cache, 5, listener.forwardZ, -m[10], t);
+    target(cache, 6, listener.upX, m[4], t);
+    target(cache, 7, listener.upY, m[5], t);
+    target(cache, 8, listener.upZ, m[6], t);
   } else {
-    listener.setPosition(values[0], values[1], values[2]);
-    listener.setOrientation(...values.slice(3));
+    listener.setPosition(at.x, at.y, at.z);
+    listener.setOrientation(-m[8], -m[9], -m[10], m[4], m[5], m[6]);
   }
   ear.x = at.x; ear.y = at.y; ear.z = at.z;
   return ear;
@@ -25,8 +45,7 @@ export function placeListener(context, at, frame, ear = { x: 0, y: 0, z: 0 }) {
 // without a spec, a place or an ear (panned sounds fold distance into their gain).
 export function heardShare(spec, ear, at, rolloff = spec?.rolloff ?? 1) {
   if (!spec || !ear || !at) return 1;
-  const near = spec.near ?? 1, d = Math.max(near, Math.hypot(at.x - ear.x, at.y - ear.y, at.z - ear.z));
-  return near / (near + rolloff * (d - near));
+  return inverseShare(Math.hypot(at.x - ear.x, at.y - ear.y, at.z - ear.z), spec.near, rolloff);
 }
 
 // Some browsers resample the HRTF impulse response without matching its level.

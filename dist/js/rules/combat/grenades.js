@@ -193,7 +193,7 @@ export class Grenades {
     this.thrownAt = this.combat.frameInput.now;
     this.thrownKind = this.held;
     if (!this.launch(this.held, player, this.plan(quick, this.planData))) return false;
-    combat.ai.audio.weapon("reload-start", "grenade", 0.6);
+    playerSound(combat, "cue", "swing:toss", { at: player.position });
     playerSound(combat, "line", "throw");
     combatEvent(combat, "hud.quick");
     combat.shield?.open();
@@ -209,7 +209,7 @@ export class Grenades {
     throwVelocity(origin, dx, dz, reach, this.floorHeight(origin.x + dx, origin.z + dz), false, plan);
     if (!this.launch("grenade", actor, plan, attack)) return false;
     actor.face(yaw);
-    this.combat.ai.audio.weapon("reload-start", "grenade", 0.6, actor.position);
+    this.combat.ai.audio.cue("swing:toss", { at: origin });
     return true;
   }
 

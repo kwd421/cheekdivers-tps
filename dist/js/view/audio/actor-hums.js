@@ -1,3 +1,4 @@
+import { WARNING } from "../../content/audio/mix.js";
 import { SFX } from "./sfx-sounds.js";
 import { ACTOR_HUMS } from "../../content/audio/actor-hums.js";
 import { WINDUP_TELLS } from "../../content/combat/windup-tells.js";
@@ -102,7 +103,7 @@ export class ActorHums {
         const { alertPeak, alertSum, windPeak, windPower } = this.groups.get(hum.sample);
         const mix = Math.min(alertSum ? alertPeak / alertSum : 1, windPower ? windPeak / Math.sqrt(windPower) : 1);
         const gain = beep.gain * this.level(hum, distance) * mix;
-        const out = audio.voiceAt(gain, this.place(enemy), 0, beep.length + .05);
+        const out = audio.voiceAt(gain, this.place(enemy), 0, beep.length + .05, 0, 0, audio.bus, WARNING);
         audio.tone(out, beep.note, beep.note, beep.length, 1, "sine", 0, beep.attack);
       }
     }

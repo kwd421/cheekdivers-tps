@@ -1,7 +1,7 @@
 import { yieldTask } from "../lib/page-waits.js";
 
 // Sound sets for WorldAudio: URLs, mono rate => Float32Array recipes or
-// { url, offset?, duration?, under? } for a cue, region (s) or a layer under a recording. Each set's clips
+// { url, offset?, duration?, under?, sampleRate? } for a cue, region (s) or a layer under a recording. Each set's clips
 // are decoded once per audio context (preload, or on first use) and one is
 // picked at random per play, routed through WorldAudio.voice (gain, place,
 // distance cut-off, reverb send).
@@ -29,20 +29,37 @@ async function bake(rate, source, context = null) {
 async function prepareClip(context, source, sheets) {
   if (typeof source !== "function") {
     const url = source.url ?? source;
-    const load = async () => context.decodeAudioData(await (await fetch(url)).arrayBuffer());
-    let buffer;
+    // decodeAudioData normally expands low-rate material to the output
+    // device's rate. One short-lived decoder per native rate serves the bank.
+    const load = async () => {
+      const rate = source.sampleRate;
+      let decoder = context;
+      if (rate && rate < context.sampleRate && typeof OfflineAudioContext === "function") {
+        if (!sheets.has(rate)) {
+          try { sheets.set(rate, new OfflineAudioContext(1, 1, rate)); }
+          catch { sheets.set(rate, context); }
+        }
+        decoder = sheets.get(rate);
+      }
+      const bytes = await (await fetch(url)).arrayBuffer();
+      return decoder.decodeAudioData(bytes);
+    };
+    // An uncut take with a baked layer is the only mutable input. Repeated
+    // URLs elsewhere can share the same decode, including concurrent loads.
+    const shared = source.duration > 0 || typeof source.under !== "function";
+    if (shared && !sheets.has(url)) sheets.set(url, load());
+    let buffer = await (shared ? sheets.get(url) : load());
     if (source.duration > 0) {
       // One download and decode for a sheet of short takes. Split at load so
       // no playback rate, late start or loop can bleed into the next take.
-      if (!sheets.has(url)) sheets.set(url, load());
-      const sheet = await sheets.get(url), rate = sheet.sampleRate;
+      const sheet = buffer, rate = sheet.sampleRate;
       const first = Math.round((source.offset ?? 0) * rate);
       const length = Math.min(sheet.length - first, Math.round(source.duration * rate));
       if (first < 0 || length < 1) throw new RangeError("Invalid audio region");
       buffer = context.createBuffer(sheet.numberOfChannels, length, rate);
       for (let i = 0; i < sheet.numberOfChannels; i++)
         buffer.copyToChannel(sheet.getChannelData(i).subarray(first, first + length), i);
-    } else buffer = await load();
+    }
     if (typeof source.under !== "function") return buffer;
     // Preserve the take, its channel balance and its duration. Layer
     // into the remaining headroom at load, leaving one voice at impact.
@@ -64,13 +81,14 @@ function mixTake(context, all, layers) {
   for (const [name, , speed = 1, delay = 0, skip = 0] of layers) {
     const input = all[name]?.[0]?.buffer;
     if (!input || !(speed > 0)) return null; // Keep the original if a supporting clip failed.
-    length = Math.max(length, Math.ceil((input.length - skip * rate) / speed + delay * rate));
+    length = Math.max(length, Math.ceil((input.length / (input.sampleRate || rate) - skip) * rate / speed + delay * rate));
   }
   const out = context.createBuffer(1, length, rate), wave = out.getChannelData(0);
   for (const [name, gain, speed = 1, delay = 0, skip = 0, fade = .001] of layers) {
-    const input = all[name][0].buffer.getChannelData(0), first = Math.round(rate * delay);
+    const source = all[name][0].buffer, sourceRate = source.sampleRate || rate;
+    const input = source.getChannelData(0), first = Math.round(rate * delay), step = speed * sourceRate / rate;
     const rise = 1 / Math.max(1, rate * fade);
-    for (let i = first, t = rate * skip; t < input.length - 1; i++, t += speed) {
+    for (let i = first, t = sourceRate * skip; t < input.length - 1; i++, t += step) {
       const k = Math.floor(t), level = gain * Math.min(1, (i - first) * rise);
       wave[i] += level * (input[k] + (t - k) * (input[k + 1] - input[k]));
     }
@@ -99,9 +117,10 @@ export function createSampleBank(sets, loops = null, limits = null, variants = n
       }
     }
     seamless.set(buffer, result);
+    seamless.set(result, result);
     return result;
   };
-  const buffers = (context) => {
+  const buffers = (context, excluded) => {
     let bank = decoded.get(context);
     if (bank) return bank;
     const all = {}, pending = [], sheets = new Map();
@@ -119,12 +138,13 @@ export function createSampleBank(sets, loops = null, limits = null, variants = n
       }
     };
     for (const [name, sources] of Object.entries(sets)) {
+      if (excluded?.has(name)) continue;
       all[name] = sources.map(source => {
         const clip = { name, offset: source.duration > 0 ? 0 : source.offset ?? 0, buffer: null, ready: false };
         pending.push(prepareClip(context, source, sheets).then(buffer => {
-          clip.buffer = buffer;
-          // Prepare seamless variants for the clips that are actually looped.
-          if (loops?.has(name)) loopBuffer(context, buffer);
+          // Declared beds keep only the spliced PCM. An ordinary one-shot
+          // can still request an independent seamless version via loop().
+          clip.buffer = source.loop || loops?.has(name) ? loopBuffer(context, buffer) : buffer;
         }).catch(() => {}).then(() => finish(clip)));
         return clip;
       });
@@ -157,6 +177,7 @@ export function createSampleBank(sets, loops = null, limits = null, variants = n
   // audible A-B-A-B pattern. Each context owns its own clip arrays.
   const last = new WeakMap();
   const pick = set => {
+    if (!set?.length) return null;
     if (set.length < 3) return set[Math.floor(Math.random() * set.length)];
     const previous = last.get(set);
     let index = Math.floor(Math.random() * (set.length - (previous === undefined ? 0 : 1)));
@@ -233,13 +254,15 @@ export function createSampleBank(sets, loops = null, limits = null, variants = n
   };
   return {
     has: (name) => Boolean(sets[name]),
-    preload(audio) { return audio.context && buffers(audio.context).ready; },
+    // Selection is fixed for the lifetime of this audio context.
+    preload(audio, excluded) { return audio.context && buffers(audio.context, excluded).ready; },
     // Only the loading queue needs a snapshot of the recycled voice options.
     play(audio, name, voice = empty, delay = 0, group = null) {
       if (!audio.running() || !sets[name]) return false;
       const bank = buffers(audio.context), clip = pick(bank.all[name]);
-      if (clip?.buffer) playClip(bank, audio, clip, voice, delay, group);
-      else if (clip && !clip.ready) {
+      if (!clip) return false;
+      if (clip.buffer) playClip(bank, audio, clip, voice, delay, group);
+      else if (!clip.ready) {
         const queued = bank.queue[bank.cursor];
         bank.cursor = (bank.cursor + 1) % bank.queue.length;
         queued.clip = clip;
@@ -262,8 +285,39 @@ export function createSampleBank(sets, loops = null, limits = null, variants = n
         queued.voice.lowCut = voice.lowCut;
         queued.voice.rate = voice.rate;
         queued.voice.bus = voice.bus;
+        queued.voice.mix = voice.mix;
       }
       return true;
+    },
+    // A finite take driven by a replicated clock, in seconds. No queue:
+    // resume at the current frame after late decode, a seek or voice theft.
+    follow(audio, name, options, elapsed, active) {
+      const now = audio.context.currentTime;
+      if (active?.name === name && active.playing && Math.abs(now - active.start - elapsed) < .22) {
+        active.track(options.at, now);
+        return active;
+      }
+      active?.stop();
+      const buffer = buffers(audio.context).all[name]?.[0]?.buffer;
+      if (!buffer || elapsed < 0 || elapsed >= buffer.duration || !audio.running()) return null;
+      const voice = audio.playSample(buffer, options, 0, elapsed);
+      if (!voice) return null;
+      const order = voice.order;
+      if (elapsed > .06) {
+        const gain = voice.input.gain;
+        gain.setValueAtTime(0, now);
+        gain.linearRampToValueAtTime(voice.level, now + .045);
+      }
+      return {
+        name, start: now - elapsed,
+        track(at, t) {
+          if (t < voice.nextTone || !at) return;
+          voice.place(at);
+          voice.audible = voice.level * audio.heard(at, voice.rolloff);
+        },
+        get playing() { return voice.order === order && voice.until > audio.context.currentTime; },
+        stop() { if (voice.order === order) voice.fadeOut(.047); },
+      };
     },
     // A clip repeated until stop(), silent until set(level, rate).
     // place(at) moves it in the world, place(null) brings it to the listener.
@@ -281,7 +335,7 @@ export function createSampleBank(sets, loops = null, limits = null, variants = n
       const out = audio.voice(voice, Infinity);
       if (out === audio.voices?.sink) return null;
       const order = out.order, gain = out.input.gain, at = { ...voice.at }, rolloff = voice.rolloff;
-      let placed = Boolean(voice.at);
+      let placed = Boolean(voice.at), previous = -1, speed = 1;
       gain.setValueAtTime(0, c.currentTime);
       const clip = loopBuffer(c, buffer);
       const source = audio.sampleSource(out, clip, delay, true, 1, phase * clip.duration);
@@ -294,13 +348,16 @@ export function createSampleBank(sets, loops = null, limits = null, variants = n
           out.place(to);
           if (to) { at.x = to.x; at.y = to.y; at.z = to.z; }
         },
-        set(value, rate = 1) {
+        set(value, rate = 1, glide = .08) {
           if (out.order !== order) return;
           const t = c.currentTime, rise = fade ? Math.max(0, Math.min(1, (t - born) / fade)) : 1;
-          gain.setTargetAtTime(value * rise * out.level, t, 0.08);
+          // A stationary machine can stay put while the listener moves.
+          if (placed && t >= out.nextTone) out.place(at);
+          const level = value * rise * out.level;
+          if (level !== previous) gain.setTargetAtTime(previous = level, t, glide);
           // How loud it is heard (fading in: as it will be), for the pool to weigh it against new sounds.
           out.audible = value * out.level * (audio.heard?.(placed ? at : null, rolloff) ?? 1);
-          source.playbackRate.setTargetAtTime(rate, t, 0.12);
+          if (rate !== speed) source.playbackRate.setTargetAtTime(speed = rate, t, 0.12);
         },
         stop() {
           if (out.order !== order || Number.isFinite(out.until)) return;

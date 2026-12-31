@@ -1,3 +1,5 @@
+import { WARNING, IMPACT } from "./mix.js";
+
 // What each combat cue sounds like (WorldAudio.cue, view/audio/cue-sound.js),
 // one entry per cue name: a recorded clip { bank: "sfx" | "hit" | "gun"
 // (content/audio/*-sounds.js), sample, gain, send, variant? }, or a sound made in code
@@ -6,6 +8,7 @@
 // attack, decay s, level; at most engine/audio/voice-pool.js
 // LAYERS_PER_VOICE], gain, send, life s }. A cue with no entry is silent.
 const SFX = (sample, gain, send = 0.3) => ({ bank: "sfx", sample, gain, send });
+const warning = (sample, gain) => ({ ...SFX(sample, gain, .065), mix: WARNING });
 const JET = SFX("flyby", .31, .23);
 // Personal radio chirps and the shuttle's three-note reply each use one voice.
 const radio = (low, high, gain = .022, reply = 0) => ({
@@ -15,20 +18,23 @@ const radio = (low, high, gain = .022, reply = 0) => ({
     ...(reply ? [{ from: reply, start: .238, attack: .015, decay: .3, level: .88 }] : []),
   ],
 });
+// Continuous parts driven separately from finite operation takes.
+export const MACHINE_LOOPS = { statue: ["workSpindle", "workTeeth"], mill: ["workChannel", "workGenerator"] };
 export const CUE_SOUNDS = {
   "command:key": { bank: "gun", sample: "pistol:empty", gain: .023 },
   "command:ready": { bank: "gun", sample: "pistol:reload-seat", gain: .055 },
   "command:miss": radio(323, 252, .017),
   "beacon:latch": { bank: "gun", sample: "carbine:reload-seat", gain: .19, send: .08 },
-  "fish:chair": SFX("catchFull", .175, .032),
-  "fish:sit": SFX("lever", .117, .035),
-  "fish:cast": SFX("bagToss", .184, .028),
-  "fish:splash": SFX("stepWater", .31, .046),
-  "fish:reel": SFX("rack", .139, .024),
-  "fish:slip": SFX("workRope", .104, .028),
-  "fish:plop": { gain:.082, life:.23, tones:[{from:376,to:1080,attack:.009,decay:.059},
-    {from:870,to:1540,start:.071,attack:.003,decay:.078,level:.35}] },
-  "fish:tap": { gain:.047, life:.14, tones:[{from:711,to:1202,attack:.005,decay:.056}] },
+  "fish:chair": SFX("chairOpen", .153, .032),
+  "fish:sit": SFX("sit", .086, .035),
+  "fish:cast": SFX("cast", .179, .028),
+  "fish:plop": SFX("plunk", .143, .041),
+  "fish:tap": SFX("nibble", .147, .018),
+  "fish:splash": SFX("bite", .212, .046),
+  "fish:reel": SFX("reel", .153, .024),
+  "fish:breach": SFX("breach", .209, .035),
+  "fish:slip": SFX("slip", .124, .028),
+  "fish:pail": SFX("pail", .174, .045),
   "fish:catch": { gain:.073, life:.58, send:.07, tones:[{from:1175,attack:.003,decay:.37},
     {from:2347,attack:.005,decay:.125,level:.38},{from:1760,start:.076,attack:.003,decay:.38,level:.64}] },
   "tool:lever": SFX("lever", 0.3, 0.08),
@@ -38,8 +44,11 @@ export const CUE_SOUNDS = {
   "tool:foil": SFX("workFoil", 0.162, 0.06),
   "tool:rope": SFX("workRope", 0.223, 0.045),
   "tool:stamp": SFX("stamp", 0.304, 0.054),
-  "weapon:breech": SFX("breech", .38, .176),
-  "weapon:cockFlare": SFX("cockFlare", .31, .095),
+  "weapon:breech": warning("breech", .38),
+  "enemy:lunge": warning("lunge", .205),
+  "enemy:launcher": warning("launcher", .193),
+  "enemy:bash": warning("bash", .167),
+  "weapon:cockFlare": warning("cockFlare", .31),
   "tool:contact": SFX("contact", 0.28, 0.051),
   "tool:servo": SFX("dishServo", .203, .047),
   "tool:radio": radio(824,1236,.047,1648),
@@ -59,10 +68,7 @@ export const CUE_SOUNDS = {
   "tool:received": SFX("workReceived", 0.216, 0.091),
   "tool:typeset": SFX("workTypeset", 0.235, 0.075),
   "tool:proof": SFX("workProof", 0.273, 0.09),
-  "tool:feed": SFX("runIn", 0.404, 0.074),
-  "tool:print": SFX("printer", 0.351, 0.074),
-  "tool:fold": SFX("folder", 0.351, 0.074),
-  "tool:bind": SFX("binder", 0.386, 0.074),
+  "tool:feed": { ...SFX("press", .4, .065), tracked: true },
   "tool:grab": SFX("workGrab", 0.237, 0.033),
   "tool:toss": SFX("bagToss", .276, .055),
   "tool:bag": SFX("workBag", 0.29, 0.057),
@@ -73,7 +79,7 @@ export const CUE_SOUNDS = {
   "tool:alarm": SFX("workAlarm", 0.227, 0.121),
   "tool:pages": SFX("workPages", 0.246, 0.054),
   "tool:tray": SFX("workTray", 0.27, 0.06),
-  "tool:shower": SFX("workShower", .39, .074),
+  "tool:shower": { ...SFX("workShower", .408, .074), tracked: true },
   "tool:timber": SFX("workTimber", 0.277, 0.088),
   "tool:hopper": SFX("workHopper", 0.297, 0.1),
   "tool:motor": SFX("workMotor", 0.356, 0.108),
@@ -120,10 +126,11 @@ export const CUE_SOUNDS = {
   "gate:shear": SFX("shear", .242, .148),
   "plant:collapse": SFX("fracture", .322, .18),
   "plant:strain": SFX("girder", .27, .143),
-  "plant:land": SFX("slab", .466, .164),
-  "plant:settle": SFX("masonry", .296, .183),
+  "plant:land": { ...SFX("slab", .44, .106), takes: 3, mix: IMPACT },
+  "plant:settle": SFX("masonry", .265, .105),
   "plant:open": SFX("lever", .135, .077),
   "dive:impact": { ...SFX("applianceCrash", .10, .055), variant: 1 },
+  "swing:toss": SFX("sleeve", .21, .037),
   "swing:stock": { ...SFX("swipe", .193, .048), variant: 1 },
   "swing:bayonet": { ...SFX("swipe", .171, .053), variant: 2 },
   "enemy:melee": SFX("swipe", .085, .04),

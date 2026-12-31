@@ -104,3 +104,12 @@ export const TPS_CAMERA = Object.freeze({
     gunnerSide: .98, gunnerUp: .74, gunnerAdsDistance: 2.65, gunnerAdsFov: 35,
   }),
 });
+
+// Draw-only recoil. Hz, damping ratio and peak input speed (rad/s).
+// Keep the same force limits at all zooms and refresh rates.
+export const BLAST_RESPONSE = [
+  { hz: 7.45, damping: .455, limit: .87 },   // small burst
+  { hz: 5.55, damping: .413, limit: 1.91 },  // grenade
+  { hz: 4.31, damping: .366, limit: 2.43 },  // heavy shell
+  { hz: 3.68, damping: .345, limit: 5.47 },  // shock front
+];

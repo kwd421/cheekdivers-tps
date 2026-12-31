@@ -20,12 +20,18 @@ import { settings } from "../../rules/settings/settings.js";
 import { springStep } from "../../engine/lib/math/scalar.js";
 import { cameraShakeScale } from "../game/camera-framing.js";
 import { rulesOf } from "../../content/games/rules-of.js";
+import { shotPixels } from "../../content/weapons.js";
+import { TPS_CAMERA, BLAST_RESPONSE } from "../../content/camera/tps.js";
+
+const RIFLE = BLAST_RESPONSE.length * 4;
+const HALF_FOV = Math.PI / 360;
+const REFERENCE_TAN = Math.tan(TPS_CAMERA.fov * HALF_FOV);
 
 export class CombatView {
   constructor(render) {
     this.render = render;
-    this.springs = new Float64Array(10);
-    this.impulseAt = this.impulseEnd = this.impactPower = 0;
+    this.springs = new Float64Array(RIFLE + 2);
+    this.impulseAt = this.impulseEnd = 0;
     this.impulse = out => this.sampleImpulse(out);
   }
   bind(combat) {
@@ -59,17 +65,26 @@ export class CombatView {
     const dt = now - this.impulseAt, s = this.springs;
     if (dt <= 0) return;
     this.impulseAt = now;
-    this.impactPower *= Math.exp(-5.5 * dt);
-    springStep(s, 0, 4.35, .36, dt); // lift and counter-swing
-    springStep(s, 2, 2.96, .34, dt); // lateral sway
-    springStep(s, 4, 8.3, .14, dt);  // vibration
-    springStep(s, 6, 2.2, .48, dt);  // settle
-    springStep(s, 8, 10.4, .464, dt); // gun at shoulder
+    // Sum the incident vectors before limiting a band. Opposite shocks
+    // arriving on the same frame cancel sideways regardless of event order.
+    for (let i = 0; i < RIFLE; i += 4) {
+      if (!(s[i] || s[i+1] || s[i+2] || s[i+3])) continue;
+      const { hz, damping, limit } = BLAST_RESPONSE[i/4];
+      const speed = Math.hypot(s[i+1], s[i+3]);
+      if (speed > limit) {
+        s[i+1] *= limit / speed;
+        s[i+3] *= limit / speed;
+      }
+      springStep(s, i, hz, damping, dt);
+      springStep(s, i+2, hz * .87, damping + .036, dt);
+    }
+    springStep(s, RIFLE, 10.4, .464, dt);
   }
-  shotKick(now = performance.now() / 1000) {
+  shotKick(now = performance.now() / 1000, kind = "carbine") {
     if (!cameraShakeScale()) return;
     this.advanceImpulse(now);
-    this.springs[9] = Math.min(.57, this.springs[9] + .56);
+    const speed = .56 * Math.sqrt(shotPixels(kind) / shotPixels("carbine"));
+    this.springs[RIFLE+1] = Math.min(speed * 1.04, this.springs[RIFLE+1] + speed);
     this.impulseEnd = Math.max(this.impulseEnd, now + .24);
     this.render.cameraImpulse = this.impulse;
   }
@@ -77,42 +92,42 @@ export class CombatView {
     if (!cameraShakeScale() || !settings.general.tpsBlastStrength) return;
     const size = blast.slam ? 8 : blast.look === "dust" ? 4 : blast.drawn ?? blast.radius;
     if (!(size > 0)) return;
-    const near = 1 - sphereDistance(at, viewer) / (blast.cameraRange ?? 10 + 3 * size);
-    if (!(near > 0)) return;
-    this.advanceImpulse(now);
+    const distance = sphereDistance(at, viewer), range = blast.cameraRange ?? 10 + 3 * size;
+    if (!(distance < range)) return;
+    const d = distance / range;
     const power = blast.cameraPower ?? Math.min(1, size * .12);
-    const cap = Math.max(power, Math.min(1, power * 1.6));
-    // Limit the total energy of simultaneous shells. A volley can keep a
-    // tremor going, but cannot multiply the strongest hit by its shell count.
-    const kick = power * near * (2 - near) * Math.max(0, 1 - this.impactPower / cap);
-    if (!kick) return;
-    const yaw = this.render.yaw ?? 0;
-    const side = (at.x - viewer.x) * Math.cos(yaw) - (at.z - viewer.z) * Math.sin(yaw);
-    const sign = side < 0 ? -1 : 1;
-    this.impactPower += kick;
-    const s = this.springs;
-    s[1] += 2.52 * kick;
-    s[3] += .64 * sign * kick;
-    s[5] += .57 * kick;
-    s[7] -= .19 * kick;
+    const speed = 2.43 * power * (1 - d) ** 2 * (1 + .45 * d);
+    if (!(speed > 0)) return;
+    this.advanceImpulse(now);
+    const yaw = this.render.yaw ?? 0, radius = Math.max(.8, distance);
+    const side = ((at.x - viewer.x) * Math.cos(yaw) - (at.z - viewer.z) * Math.sin(yaw)) / radius;
+    const above = Math.max(0, at.y - (viewer.y ?? 0)) / radius;
+    const i = size < 4 ? 0 : size < 8 ? 4 : size < 16 ? 8 : 12;
+    this.springs[i+1] += speed * (1 - .17 * Math.abs(side) - .43 * above);
+    this.springs[i+3] += speed * .43 * side;
     this.impulseEnd = now + 1.06;
     this.render.cameraImpulse = this.impulse;
   }
-  // Sample at the draw rate, including between guest snapshots.
+  // Sample at draw rate. FOV compensation is visual only; aiming,
+  // collision queries and follow-camera state never see these angles.
   sampleImpulse(out, now = performance.now() / 1000) {
     const scale = cameraShakeScale(), s = this.springs;
     if (!scale || now >= this.impulseEnd) {
       s.fill(0);
-      this.impactPower = 0;
       this.render.cameraImpulse = null;
       return false;
     }
     this.advanceImpulse(now);
-    const gain = scale * (1 - (this.render.cinematic?.weight ?? 0));
+    const fov = this.render.camera?.fov || TPS_CAMERA.fov;
+    const zoom = Math.min(1, Math.tan(fov * HALF_FOV) / REFERENCE_TAN);
+    const gain = zoom * scale * (1 - (this.render.cinematic?.weight ?? 0));
     if (!gain) return false;
-    const a = gain * settings.general.tpsBlastStrength * .01;
-    out.set(a * (s[0] + s[4] + s[6]) + gain * s[8],
-      a * (s[2] - s[4] * .38 + s[6] * .5) + gain * s[8] * .16);
+    let x = 0, y = 0;
+    for (let i = 0; i < RIFLE; i += 4) { x += s[i]; y += s[i+2]; }
+    const length = Math.hypot(x,y);
+    const trim = length > .12 ? (.12 + .054 * Math.tanh((length - .12) / .054)) / length : 1;
+    const a = trim * settings.general.tpsBlastStrength * .01;
+    out.set(gain * (a * x + s[RIFLE]), gain * (a * y + .16 * s[RIFLE]));
     return true;
   }
   dispose(combat) {

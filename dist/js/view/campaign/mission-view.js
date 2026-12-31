@@ -89,7 +89,13 @@ export class MissionView {
       if (!this.works.length) this.station = this.bearing("station", mission.objective, this.text.primary);
       this.hud.classList.toggle("mission-flight", !!this.works.length);
       for (const w of this.works) {
-        if (w.dial || w.lathe) for (const r of w.runs) r.source.y = this.mode.query.floorAt(r.source.x,r.source.z).y+1;
+        if (w.dial || w.lathe || w.edition) {
+          for (const r of w.runs) r.source.y = this.mode.query.floorAt(r.source.x,r.source.z).y+1;
+          if (w.edition) {
+            const dock = w.cargo.dock;
+            dock.y = this.mode.query.floorAt(dock.x,dock.z).y+1;
+          }
+        }
         w.station = this.bearing("station", w.objective, w.name, w.index);
         w.other = this.bearing("station", w.objective);
         w.other.row.className = "mission-route mission-side";
@@ -177,7 +183,7 @@ export class MissionView {
   updateWork(work, frame) {
     const { station, other } = work, p = frame.jobs[work.index];
     const { workMask: mask, turn, progress, done } = p;
-    if (work.dial || work.lathe) machineSound(this.mode.ai.audioView, work, p, frame);
+    if (work.dial || work.lathe || work.edition) machineSound(this.mode.ai.audioView, work, p, frame);
     const site = this.mode.map.worksites?.[work.key];
     if (site && this.mode.worker?.playerIndex) {
       const to = work.target ??= {}, pose = work.pose ??= {};

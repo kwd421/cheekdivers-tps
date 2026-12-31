@@ -1,6 +1,6 @@
 import * as T from "three";
 import { smooth } from "../../engine/lib/math/scalar.js";
-import { CAST } from "../../content/anim/fishing.js";
+import { PAIL, CAST } from "../../content/anim/fishing.js";
 import { poseTrack } from "./chibi-procedural.js";
 import { fishingLine } from "./fishing-line.js";
 import { fishingKit } from "./fishing-kit.js";
@@ -101,7 +101,7 @@ export function createFishingView(root, floor) {
     front.scale.setScalar(unfold);
     seat.scale.set(unfold,unfold,unfold*Math.max(.03,Math.sin(.89*open)*1.27));
     seat.visible = front.visible = back.visible = t>.025;
-    setDown(pail,t-.183,.802,-.121,surface(.802,-.121));
+    setDown(pail,t-.183,PAIL.x,PAIL.z,surface(PAIL.x,PAIL.z));
     setDown(box,t-.305,.651,.483,surface(.651,.483));
     lid.rotation.z = 2.09*smooth(.428,.64,t)-.183*pulse(t,.573,.708,.806);
     handle.rotation.x = -2.19*smooth(.362,.581,t)+.18*pulse(t,.55,.633,.716);

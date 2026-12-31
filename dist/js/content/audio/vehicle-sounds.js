@@ -23,7 +23,7 @@ export const VEHICLE_SOUNDS = {
     events: {
       start: { sample: "carStart", gain: LEVEL * .8, engine: true },
       stop: { engine: false, horn: false },
-      shut: { sample: "applianceCrash", gain: .055, spatialOnly: true, cutoff: 1600 },
+      shut: { sample: "doorSeat", gain: .34, spatialOnly: true, cutoff: 4300 },
       gear: { sample: "carGear", gain: LEVEL * 0.3 },
       shift: { sample: "carShift", gain: LEVEL * 0.3 },
       crash: { synth: "thud" },
@@ -33,7 +33,7 @@ export const VEHICLE_SOUNDS = {
       hornOn: { horn: true },
       hornOff: { horn: false },
     },
-    engine: { idle: "carIdle", low: "carLow", high: "carHigh", scrub: "tyreScrub", gain: LEVEL, cabinGain: .87, startIdle: 3.0 },
+    engine: { idle: "carIdle", low: "carLow", high: "carHigh", scrub: "tyreScrub", dry: "tyreBed", wet: "tyreWash", gain: LEVEL, cabinGain: .87, startIdle: 3.0 },
   },
   // Her voice by event; no engine. start: on her back; gear: off from a
   // stop; T calls out (no held horn).

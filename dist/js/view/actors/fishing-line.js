@@ -2,7 +2,7 @@ import * as T from "three";
 import { mesh } from "../../engine/world/geometry/primitives.js";
 import { material } from "../../engine/world/materials.js";
 import { smooth } from "../../engine/lib/math/scalar.js";
-import { CAST } from "../../content/anim/fishing.js";
+import { PAIL, CAST } from "../../content/anim/fishing.js";
 
 const sin = Math.sin, cos = Math.cos;
 const divs = 6, blank = 23, leader = 15;
@@ -181,7 +181,7 @@ export function fishingLine(group, parts) {
     if (extend<1) from.lerp(line.tip,1-extend);
     line.draw(from,.036*extend + .45*dry*(1-dry) + .036*up);
     if (f.caught && reel>=CAST.toss+.367) {
-      wave(pail.position.x,pail.position.y+.284,pail.position.z,reel-CAST.toss-.367,.57,true);
+      wave(pail.position.x,pail.position.y+PAIL.rim,pail.position.z,reel-CAST.toss-.367,.57,true);
       return;
     }
     const jumping = reel>CAST.breach && f.caught;

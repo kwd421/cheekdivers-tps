@@ -1,4 +1,10 @@
 import { FIELD_CLIPS } from "./field-clips.js";
+import fieldMotion from "../../../assets/sfx/field-motion.mp3";
+import foley from "../../../assets/sfx/body-foley.mp3";
+import fieldAir from "../../../assets/sfx/field-air.mp3";
+import bankAir from "../../../assets/sfx/bank-air.mp3";
+import lakeside from "../../../assets/sfx/lakeside.mp3";
+import deckAir from "../../../assets/sfx/deck-air.mp3";
 import battlecry from "../../../assets/sfx/enemy-battlecry.mp3";
 import grab from "../../../assets/sfx/item-grab.mp3";
 import muffin from "../../../assets/sfx/muffin-soft.mp3";
@@ -54,15 +60,14 @@ import fridgeOpen from "../../../assets/sfx/fridge-open.mp3";
 import droneRotor from "../../../assets/sfx/drone-rotor.mp3";
 import orbitalLand from "../../../assets/sfx/orbital-118-land.mp3";
 
-// CC0 field recordings. Slots are 400 ms, a roll uses two. Keep the quiet
-// ends inside each region, including when decoding at a different rate.
-const steps = (slot, count = 6, width = 1) => Array.from({ length: count }, (_, i) => ({
-  url: locomotion, offset: (slot + width * i) * .4, duration: width * .4,
-}));
-
-// One mono workbench recording. Exact (offset, duration) in seconds.
-// Slice on preload, including the short guard silence around each action.
-const bench = (...takes) => takes.map(([offset,duration]) => ({ url: workbench, offset, duration }));
+// One recording per sheet. Keep the native rate when decoding and cut
+// each region on preload, including its short attack and release margins.
+const region = url => (offset, duration, loop = false) => ({ url, sampleRate: 32000, offset, duration, loop });
+const boot = region(locomotion), tool = region(workbench), cabin = region(deckAir);
+const shore = region(lakeside), field = region(fieldMotion), body = region(foley), bank = region(bankAir);
+const steps = (slot, count = 6, width = 1) => Array.from({ length: count }, (_, i) =>
+  boot((slot + width * i) * .4, width * .4));
+const bench = (...takes) => takes.map(([offset, duration]) => tool(offset, duration));
 
 // Recorded one-shots the user supplied (assets/sfx/LICENSE.txt): an enemy's
 // alarm call, pitched up three octaves and 3x faster (user 2026-11-05), an
@@ -82,11 +87,17 @@ const bench = (...takes) => takes.map(([offset,duration]) => ({ url: workbench, 
 // for another player, skipping the flight or reduced motion can't fire a stamp.
 const take = (offset,duration) => [{url:homecoming,offset,duration}];
 export const SORTIE_CLIPS = {
+  deckAir: [{...cabin(0, 6.58, true), ambient:true}],
+  folio: [cabin(6.606, .269)],
+  openRack: [cabin(6.901, .393)],
+  release: [cabin(7.32, .224)],
+  lockSeat: [cabin(7.57, .4)],
   missionSuccess: [missionSuccess],
   album:take(0,1.197), ascent:take(1.2,4.49), seat:take(34.4,5.19),
   voyage:[{url:homecoming,offset:18.1,duration:16.2,music:true}],
   chart:take(6.7,.398), printA:take(5.7,.997), printB:take(6.7,.997),
   sealA:take(7.7,.997), sealB:take(8.7,.997),
+  heldStamp: [cabin(7.996, .763)],
   count:take(9.7,1.193), arrival:take(10.9,2.79),
   deckStep:[13.7,14.1,14.5,14.9].map(offset=>take(offset,.384)[0]),
   lift:[{url:actions,offset:12.86,duration:1.465}], turn:[{url:actions,offset:18.5,duration:.88}],
@@ -95,6 +106,21 @@ export const SORTIE_CLIPS = {
   fitGear:take(15.3,.59), readyLatch:take(15.9,.69), launch:take(16.6,1.42),
 };
 export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
+  lunge: [field(0, .59)], launcher: [field(.616, .8)], bash: [field(1.442, .405)],
+  rushAir: [field(1.873, .53)], pressure: [field(2.429, 2.47)], spill: [field(4.925, 1.85)],
+  crumple: [field(6.801, 1.3)], doorSeat: [field(8.127, .567)],
+  tyreBed: [field(8.72, 3.41, true)], tyreWash: [field(12.156, 2.5, true)],
+  sleeve: [body(0, .48)],
+  bodyCheck: [0,1,2].map(i => body(.48+.4*i, .4)),
+  strap: [body(1.68, .5)],
+  thrust: [body(2.18, .5)],
+  chairOpen: [shore(0, .387)], sit: [shore(.413, .39)], cast: [shore(.829, .518)],
+  plunk: [shore(1.373, .386)], nibble: [shore(1.785, .192)], bite: [shore(2.003, .507)],
+  reel: [shore(2.536, .544)], breach: [shore(3.106, .73)], slip: [shore(3.862, .581)], pail: [shore(4.469, .49)],
+  fieldAir: [{url:fieldAir, sampleRate:32000, loop:true}],
+  creek: [bank(0, 6.45, true)],
+  canopy: [bank(6.6, 9.83, true)],
+  birds: [0,1,2,3].map(i => bank(16.6+i*2.1, 2.05)),
   fracture: [{url:structure,offset:0,duration:1.55}],
   masonry: [{url:structure,offset:1.55,duration:3.1}],
   shear: [{url:structure,offset:4.65,duration:.94}],
@@ -125,10 +151,7 @@ export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
   workReceived: [{url:relay, offset:11.25, duration:2.18}],
   workTypeset: bench([61.95, 4.9]),
   workProof: bench([66.85, 3.2]),
-  runIn: [{url:rotary,offset:0,duration:7.57}],
-  printer: [{url:rotary,offset:7.6,duration:7.57}],
-  folder: [{url:rotary,offset:15.2,duration:7.57}],
-  binder: [{url:rotary,offset:22.8,duration:7.56}],
+  press: [{url:rotary,offset:0,duration:30}],
   workGrab: bench([78, 0.5], [78.5, 0.45], [78.95, 0.5], [79.45, 0.55]),
   workBag: bench([80, 1.2]),
   gateOpen: [{url:parcel, offset:0, duration:1.44}],
@@ -179,17 +202,22 @@ export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
 // back to a physical impact, never to the muffin call.
 // [sample, gain, speed, delay, skip, fade-in] with times in seconds.
 const hits = [
-  [["skyHit", .52, 1.06], ["bodySlam", .25, 1.24], ["bodyThud", .23, 1.1]],
-  [["bodySlam", .29], ["giantImpact", .19, 1.26, .02], ["aftershock", .585, 1.36, .014]],
-  [["bodySlam", .43, .88, .008], ["giantImpact", .44, .95, .037],
-    ["aftershock", 1.09, 1, .012], ["shelfCrash", .19, .89, .305, .247]],
+  [["skyHit", .48, 1.06], ["bodySlam", .25, 1.24], ["bodyThud", .23, 1.1], ["pressure", .182, 1.82]],
+  [["bodySlam", .29], ["pressure", .408, 1.28], ["aftershock", .28, 1.36, .014]],
+  [["bodySlam", .43, .88, .008], ["pressure", .615, .97],
+    ["aftershock", .52, 1, .013], ["spill", .205, .93, .21]],
 ];
 export const SFX_VARIANTS = {
+  whiz: [[["rushAir", 1.38, 1.42], ["whiz", .52, 1.03, .012]]],
+  slab: [
+    [["slab", .72, 1.18], ["spill", .52, 1.11, .155]],
+    [["slab", .52, .974], ["crumple", .44, .92], ["spill", .42, .88, .312]],
+  ],
   // Butt and thrust. Existing cloth and air transients crest just before
   // the 240 ms contact. Impacts still depend on the actual hit.
   swipe: [
-    [["swipe", .29, .85, .044], ["throw", .94, 1.21, .024]],
-    [["throw", .67, 1.63, .061], ["swipe", .41, 1.46, .159]],
+    [["strap", 1.15], ["throw", .72, 1.21, .024]],
+    [["thrust", 1.21], ["throw", .54, 1.63, .061]],
   ],
   // Air compression leads the impact. The latch hits several frames after the sub hit.
   diveRush: [[["diveRush", .79, 1.83, 0, .19, .026], ["throw", .56, 1.35, .077]]],
@@ -205,8 +233,8 @@ export const SFX_VARIANTS = {
     [...hits[2].map(([clip, gain, ...rest]) => [clip, gain * .7, ...rest]), ["muffin", 1, 1, .012]],
     // The orbital strike must carry across its 30 m damage zone. A low
     // thump under the initial crack, then the full voice over the rumble.
-    [["bodySlam", .52, 1.08], ["giantImpact", .96, .8, .031], ["aftershock", .97, .94, .012],
-      ["shelfCrash", .16, .82, .36, .247], ["aftershock", .41, .716, .57, .26, .108], ["muffinFull", .8, 1, .065]]],
+    [["bodySlam", .52, 1.08], ["pressure", .825, .815, .012], ["aftershock", .71, .94, .036],
+      ["spill", .244, .76, .38], ["aftershock", .41, .716, .57, .26, .108], ["muffinFull", .8, 1, .065]]],
 };
 // How many of a set are heard at once (engine/audio/sample-bank.js limits).
 // Recent nearby impacts share headroom, including repeated muffin calls.
@@ -216,6 +244,11 @@ const impactLimit = (gap, fade) => ({
   congested: { voices: 2, gap: gap * 2 },
 });
 export const SFX_LIMITS = {
+  lunge: { voices: 2, gap: .11, fade: .03 },
+  launcher: { voices: 2, gap: .16, fade: .03 },
+  bash: { voices: 2, gap: .12, fade: .03 },
+  crumple: { voices: 2, gap: .105, fade: .062 },
+  doorSeat: { voices: 2, gap: .066, fade: .039 },
   fracture: { voices: 3, gap: .068, fade: .044 },
   masonry: { voices: 3, gap: .102, fade: .094 },
   girder: { voices: 2, gap: .183, fade: .061 },
@@ -245,7 +278,7 @@ export const SFX_LIMITS = {
   blast: { ...impactLimit(.1, .12), rolloff: .55, promote: 4, accent: { offset: hits.length, reach: 55 },
     // Crossfade the physical and voiced heavy hits of a single rolling pass.
     // The longer solo take (7) must keep its own release.
-    blend: { variants: [3, 6], window: .28, fade: .18 } },
+    blend: { variants: [3, 6], window: .28, fade: .123 } },
   // Keep a single intelligible line through simultaneous landings.
   orbitalLand: { voices: 1, gap: 2.1, fade: .05, rolloff: .28 },
   cannonRun: { spatialOnly: true, rolloff: .32, voices: 2, gap: .06, fade: .09,

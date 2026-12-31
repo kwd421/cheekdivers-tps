@@ -282,6 +282,7 @@ export class EnemyRangeAttack {
       }
       if (spec.windup) {
         const p = enemy.position, q = this.aimPoint;
+        if (spec.windupCue && !this.winding && dt > 0) combat.ai.audio.cue(spec.windupCue, { at: p });
         this.winding += dt;
         enemy.navigator.stop();
         enemy.firingStance = true;

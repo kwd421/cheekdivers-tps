@@ -1,4 +1,4 @@
-import { CAST, FISH } from "../../content/anim/fishing.js";
+import { PAIL, CAST, FISH } from "../../content/anim/fishing.js";
 import { random } from "./context.js";
 import { playerSound } from "./audio-events.js";
 
@@ -79,7 +79,13 @@ export function tickFishing(mode, dt) {
     return;
   }
   f.hp = combat.vitals.health;
-  const sound = name => playerSound(player,"cue",name,{ at:player.position });
+  // The rod stays with its owner. Others hear the float across the water.
+  const sound = (name, reach, side = 0, height = f.level) => {
+    const p = player.position;
+    if (reach == null) return playerSound(player, "cue", name, { at: p });
+    const s = Math.sin(f.yaw), c = Math.cos(f.yaw);
+    playerSound(player, "cue", name, { at: { x: p.x+s*reach+c*side, y: height, z: p.z+c*reach-s*side } });
+  };
   const crossed = (t, edge) => t >= edge && t - dt < edge;
   f.age += dt;
   if (crossed(f.age,.26)) sound("fish:chair");
@@ -88,18 +94,18 @@ export function tickFishing(mode, dt) {
   if (f.pull >= 0) {
     const reel = t - f.pull;
     if (f.caught) {
-      if (crossed(reel,CAST.breach)) sound("fish:splash");
+      if (crossed(reel,CAST.breach)) sound("fish:breach", f.d-.24);
       if (crossed(reel,CAST.show)) sound("fish:catch");
-      if (crossed(reel,CAST.toss+.38)) sound("fish:plop");
+      if (crossed(reel,CAST.toss+.38)) sound("fish:pail", PAIL.z, PAIL.x, player.position.y+PAIL.rim);
     }
     if (reel > (f.caught ? CAST.recast : CAST.retry)) cast(f,0);
     return;
   }
   if (crossed(t,CAST.release)) sound("fish:cast");
-  if (crossed(t,CAST.splash)) sound("fish:plop");
+  if (crossed(t,CAST.splash)) sound("fish:plop", f.d);
   if (t < CAST.splash) return;
-  for (let i=1; i<=f.nips; i++) if (crossed(t,f.bite-i*CAST.nibble)) sound("fish:tap");
-  if (crossed(t,f.bite)) sound("fish:splash");
+  for (let i=1; i<=f.nips; i++) if (crossed(t,f.bite-i*CAST.nibble)) sound("fish:tap", f.d);
+  if (crossed(t,f.bite)) sound("fish:splash", f.d);
   if (pull || t >= f.bite + CAST.window) {
     f.pull = t;
     f.caught = pull && t >= f.bite && t < f.bite + CAST.window;

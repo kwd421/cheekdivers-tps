@@ -452,6 +452,8 @@ export const BASE_WEAPON_KINDS = Object.freeze(Object.keys(BASE_WEAPONS));
 // 2026-11-06); the M1911 only since the PM became the Raging Bull (2026-11-09).
 export const ENEMY_PISTOLS = Object.freeze(["tt33"]);
 export const weaponFamily = (kind) => WEAPONS[kind]?.family || kind;
+const KICK_PIXELS = { pistol: 2.5, smg: 2.2, carbine: 2.2, shotgun: 4.1, marksman: 3.5, slingshot: 1 };
+export const shotPixels = kind => KICK_PIXELS[weaponFamily(kind)] ?? 2.5;
 export const weaponTraits = (kind) => WEAPONS[kind]?.traits || TRAITS;
 // One field of every weapon, by kind (e.g. weaponTable("handling")).
 export const weaponTable = (field) =>

@@ -422,6 +422,7 @@ export class EnemyFire {
         const dx = contact.x - enemy.position.x, dz = contact.z - enemy.position.z;
         record.meleeBearing = dx || dz ? Math.atan2(dx, dz) : enemy.yaw;
       }
+      if (spec?.windupCue) ai.audio.cue(spec.windupCue, { at: enemy.position });
       enemy.signalAnimation(ANIMATION.melee, { lead: windup });
       const jump = record.rangeAttack?.jump;
       if (jump) { jump.contact = enemy.clock + windup - dt; jump.shown = true; }

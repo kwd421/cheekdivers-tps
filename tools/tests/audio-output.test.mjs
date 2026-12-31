@@ -19,7 +19,7 @@ import { vehicleBoardingMethods } from "../../dist/js/rules/game/vehicle-boardin
 import { publishVehicleEvents } from "../../dist/js/rules/game/vehicle-events.js";
 
 test("placed gear, closing doors and nearby swings play once, only a deliberate swap rustles", async t => {
-  const sets = {}, starts = [], context = { currentTime: 0, decodeAudioData: async x => x };
+  const sets = { doorSeat: [samples.doorSeat[0].url] }, starts = [], context = { currentTime: 0, decodeAudioData: async x => x };
   for (const key of ["applianceCrash", "bodyThud", "swipe", "grab"]) sets[key] = [samples[key][0]];
   const bank = createSampleBank(sets, null, SFX_LIMITS);
   t.mock.method(SFX, "play", bank.play);
@@ -52,7 +52,7 @@ test("placed gear, closing doors and nearby swings play once, only a deliberate 
   board(undefined); v.broken = true; board(0);
   assert.deepEqual(v.events, []);
   emit("enemy.melee", 1); emit("weapon.set", 3, .3, false); emit("melee.strike");
-  assert.deepEqual(starts, [[sets.applianceCrash[0], 3, 1600]]);
+  assert.deepEqual(starts, [[sets.doorSeat[0], 3, 4300]]);
   at.x = 2;
   for (let i = 0; i < 4; i++) {
     emit("cover.place", 2, 5, 1, 0); emit("cover.place", 3, 4, 1, 0);
@@ -100,8 +100,8 @@ test("the muffin call belongs to friendly explosive weapons, never delivery or e
 
 test("every nearby friendly blast starts its voiced mix, including the same tick and overload", async t => {
   const clips = {}, starts = [], faded = [], event = {}, at = { x: 0, y: 0, z: 0 };
-  for (const key of ["blast", "muffin", "muffinFull", "skyHit", "bodyThud", "bodySlam", "giantImpact", "shelfCrash", "aftershock"])
-    clips[key] = [() => new Float32Array(1600).fill(key === "muffinFull" ? .75 : key === "muffin" ? .5 : .1)];
+  const sources = new Set(["blast", ...SFX_VARIANTS.blast.flatMap(layers => layers.map(([key]) => key))]);
+  for (const key of sources) clips[key] = [() => new Float32Array(1600).fill(({ muffinFull: .75, muffin: .5 })[key] ?? .1)];
   let buffers = 0;
   const context = { sampleRate: 1000, currentTime: 0, createBuffer(_, n) {
     const data = new Float32Array(n); buffers++;
@@ -118,7 +118,7 @@ test("every nearby friendly blast starts its voiced mix, including the same tick
     },
   });
   await bank.preload(audio);
-  assert.equal(buffers, 16);
+  assert.equal(buffers, sources.size + SFX_VARIANTS.blast.length);
   const emit = (time, blast) => {
     context.currentTime = time;
     soundBlast(sender, at, blast, 0);
@@ -158,7 +158,7 @@ test("every nearby friendly blast starts its voiced mix, including the same tick
   audio.watch = { congested: true };
   emit(32, air); emit(32, mortar); emit(32.04, orbital);
   assert.deepEqual(starts.slice(-3), [large, medium, starts[first]]);
-  assert.equal(buffers, 16);
+  assert.equal(buffers, sources.size + SFX_VARIANTS.blast.length);
 });
 
 test("spatial cannon and blast mix keeps the near level, rejects stacked runs and ranks by the panner curve", async t => {

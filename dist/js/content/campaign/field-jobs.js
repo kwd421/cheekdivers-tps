@@ -157,7 +157,7 @@ export const FIELD_JOBS = [
     id: "eldmart", partner: "relay", name: "엘드마트 강탈",
     brief: "간식 18개를 싣고 화물 워프까지 운전한 뒤, 짐칸에서 꺼낸 가방을 빵주로 던져 보내십시오.",
     steps: ["진열대를 훑어 간식 담기 · 경보 차단은 선택", "매장 앞 트럭 짐칸에 던져 싣기", "화물 워프로 운전 · 가방 세 개 던져 넣기"],
-    site: { panelZ: 6, branch: 125, blocks: [
+    site: { panelZ: 6, branch: 125, interior: { x: 0, z: -4.5, w: 24, d: 16, h: 6.28 }, blocks: [
       ["market",0,-13,25,1,6.6], ...STORE_ROOF,
       ...[-1,1].flatMap(s=>[["fixture",3.242*s,-1.05,.78,11.2,1.791,6.6],
         ["fixture",2.398*s,-1.05,.917,11.2,.733,8.189]]),
@@ -199,7 +199,7 @@ export const FIELD_JOBS = [
         { after: 3, seconds: 25, phases: ["사진판 맞추기","제목판 맞추기","활판 고정","활판 수평 맞춤","인쇄판 장착"], cue: "tool:typeset" },
         { after: 4, seconds: 24, phases: ["롤러에 잉크 펴기","잉크 분포 조정","교정지 급지","교정지 인쇄","교정지 배출","교정지 정렬"], cue: "tool:proof" },
         { after: 16, seconds: PRESS_SECONDS, phases: ["윤전기 가속","호외 연속 인쇄","접지·재단","호외 묶음 정리"],
-          cue: ["tool:feed","tool:print","tool:fold","tool:bind"], noise: 57 },
+          cycles: 1, cue: "tool:feed", noise: 57 },
       ],
       result: "호외 발행 완료", points: [
         { x: -3.85, z: 3.5, bit: 1, motion: "subject", place:3, choices: subjects, gesture: "type", name: "취재 사진 자르기", hint:"A D  필름 옮기기    S  자르기", selectCue:"tool:gear", cue:"tool:pages" },

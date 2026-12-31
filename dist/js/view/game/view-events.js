@@ -170,7 +170,7 @@ export function applyViewEvent(mode, record) {
   playHapticEvent(mode, record);
   // A firing hold is present only for the local shooter's gun.
   if (mode.thirdPerson && record.type === "weapon.fire" && record.actor === "combat" && record.values.b)
-    mode.combat.view.shotKick();
+    mode.combat.view.shotKick(performance.now() / 1000, mode.combat.eventObjects?.get(record.values.a)?.instance?.kind);
   if (mode.thirdPerson && record.type === "grenade.explode") {
     mode.combat.view.blastKick(record.values.a, record.values.c, actorPosition(mode.player));
   }

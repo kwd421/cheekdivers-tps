@@ -55,8 +55,7 @@ export function playHapticEvent(mode, record) {
       const { name, args } = record.values;
       if (name !== "weapon") return;
       const [event, kind, , position] = args;
-      // Local weapon sounds have no position. Enemy reloads are spatial, and
-      // throwing a grenade also uses the reload sound.
+      // Local weapon sounds have no position. Enemy reloads are spatial.
       if (position || !Object.hasOwn(WEAPONS, kind) || !inPlay(mode)) return;
       if (event === "shot") haptics.pulse(weaponEffect(kind)?.shot);
       else if (event === "reload-start" || event === "reload-seat") haptics.pulse(EVENT_HAPTICS[event]);

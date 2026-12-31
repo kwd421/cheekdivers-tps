@@ -29,7 +29,7 @@ import { combatActionMethods } from "./combat-actions.js";
 import { playerDeathMethods } from "./player-death.js";
 import { reinforcementMethods } from "./reinforcement.js";
 import { bindCare } from "./care-hooks.js";
-import { weaponFamily } from "../../content/weapons.js";
+import { shotPixels } from "../../content/weapons.js";
 import { ANIMATION } from "../simulation/animation-signals.js";
 import { rulesOf } from "../../content/games/rules-of.js";
 
@@ -195,15 +195,11 @@ export class CombatSystem {
     combatEvent(this, "weapon.flash", combatId(this, this.active), 0, rules.muzzleFlash !== false ? shot.lift ? this.muzzle : origin : null, rules.ammoKind);
     this.kickDirection.copy(forward).y = 0;
     this.kickDirection.normalize();
-    const shotPixels =
-      { pistol: 2.5, smg: 2.2, carbine: 2.2, shotgun: 4.1, marksman: 3.5, slingshot: 1 }[
-        weaponFamily(this.active.instance.kind)
-      ] ?? 2.5;
     const unitsPerPixel = kickScale(this.kickDirection, this.frameInput);
     this.shake = Math.min(
       unitsPerPixel * 5.5,
       this.shake +
-        unitsPerPixel * shotPixels * modStats(this.active.instance).recoil,
+        unitsPerPixel * shotPixels(this.active.instance.kind) * modStats(this.active.instance).recoil,
     );
     emitGunshot(this.ai.sounds, this.muzzle, rules, this.player,
       this.active.instance.kind);

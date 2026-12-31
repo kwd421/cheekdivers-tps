@@ -59,14 +59,14 @@ const units = {
   shieldbearer: { appearance: "allet", weaponLook: "shieldLauncher", abilities: undefined,
     // Allow an already raised launcher another half metre. Four metres
     // still clears the 2.5 m blast and the shield's forward reach.
-    rangeAttack: { ...from(4.5, 24, 32, 12), holdMin: 4, lockAim: true, kind: "burst", rounds: 1, windup: 1, cooldown: 7, fuse: undefined, backOff: false,
-      melee: { reach: 1.25, centerDistance: .85, radius: .75, damage: 20, knock: 1.5 },
+    rangeAttack: { ...from(4.5, 24, 32, 12), holdMin: 4, lockAim: true, kind: "burst", windupCue: "enemy:launcher", rounds: 1, windup: 1, cooldown: 7, fuse: undefined, backOff: false,
+      melee: { windupCue: "enemy:bash", reach: 1.25, centerDistance: .85, radius: .75, damage: 20, knock: 1.5 },
       blast: { ...impact, damage: 40, innerDamage: 70 } } },
   // 3.4 s from rocket to rocket, the weapon raised first (Rocket Raider).
   cannoneer: { appearance: "layze", weaponLook: "shortLauncher",
-    rangeAttack: { ...from(6, 32, 45, 12), windup: 1, cooldown: 2.4, spread: 3, blast: impact, ...blow(1.7) } },
+    rangeAttack: { ...from(6, 32, 45, 12), windup: 1, windupCue: "enemy:launcher", cooldown: 2.4, spread: 3, blast: impact, ...blow(1.7) } },
   // Four rockets, then 5 s (Rocket Devastator).
-  overseer: { appearance: "layze", weaponLook: "kiteNova", rangeAttack: { ...from(6, 35, 45, 12), rounds: 4, windup: 1, cooldown: 5, blast: impact, melee: { damage: heavy } } },
+  overseer: { appearance: "layze", weaponLook: "kiteNova", rangeAttack: { ...from(6, 35, 45, 12), rounds: 4, windup: 1, windupCue: "enemy:launcher", cooldown: 5, blast: impact, melee: { damage: heavy } } },
   // 20 rounds at 500 a minute, 8 s between (Hulk Bruiser); the damage as its
   // heavy round is to a trooper's light one there (60 : 35). Its arm follows
   // slowly (first value), so a step across its line is worth something.
@@ -102,7 +102,7 @@ const units = {
   hound: { appearance: "groundDrone", patrol: 4, combatSpeed: 8, sprintSeconds: 4.8, chase: 1.6, vision: 19, combatVision: 22,
     alarmVoice: false,
     wreck: { blast: { radius: 1.3, look: "impact", sound: false, muffin: false, fragments: 3 }, hold: 2.55, tint: .31, smokeScale: .32 },
-    rangeAttack: { range: 12, sight: true, windup: .4, windupTell: "rush", lockAim: true, dashSpeed: 10, dashTime: 1.55, turn: 0, overshoot: 3, stagger: 1.25,
+    rangeAttack: { range: 12, sight: true, windup: .4, windupTell: "rush", windupCue: "enemy:lunge", lockAim: true, dashSpeed: 10, dashTime: 1.55, turn: 0, overshoot: 3, stagger: 1.25,
       jump: { height: .64, settle: .24 },
       cooldown: 3.5, strike: { delay: .4, duration: 1.3, reach: 1 }, ...blow(1.3, { reach: 1.1 }) } },
   sawer: { rangeAttack: blow(.86) },

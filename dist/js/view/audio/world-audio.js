@@ -9,44 +9,16 @@ import { VehicleSound } from "./vehicle-sound.js";
 import { playCue } from "./cue-sound.js";
 import { AudioVoicePool, scheduleNoise, scheduleTone } from "../../engine/audio/voice-pool.js";
 import { heardShare, placeListener } from "../../engine/audio/listener.js";
+import { wallCutoff } from "../../engine/audio/acoustics.js";
+import { OutputMix } from "../../engine/audio/output-mix.js";
+import { WARNING, CONTACT, SPEECH, IMPACT, SHOT, SPACES, LEVEL,
+  GUN_SHOT_LEVEL, GUN_MECH_LEVEL, GUN_TOP, GUN_BOTTOM, MECH_TOP } from "../../content/audio/mix.js";
 import { OutputWatch } from "../../engine/audio/output-watch.js";
 import { prepareFire, SHORT_FIRE } from "./fire-sound.js";
 import { weaponFamily } from "../../content/weapons.js";
 
 // A small repeating tick/tick/tock/tak/tick palette, separate from combat cues.
 const BLEED_TICK_NOTES = [[860, 0.032], [940, 0.03], [520, 0.047], [660, 0.036], [900, 0.031]];
-
-// Three layers per shot: a broadband crack, a filtered noise body and a pitched
-// thump. The room adds the tail through the shared reverb send.
-const SHOT = {
-  pistol: { crackHz: 2600, crack: 0.007, bodyHz: 1500, body: 0.07, thump: [190, 72], thumpTime: 0.07, tail: 0.35, level: 0.8 },
-  carbine: { crackHz: 2200, crack: 0.009, bodyHz: 1150, body: 0.09, thump: [150, 56], thumpTime: 0.09, tail: 0.45, level: 0.95 },
-  shotgun: { crackHz: 1500, crack: 0.012, bodyHz: 720, body: 0.16, thump: [96, 40], thumpTime: 0.16, tail: 0.6, level: 1 },
-  // Ours: a soft snap, no crack to speak of.
-  slingshot: { crackHz: 900, crack: 0.003, bodyHz: 600, body: 0.03, thump: [140, 90], thumpTime: 0.05, tail: 0.1, level: 0.35 },
-  marksman: { crackHz: 3000, crack: 0.01, bodyHz: 1000, body: 0.12, thump: [122, 45], thumpTime: 0.12, tail: 0.6, level: 1 },
-};
-
-// Reverb character per map. Basement concrete rings; open maps only slap back.
-const SPACES = {
-  basement: { decay: 1.2, wet: 0.3, tone: 0.5, hum: true },
-  bunker: { decay: 0.9, wet: 0.22, tone: 0.55, hum: false },
-  clinic: { decay: 0.8, wet: 0.16, tone: 0.6, hum: false },
-  outdoor: { decay: 1.6, wet: 0.07, tone: 0.35, hum: false },
-};
-
-// Category trims, calibrated against the previous synthesis by offline render.
-const LEVEL = { shot: 0.2, step: 1.3, door: 3.8, mech: 0.3, shout: 0.44, grab: 0.02, blast: 0.35 };
-// Shout and grab by offline render: a shout up close a little under a near
-// enemy shot (about -32 dB), a grab about -45 dB, over footsteps. // door x1.6 (user, 2026-11-02)
-// Recorded shots and handling against the synth they replace (gun-sounds.js):
-// about half as loud as a hit (user, 2026-10-28; shots near -20 dB, hits
-// near -14 dB, measured offline). Shots: open to GUN_TOP Hz, their boom
-// thinned below GUN_BOTTOM Hz; their harshness is softened in the files
-// (3 kHz dip, attack compressed: assets/guns/LICENSE.txt), as the cut-off
-// top and bottom only muffled them (user, 2026-10-28). Handling sounds stay
-// cut above MECH_TOP Hz.
-const GUN_SHOT_LEVEL = 2.5, GUN_MECH_LEVEL = 1.6, GUN_TOP = 7000, GUN_BOTTOM = 120, MECH_TOP = 2800;
 
 const NO_SNAPS = [0], DEFAULT_VOICE = {};
 const WHISTLE = [
@@ -121,47 +93,18 @@ export class WorldAudio {
       this.white = noise(0.6, false);
       this.room = noise(2, true);
     }
-    // WaveShaper clamps its input to [-1,1]. Reserve space for both
-    // limiters to peak together; restore unity inside the transfer curve.
-    const headroom = c.createGain(), sum = c.createWaveShaper();
-    headroom.gain.value = .5;
-    headroom.connect(sum);
-    sum.curve = Float32Array.from({ length: 4097 }, (_, i) => {
-      const x = i / 1024 - 2, level = Math.abs(x);
-      return level <= .56 ? x : Math.sign(x) * (.56 + .24 * Math.tanh((level - .56) / .24));
-    });
-    sum.connect(c.destination);
-    const limiter = () => {
-      const l = c.createDynamicsCompressor();
-      l.threshold.value = -9;
-      l.knee.value = 4;
-      l.ratio.value = 14;
-      l.attack.value = 0.002;
-      l.release.value = 0.16;
-      l.connect(headroom);
-      return l;
-    };
-    this.master = c.createGain();
-    this.master.connect(limiter());
-    this.feedbackMaster = c.createGain();
-    this.feedbackMaster.connect(limiter());
-    // Option groups: world effects (with their reverb), combat feedback
-    // (hit/kill/bleed ticks), ambience (room tone).
-    this.bus = c.createGain();
-    this.bus.connect(this.master);
-    this.feedbackBus = c.createGain();
-    this.feedbackBus.connect(this.feedbackMaster);
-    this.ambientBus = c.createGain();
-    this.ambientBus.connect(this.master);
-    this.reverb = c.createConvolver();
-    this.reverbReturn = c.createGain();
-    this.reverb.connect(this.reverbReturn);
-    this.reverbReturn.connect(this.bus);
+    const mix = this.mix = new OutputMix(c);
+    this.bus = mix.bus;
+    this.feedbackBus = mix.feedbackBus;
+    this.ambientBus = mix.ambientBus;
+    this.master = mix.master;
+    this.reverb = mix.reverb;
+    this.reverbReturn = mix.reverbReturn;
     this.voices = this.samples ? new AudioVoicePool(this) : new AudioVoicePool(this, 8, 2);
     const spatial = this.listening && this.voices.spatialize(this.listening);
     this.applyVolume();
     if (this.samples) this.applySpace();
-    const preload = this.sfx.preload(this);
+    const preload = this.sfx.preload(this, this.ambience?.unusedTracks);
     this.prepared = this.samples
       ? Promise.all([preload, spatial, VOICE_LINES.preload(this), GUN_SOUNDS.preload(this), HIT_SOUNDS.preload(this),
         prepareFire(this).catch(error => console.warn("[REEDLINE FIRE SOUND]", error))])
@@ -178,28 +121,27 @@ export class WorldAudio {
     this.watch?.check(this);
     this.ear = placeListener(this.context, at, frame, this.ear);
     this.voices.moveListener(this.ear);
+    this.ambience?.update(this);
   }
   heard(at, rolloff) { return heardShare(this.listening, this.ear, at, rolloff); }
   get sfx() { return this.samples === false ? INVENTORY_SFX : SFX; }
-  shout(volume = 1, at = null) { this.sfx.play(this, "battlecry", this.voiceOptions(volume * LEVEL.shout, at, 0.3)); } // an alarm call
+  shout(volume = 1, at = null, transmission = 1) {
+    this.sfx.play(this, "battlecry", this.voiceOptions(volume * LEVEL.shout, at, .1,
+      wallCutoff(transmission), 0, this.bus, 1, WARNING));
+  }
   vehicle(name, detail) { this.vehicleSound.event(name, detail); } // rules/game/vehicle-events.js
   cue(name, detail) { playCue(this, name, detail); } // a combat cue by name (content/audio/cue-sounds.js)
   vehicleEngine(reading) { this.vehicleSound.engine(reading); }
   grab(volume = 1) { this.sfx.play(this, "grab", this.voiceOptions(volume * LEVEL.grab)); } // an item picked up or put down
   // The player character's voice: "death", "throw", "hurt", and a call's lines (voice-lines.js).
   line(name, volume = 1) {
-    VOICE_LINES.play(this, name, this.voiceOptions(volume * LINE_LEVEL));
+    VOICE_LINES.play(this, name, this.voiceOptions(volume * LINE_LEVEL, null, 0, 0, 0, this.bus, 1, SPEECH));
   }
   get volume() { return settings.sound.master; }
   setVolume(value) { updateSettings((s) => { s.sound.master = Math.min(1, Math.max(0, value)); }); }
   applyVolume() {
     this.music?.sync();
-    if (!this.master) return;
-    const v = settings.sound;
-    this.master.gain.value = this.feedbackMaster.gain.value = v.master;
-    this.bus.gain.value = v.effects;
-    this.feedbackBus.gain.value = v.feedback;
-    this.ambientBus.gain.value = v.ambient;
+    this.mix?.volume(settings.sound);
   }
   setSpace(mapId) {
     this.space = mapFor(mapId).audioSpace || "outdoor";
@@ -261,13 +203,19 @@ export class WorldAudio {
     const c = this.context;
     return c && (c.state === "running" || c instanceof (window.OfflineAudioContext || Object));
   }
-  // A pooled voice (voice-pool.js take): her own sounds (unplaced) first, then by how loud heard; else the sink.
+  // Only an accepted voice can displace another sound in the mix.
   voice(options = DEFAULT_VOICE, life = options.life ?? 0.5) {
     const world = options.at && !options.relative;
     const audible = (options.gain ?? 1) * (world ? this.heard(options.at, options.rolloff) : 1);
-    return this.voices.take(options, life, world ? 0 : 1, audible) ?? this.voices.sink;
+    const mix = options.mix;
+    // A barely audible warning must not evict a close threat.
+    const rank = world && mix?.focus && audible < mix.threshold ? 0 :
+      mix?.rank ?? (options.bus && options.bus === this.feedbackBus ? CONTACT.rank : world ? 0 : 1);
+    const out = this.voices.take(options, life, rank, audible);
+    if (out && mix) this.mix?.accent(mix, this.context.currentTime, audible);
+    return out ?? this.voices.sink;
   }
-  voiceOptions(gain = 1, at = null, send = 0, cutoff = 0, lowCut = 0, bus = this.bus, rate = 1) {
+  voiceOptions(gain = 1, at = null, send = 0, cutoff = 0, lowCut = 0, bus = this.bus, rate = 1, mix = null) {
     const options = this.voiceScratch;
     options.gain = gain;
     options.at = at; options.relative = false; options.pan = 0;
@@ -275,12 +223,13 @@ export class WorldAudio {
     options.send = send;
     options.cutoff = cutoff;
     options.lowCut = lowCut;
-    options.bus = bus;
+    options.mix = mix;
+    options.bus = mix?.focus && this.mix ? this.mix.focusBus : bus;
     options.rate = rate;
     return options;
   }
-  voiceAt(gain, at, send, life = 0.5, cutoff, lowCut, bus) {
-    return this.voice(this.voiceOptions(gain, at, send, cutoff, lowCut, bus), life);
+  voiceAt(gain, at, send, life = 0.5, cutoff, lowCut, bus, mix) {
+    return this.voice(this.voiceOptions(gain, at, send, cutoff, lowCut, bus, 1, mix), life);
   }
   noise(out, buffer, type, frequency, decay, level = 1, offset = 0, start = 0, rate = 1, q = 1, attack = 0.001) {
     const options = this.noiseScratch;
@@ -332,10 +281,10 @@ export class WorldAudio {
     const { gain } = this.voices.attach(out, source, "tone");
     scheduleTone(c, source, gain, options);
   }
-  footstep(volume = 0.1, at = null, side = 0) {
+  footstep(volume = 0.1, at = null, side = 0, transmission = 1) {
     if (!this.running()) return;
     const sample = this.stepAt?.(at) || "stepHard";
-    const options = this.voiceOptions(volume * LEVEL.step * jitter(.075), at, .08, 0, 0, this.bus, jitter(.047));
+    const options = this.voiceOptions(volume * LEVEL.step * jitter(.075), at, .08, wallCutoff(transmission), 0, this.bus, jitter(.047));
     if (!at && this.listening) options.pan = .095 * side;
     this.sfx.play(this, sample, options);
   }
@@ -353,9 +302,9 @@ export class WorldAudio {
     const out = this.voiceAt(1, at, 0.4);
     for (const note of WHISTLE) this.toneLayer(out, note);
   }
-  weapon(event, kind, volume = 1, at = null) {
+  weapon(event, kind, volume = 1, at = null, transmission) {
     if (!this.running()) return;
-    if (event === "shot") return this.shot(kind, volume, at);
+    if (event === "shot") return this.shot(kind, volume, at, transmission);
     // Recorded handling sounds (gun-sounds.js) where the gun has them; dry
     // fire keeps its full top (the pack's clip as it is; user, 2026-10-28).
     const sample = gunSound(kind, event);
@@ -384,19 +333,17 @@ export class WorldAudio {
     this.noise(out, this.white, "highpass", 2200, 0.004, level, Math.random() * 0.4, start);
     this.tone(out, frequency, frequency * 0.8, 0.014, level * 0.35, "triangle", start);
   }
-  shot(kind, volume, at) {
+  shot(kind, volume, at, transmission = this.transmission?.(at) ?? 1) {
     const s = SHOT[weaponFamily(kind)] || SHOT.carbine;
-    // `volume` already folds in distance and walls (about 0.65 at close range
-    // for heard shots, 1 for the player's own). Quieter also means duller.
-    const near = Math.min(1, Math.max(0, volume / 0.65));
-    // A recorded shot (gun-sounds.js): the isolated one indoors, under the
-    // room reverb; the outdoor recording carries its own echo.
-    const indoor = this.indoorAt && at ? this.indoorAt(at) : this.space !== "outdoor";
-    const sample = gunSound(kind, indoor ? "in" : "out"),
-      cutoff = 700 + 15000 * near * near, send = s.tail * (1.35 - near * 0.5);
+    const point = at ?? this.ear;
+    const indoor = this.indoorAt && point ? this.indoorAt(point) : this.space !== "outdoor";
+    const sample = gunSound(kind, indoor ? "in" : "out");
+    const cutoff = Math.min(GUN_TOP, wallCutoff(transmission) || GUN_TOP);
     const own = this.listening && !at, clipRate = own ? .97 + this.noiseRandom() * .048 : 1;
+    const send = s.tail * (indoor ? 1.3 : .85);
+    volume *= Math.sqrt(transmission);
     if (this.shotMix.play(this, sample, this.voiceOptions(volume * LEVEL.shot * GUN_SHOT_LEVEL * jitter(0.08) * (own ? 1.32 : 1),
-      at, indoor ? send : 0, Math.min(GUN_TOP, cutoff), own ? 72 : GUN_BOTTOM, this.bus, clipRate)))
+      at, indoor ? send : 0, cutoff, own ? 72 : GUN_BOTTOM, this.bus, clipRate, IMPACT)))
       return;
     const out = this.voiceAt(volume * s.level * LEVEL.shot * jitter(0.08), at, send, 0.6, cutoff);
     const rate = jitter(0.05);
@@ -407,14 +354,19 @@ export class WorldAudio {
   // One close pass for a cluster of pellets on the same tick.
   whiz(volume = 1, at = null) {
     if (!this.running()) return;
-    this.sfx.play(this, "whiz", this.voiceOptions(volume * LEVEL.mech * .64, at, .055));
+    const options = this.voiceOptions(volume * LEVEL.mech * .68, at, .055, 0, 0, this.bus, jitter(.065), WARNING);
+    options.variant = 1;
+    this.sfx.play(this, "whiz", options);
   }
   clink(volume = 0.5, at = null) {
     if (!this.running()) return;
     this.sfx.play(this, "clink", this.voiceOptions(volume * LEVEL.mech * .65, at, .15));
   }
   explosion(volume = 1, at = null, sample = "blast", panLevel = 1, weight = 0) {
-    const options = this.voiceOptions(volume * LEVEL.blast * (this.listening ? 1 : panLevel), at, .35, 0, 41);
+    const through = this.transmission?.(at) ?? 1;
+    // A pressure wave carries through cover better than a gun crack.
+    const level = volume * LEVEL.blast * (this.listening ? Math.sqrt(.42 + .58 * through) : panLevel);
+    const options = this.voiceOptions(level, at, .163, wallCutoff(through), 39, this.bus, 1, IMPACT);
     options.variant = sample === "muffinFull" ? 7 : sample === "muffin" ? 4 + weight : sample === "blast" ? 1 + weight : 0;
     this.sfx.play(this, options.variant ? "blast" : sample, options);
   }
@@ -449,9 +401,7 @@ export class WorldAudio {
   // Punch thrown: a short airy whoosh.
   swish(volume = 1, at = null) {
     if (!this.running()) return;
-    const out = this.voiceAt(volume * LEVEL.mech * 1.4, at, 0, 0.25);
-    const filter = this.noise(out, this.white, "bandpass", 900, 0.12, 0.8, Math.random() * 0.4, 0, 1, 1.1, 0.03);
-    filter.frequency.exponentialRampToValueAtTime(2600, this.context.currentTime + 0.12);
+    this.sfx.play(this, "sleeve", this.voiceOptions(volume * .205, at, .04, 0, 0, this.bus, jitter(.051)));
   }
   // Follow the local shoulder through the roll. Other actors stay in the world.
   roll(volume = 1, at = null, direction = null) {
@@ -469,10 +419,8 @@ export class WorldAudio {
   // Punch landing: a dull body thud with a slap on top.
   punch(weakPoint = false) {
     if (!this.running()) return;
-    const out = this.voiceAt(1, null, 0, 0.3, 0, 0, this.feedbackBus);
-    this.tone(out, 120, 48, 0.12, 0.34, "sine", 0, 0.002);
-    this.noise(out, this.white, "lowpass", 1400, 0.05, 0.32, Math.random() * 0.4);
-    this.noise(out, this.white, "highpass", 2500, 0.012, weakPoint ? 0.3 : 0.18, Math.random() * 0.4, 0, 1, 1, 0.0005);
+    this.sfx.play(this, "bodyCheck", this.voiceOptions(weakPoint ? .396 : .327, null, 0, 0,
+      weakPoint ? 110 : 0, this.feedbackBus, (weakPoint ? 1.09 : .97) * jitter(.04)));
   }
   // Grenade pin pulled: a sharp metal click and the ring's short ping.
   pin(volume = 1, at = null) {

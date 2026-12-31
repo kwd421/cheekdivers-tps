@@ -156,7 +156,8 @@ export function sortieScreen(kit, names, me, back, photos = {}) {
           }
           if(last<stamp && elapsed>=stamp){
             photo.classList.add("stamped");
-            uiSound(i?"sealB":"sealA",.427);
+            const stamped = photo.classList.contains("done") ? (i ? "sealB" : "sealA") : "heldStamp";
+            uiSound(stamped,.427);
           }
         }
         if(last<2.27 && elapsed>=2.27){

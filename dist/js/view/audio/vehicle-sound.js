@@ -45,7 +45,7 @@ export class VehicleSound {
     return engine ? held : null;
   }
   // Only reserve audible layers. A stolen voice can rejoin on the next reading.
-  part(held, name, at, level, rate) {
+  part(held, name, at, level, rate, trim = 1) {
     let loop = held[name];
     if (!level) {
       if (loop) { loop.stop(); held[name] = null; }
@@ -56,7 +56,7 @@ export class VehicleSound {
       // for tiny speed corrections at rest or at the idle crossover.
       if (level < .15) return;
       const { engine, phase } = held;
-      loop = held[name] = SFX.loop(this.audio, engine[name], { gain: engine.gain, at, fadeIn: 0 }, 0, phase);
+      loop = held[name] = SFX.loop(this.audio, engine[name], { gain: engine.gain * trim, at, fadeIn: 0 }, 0, phase);
       if (!loop) return;
     }
     if (this.audio.listening) loop.place(at);
@@ -79,9 +79,21 @@ export class VehicleSound {
     this.part(held, "idle", at, Math.sqrt(1 - moving) * ready, 1);
     this.part(held, "low", at, Math.sqrt(low) * ready, .8 + .5 * rpm);
     this.part(held, "high", at, Math.sqrt(high) * ready, .8 + .5 * rpm);
-    if (held.engine.scrub) {
-      const slip = moving * (reading.scrub || 0);
-      this.part(held, "scrub", at, .56 * slip, .78 + .42 * Math.min(1, speed / reading.top));
+    const slip = moving * (reading.scrub || 0), pace = Math.min(1, speed / reading.top);
+    // Use the same ground classifier as footsteps. The local motor remains
+    // centred when the driver turns. Do not poll a distant vehicle's terrain.
+    const now = audio.context.currentTime;
+    if (audio.listening && held.engine.dry && audio.stepAt && now >= (held.nextFloor ?? 0)) {
+      held.nextFloor = now + .105;
+      held.surface = moving && (!at || audio.heard(at) > .12) ? audio.stepAt(at) : null;
+    }
+    const wet = held.surface === "stepWater", hard = !held.surface || held.surface === "stepHard";
+    if (held.engine.scrub)
+      this.part(held, "scrub", at, (hard ? .56 : wet ? 0 : .1) * slip, .78 + .42 * pace);
+    if (held.surface || held.dry || held.wet) {
+      const level = held.surface && ready * moving * (.14 + .61 * pace + .55 * slip);
+      this.part(held, "dry", at, wet ? 0 : level * (hard ? .27 : 1), .72 + .57 * pace, .157);
+      this.part(held, "wet", at, wet ? level : 0, .76 + .44 * pace, .195);
     }
   }
   // The horn: two square waves a third apart through a low-pass, on while held.
@@ -118,7 +130,8 @@ export class VehicleSound {
     const out = audio.voiceAt(0.25 + impact * 0.75, at, 0.3, 0.6);
     audio.noise(out, audio.white, "lowpass", 380, 0.22);
     audio.tone(out, 90, 45, 0.18, 0.8);
-    audio.noise(out, audio.white, "bandpass", 2200, 0.12, 0.25, 0, 0.03, 1, 1.2);
+    if (impact > .36)
+      SFX.play(audio, "crumple", audio.voiceOptions(.39 * impact, at, .13, 0, 0, audio.bus, 1.13 - .29 * impact));
   }
   stop(vehicle) {
     const held = this.engines.get(vehicle);
@@ -126,7 +139,8 @@ export class VehicleSound {
     held.stopped = true;
     if (held.starter && held.starter.order === held.starterOrder) held.starter.fadeOut(.07);
     this.hoot(held, false);
-    held.idle?.stop(); held.low?.stop(); held.high?.stop(); held.scrub?.stop(); held.music?.stop();
+    held.idle?.stop(); held.low?.stop(); held.high?.stop(); held.scrub?.stop();
+    held.dry?.stop(); held.wet?.stop(); held.music?.stop();
     this.engines.delete(vehicle);
   }
 }

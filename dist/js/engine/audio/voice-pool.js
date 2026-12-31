@@ -1,6 +1,14 @@
 import { settleNumbers } from "../lib/object-shape.js";
+import { airCutoff } from "./acoustics.js";
 import { hrtfTrim, LISTENER_GLIDE } from "./listener.js";
-const VOICES = 64, LAYERS_PER_VOICE = 5;
+export const VOICES = 64, LAYERS_PER_VOICE = 5;
+
+function moveAxis(param, value, t, now, glide) {
+  if (now) {
+    param.cancelScheduledValues(t);
+    param.setValueAtTime(value, t);
+  } else param.setTargetAtTime(value, t, glide);
+}
 
 class Voice {
   // muted: the pool's sink, connected to nothing (a sound with no voice left).
@@ -21,6 +29,7 @@ class Voice {
     this.panner = this.inSpace = null;
     this.spaceGain = 1;
     this.placed = false;
+    this.x = this.y = this.z = NaN;
 
     this.input.connect(this.high).connect(this.low).connect(this.direct);
     if (this.pan) this.low.connect(this.pan).connect(this.spatial);
@@ -53,9 +62,18 @@ class Voice {
     // Zero dB peaking filters pass the signal through with unity gain. The
     // two pan paths preserve the level of an unpanned mono signal.
     this.high.type = lowCut ? "highpass" : "peaking";
-    this.low.type = cutoff ? "lowpass" : "peaking";
+    this.sourceHz = cutoff;
+    this.nextTone = t + .1;
+    this.low.frequency.cancelScheduledValues(t);
+    if (at && !relative && this.audio.listening && this.audio.ear) {
+      const ear = this.audio.ear;
+      cutoff = airCutoff(Math.hypot(ear.x - at.x, ear.y - at.y, ear.z - at.z), this.audio.listening.near ?? 1, cutoff);
+    }
+    this.low.type = cutoff || (at && this.audio.listening) || !Number.isFinite(until) ? "lowpass" : "peaking";
     if (lowCut) this.high.frequency.value = lowCut;
-    if (cutoff) this.low.frequency.value = cutoff;
+    this.ceiling = (this.audio.context.sampleRate || 48000) * .48;
+    this.hz = Math.min(cutoff || this.ceiling, this.ceiling);
+    if (this.low.type === "lowpass") this.low.frequency.setValueAtTime(this.hz, t);
     this.bus = bus;
     this.wet = send > 0;
     this.send.gain.value = Math.max(0, send);
@@ -105,6 +123,16 @@ class Voice {
     // Passing null brings a held sound to the listener. Switch outputs only,
     // preserving its source, playback phase, filters and gain automation.
     if (!at && this.path === this.direct) return;
+    const t = this.audio.context.currentTime;
+    if (t >= this.nextTone || Boolean(at && this.audio.listening) !== this.placed) {
+      this.nextTone = t + .1;
+      const ear = this.audio.ear;
+      let hz = this.sourceHz;
+      if (at && ear && this.audio.listening)
+        hz = airCutoff(Math.hypot(ear.x - at.x, ear.y - at.y, ear.z - at.z), this.audio.listening.near ?? 1, hz);
+      hz = Math.min(hz || this.ceiling, this.ceiling);
+      if (Math.abs(hz - this.hz) > this.hz * .01) this.low.frequency.setTargetAtTime(this.hz = hz, t, .055);
+    }
     if (!at || (!this.placed && this.panner && this.audio.listening)) {
       this.disconnect();
       this.selectPath(at);
@@ -113,12 +141,11 @@ class Voice {
       if (!at) return;
       now = true;
     }
-    const t = this.audio.context.currentTime;
     if (this.placed) {
       const p = this.panner;
-      for (const [param, value] of [[p.positionX, at.x], [p.positionY, at.y], [p.positionZ, at.z]]) {
-        if (now) { param.cancelScheduledValues(t); param.setValueAtTime(value, t); } else param.setTargetAtTime(value, t, glide);
-      }
+      if (now || at.x !== this.x) moveAxis(p.positionX, this.x = at.x, t, now, glide);
+      if (now || at.y !== this.y) moveAxis(p.positionY, this.y = at.y, t, now, glide);
+      if (now || at.z !== this.z) moveAxis(p.positionZ, this.z = at.z, t, now, glide);
     } else if (this.pan && this.audio.panOf) {
       // Through the pan from now on (a sound that began dead ahead went direct).
       this.pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, this.audio.panOf(at) || 0)), t, 0.03);

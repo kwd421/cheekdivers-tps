@@ -77,6 +77,38 @@ test("shared explosions kick each viewer's draw, saturate by blast size and leav
   assert.equal(impulse(frag, 15), 0);
   assert.ok(impulse(heavy, 35) > full && impulse(heavy, 55) > impulse(bomb, 10));
   assert.equal(impulse(heavy, 110), 0);
+  // Right and left are relative to the eye. Opposite blasts on a tick
+  // cancel laterally before saturation and zoom never magnifies a kick.
+  const screen = (blast, sides, fov = 55, yaw = 0) => {
+    const view = new CombatView({ camera:{fov}, yaw }), out = new THREE.Vector2();
+    for (const x of sides) view.blastKick({x,y:0,z:-4},blast,target,0);
+    view.sampleImpulse(out,.036);
+    return out.multiplyScalar(1 / Math.tan(fov * Math.PI / 360));
+  };
+  assert.equal(screen(bomb,[-5,5]).y,0);
+  assert.equal(screen(bomb,[5,-5]).y,0);
+  assert.ok(screen(bomb,[0],55,Math.PI/2).y > 0);
+  assert.ok(screen(bomb,[0],55,-Math.PI/2).y < 0);
+  assert.ok(screen(frag,[1],42).distanceTo(screen(frag,[1])) < 1e-8);
+  const peak = blast => {
+    const view = new CombatView({camera, yaw:0}), angle = new THREE.Vector2();
+    view.blastKick(target,blast,target,0);
+    let time=0, max=0;
+    for (let ms=0;ms<=90;ms++) {
+      view.sampleImpulse(angle,ms/1000);
+      if (angle.x > max) { max=angle.x; time=ms; }
+    }
+    return time;
+  };
+  const times = [gun,frag,bomb,heavy].map(peak);
+  assert.ok(times.every((p,i) => !i || p > times[i-1]));
+  const shot = kind => {
+    const view = new CombatView({camera}), angle = new THREE.Vector2();
+    view.shotKick(0,kind);
+    view.sampleImpulse(angle,.018);
+    return angle.x;
+  };
+  assert.ok(shot("slingshot") < shot("carbine") && shot("carbine") < shot("shotgun"));
   const punch = new CombatView(render), jolt = new THREE.Vector2();
   punch.blastKick(target, heavy, target, 0);
   assert.ok(punch.sampleImpulse(jolt,0) && jolt.length() === 0);

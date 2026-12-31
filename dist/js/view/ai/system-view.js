@@ -2,6 +2,7 @@ import { settleNumbers } from "../../engine/lib/object-shape.js";
 import * as THREE from "three";
 import { WorldAudio } from "../audio/world-audio.js";
 import { PlayerHearing } from "../../ui/game/player-hearing.js";
+import { FieldAmbience } from "../audio/field-ambience.js";
 import { ActorHums } from "../audio/actor-hums.js";
 import { actorFrame, actorPosition } from "../game/actor-snapshot.js";
 import { Graves } from "../game/graves.js";
@@ -154,6 +155,7 @@ export class AISystemView {
     ai.audioView.setListening(rulesOf(map).listening);
     const surface = ai.world?.map?.stepAt;
     if (surface) {
+      if (ai.audioView.listening) ai.audioView.ambience = new FieldAmbience(ai.world, map.mission);
       const floor = {};
       ai.audioView.stepAt = at => {
         const { x, z } = at ?? (player.snapshot ? actorPosition(player) : player.root.position);
@@ -166,7 +168,8 @@ export class AISystemView {
     // The arcs that point at heard sounds, unless the game has none (rules hearingCues).
     ai.hearing = new PlayerHearing(player, render, ai.sight, ai.audioView, rulesOf(map).hearingCues !== false, ai.marks);
     // Recorded shots pick their indoor or outdoor take by the shooter's spot.
-    if (worldVisibility && !map.indoor && !map.interior) ai.audioView.indoorAt = (point) => worldVisibility.isIndoor(point);
+    if (!map.indoor && !map.interior)
+      ai.audioView.indoorAt = point => ai.audioView.ambience?.enclosed(point) || worldVisibility?.isIndoor(point);
     const query = new URLSearchParams(location.search);
     ai.diagnostics = query.has("ai-log");
     ai.detailedCues = ai.diagnostics && !query.has("perf-route");

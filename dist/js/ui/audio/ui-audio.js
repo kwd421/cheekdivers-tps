@@ -19,9 +19,23 @@ export function uiSound(name, volume = 1) {
   if (!SORTIE_CLIPS[name]) return audio[name]?.(volume);
   if (!audio.context) return;
   if (SORTIE_CLIPS[name][0].loop) {
-    const voice = album.loop(audio, name, audio.voiceOptions(volume));
-    voice?.set(1);
-    return () => voice?.stop();
+    const context = audio.context, air = SORTIE_CLIPS[name][0].ambient;
+    let voice, stopped = false;
+    const start = () => {
+      if (stopped || context !== audio.context) return;
+      if (!audio.running()) {
+        context.addEventListener("statechange", start, { once: true });
+        return;
+      }
+      voice = album.loop(audio, name, audio.voiceOptions(volume, null, 0, 0, 0, air ? audio.ambientBus : audio.bus));
+      voice?.set(1, 1, air ? .38 : .08);
+    };
+    album.preload(audio).then(start);
+    return () => {
+      stopped = true;
+      context.removeEventListener("statechange", start);
+      voice?.stop();
+    };
   }
   if (!SORTIE_CLIPS[name][0].music) {
     album.play(audio, name, audio.voiceOptions(volume));

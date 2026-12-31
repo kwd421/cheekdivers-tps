@@ -18,10 +18,17 @@ export class ReadyRoom {
   constructor(flow, game, album) {
     Object.assign(this, { flow, game, room: null, status: "" });
     const { kit } = game;
-    if (kit.deck) prepareUiSound(true);
+    if (kit.deck) {
+      prepareUiSound(true);
+      this.stopAir = uiSound("deckAir", .081);
+    }
     this.loadout = { ...defaultLoadout(kit), ...decodeLoadout(kit, browserStorage.getItem(SAVED + game.id)), ready: false };
     this.stage = new ReadyStage(flow.render, id => playerAppearance(game, id), kit.deck && kit, album);
     this.ui = readyRoom({ game, stage: this.stage, act: {
+      station: tab => {
+        const sound = tab === "gear" ? "openRack" : tab === "launch" ? "lockSeat" : tab === "briefing" ? "folio" : "release";
+        uiSound(sound, tab === "walk" ? .072 : .144);
+      },
       pick: (slot, kind) => this.change(slot.startsWith("call") ? withCall(this.loadout, Number(slot.slice(4)), kind) : { ...this.loadout, [slot]: kind }),
       faction: faction => this.change({ ...this.loadout, faction }),
       ready: () => this.change({ ...this.loadout, ready: !this.loadout.ready }),
@@ -239,6 +246,7 @@ export class ReadyRoom {
     if (this.closed) return;
     clearTimeout(this.releaseTimer);
     this.closed = true;
+    this.stopAir?.();
     this.flow.ready = null;
     this.room?.close();
     this.ui.close();

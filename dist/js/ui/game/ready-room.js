@@ -381,6 +381,7 @@ export function readyRoom({ game, stage, act }) {
   }
   function switchTab(next, restoreFocus = true) {
     if (picking) openPicker(null);
+    if (deck && tab !== next) act.station?.(next);
     tab = next;
     render();
     if (deck && restoreFocus) (tab === "gear" ? $(".rr-route") : $(".rr-job[aria-pressed=true]:enabled") ?? $(".rr-return")).focus({ preventScroll: true });

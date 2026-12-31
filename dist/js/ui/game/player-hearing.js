@@ -11,6 +11,10 @@ const AUDIBLE = { planar: false, inclusive: true };
 const VISIBLE_ALARM = { strength: 1 };
 // Where her ears are over her feet, m (the shoulder camera's listener).
 const LISTENER_HEIGHT = 1.4;
+function transmission(sight, point, ear) {
+  const t = sight.soundTransmission(point, ear);
+  return Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0;
+}
 
 // The same 90-degree arc as the old top border. Layered strokes keep its
 // distance softness and dark backing without blur + drop-shadow filters:
@@ -45,6 +49,26 @@ export class PlayerHearing {
     // half-screen; from the shoulder by direction, behind included).
     this.panPlayer = { x: 0, y: 0, z: 0 };
     this.listener = new THREE.Vector3();
+    // A burst can reuse the same obstruction for a few shots. The AI
+    // retains its own exact queries. Never cache a pooled point by identity.
+    const paths = new WeakMap();
+    audio.transmission = (point, source) => {
+      if (!point) return 1;
+      const p = player.root.position;
+      const ear = audio.ear ?? this.ear.set(p.x, p.y + LISTENER_HEIGHT, p.z);
+      if (!source || !audio.context) return transmission(sight, point, ear);
+      const now = audio.context.currentTime, revision = sight.world?.staticRevision;
+      let path = paths.get(source);
+      if (!path) {
+        path = { src: new THREE.Vector3(), dst: new THREE.Vector3() };
+        paths.set(source, path);
+      } else if (now < path.until && path.revision === revision &&
+          path.src.distanceToSquared(point) < .04 && path.dst.distanceToSquared(ear) < .04) return path.value;
+      path.src.copy(point); path.dst.copy(ear);
+      path.until = now + .15;
+      path.revision = revision;
+      return path.value = transmission(sight, point, ear);
+    };
     audio.panOf = (point) => {
       const p = this.player.root.position, ear = this.panPlayer;
       ear.x = p.x; ear.y = p.y + 1; ear.z = p.z;
@@ -90,23 +114,17 @@ export class PlayerHearing {
     // Gunshots carry over the whole map (user 2026-11-03); only their
     // direction cue keeps the hearing range, like every other sound.
     if (!audible && kind !== "gunshot") return;
-    const ear = this.ear.set(p.x, p.y + 1.55, p.z);
-    // Obstacle transmission affects rendered gain, never detection eligibility.
-    const renderedTransmission = this.sight.soundTransmission(point, ear);
-    const transmission = Number.isFinite(renderedTransmission)
-      ? Math.max(0, Math.min(1, renderedTransmission)) : 0;
-    // Inside its range a sound plays at full level, walls aside (user
-    // 2026-11-05: no fall-off with distance). A gunshot plays at full level
-    // from an enemy that knows of the player or on screen, else STRAY_SHOT,
-    // with no distance or wall change (user 2026-11-05).
-    const gain = kind !== "gunshot" ? transmission
+    // Query once per event. Render obstruction without changing either
+    // faction's detection radius or dropping a sound outside the camera.
+    const transmission = this.audio.transmission(point, kind === "gunshot" ? source : null);
+    const gain = kind !== "gunshot" ? Math.sqrt(transmission)
       : source.canSee || source.threat?.combatCertain || this.onScreen(point) ? 1 : STRAY_SHOT;
     const multiplier = event?.volumeMultiplier ?? 1;
     if (kind === "gunshot" && gain > 0 && Number.isFinite(multiplier) && multiplier > 0)
       this.audio.weapon("shot", event?.weaponKind || source.weaponRuntime?.instance.kind,
-        .65 * gain * multiplier, point);
-    if (kind === "footstep" && gain > 0) this.audio.footstep(.045 * gain, point);
-    if (kind === "alarm" && gain > 0 && source.profile?.alarmVoice !== false) this.audio.shout(gain, point);
+        .65 * gain * multiplier, point, transmission);
+    if (kind === "footstep" && gain > 0) this.audio.footstep(.045 * gain, point, 0, transmission);
+    if (kind === "alarm" && gain > 0 && source.profile?.alarmVoice !== false) this.audio.shout(gain, point, transmission);
     const stepStrength = kind === "footstep" ? gain * audible.strength : undefined;
     if (!audible || !this.layer || this.visibleOnScreen(source)) return stepStrength;
     let cue = this.cues.find(c => c.life > 0 && c.source === source);
