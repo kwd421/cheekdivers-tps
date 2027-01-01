@@ -18,6 +18,7 @@
 
 | 파일 | 내용 |
 |---|---|
+| `dist/js/view/world/{meadow-sheet,gouache}.js` | 풀잎·꽃이 핀 풀·이삭의 윤곽을 캔버스 곡선으로 직접 그린다. 지면의 붓 자국, 자갈과 암석층, 먼 산의 명암에는 프로젝트에서 생성한 기존 질감과 노이즈를 함께 쓴다. |
 | `dist/js/engine/render/sunbreak.js` | 비 갠 하늘의 하늘빛, 구름, 빛줄기와 젖은 표면은 기존 게임의 노이즈 텍스처를 써서 직접 작성한 셰이더다. [스즈메의 문단속](https://suzume-tojimari-movie.jp/)의 맑은 하늘과 먼 풍경, [날씨의 아이](https://tenkinoko.com/)의 구름 사이로 드는 햇빛과 [너의 이름은.](https://www.kiminona.com/)의 황혼 색감을 관찰했다. 공식 이미지는 참고용으로만 보았으며 게임에 포함하지 않았다. |
 | `sfx/structural-failure.mp3` | Sound에서 이 프로젝트용으로 생성한 구조재 파손, 낙석, 금속 파단, 철골 변형, 지면 충돌 다섯 효과음의 음높이·대역·레벨을 조정해 섞었다. 0초에 첫 파단, 1.55초에 잔해 충돌, 4.65초에 차단봉, 5.721초에 하중을 받는 철골, 7.363초에 바닥판 충돌과 돌 구르는 소리가 들어 있다. 배포 파일에는 합친 모노 녹음만 포함한다. |
 | `view/world/geometry/{field-quarters,field-cladding,guard-post,r41-command,yard-paving}.js` | 사용자 제공 R41 네 장의 색·재료 대비와 [감시초소 시공 사진](https://www.portaking.com/observation-towers/guard-towers/)의 구조를 관찰해 만든 자체 절차 모델이다. 사진과 게임 원본 데이터는 넣지 않았다. |

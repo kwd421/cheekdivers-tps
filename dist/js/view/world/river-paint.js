@@ -166,7 +166,9 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
     if (fogSky.x > .5) {
       toward = fogSunDir;
       sky = reedlineSky(ray);
+      #ifndef RIVER_MIRRORED
       if (riverLens.x == 0. && uRiverDetail) sky = skyClouds(sky, ray);
+      #endif
     }
   #endif
   vec3 mirrored = riverLens.x == 0. ? sky : riverReflection(ray,reach,sky);
@@ -186,7 +188,7 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
   water *= mix(${glslValue(STREAM.night)}, ${glslValue(STREAM.shade)} + ${glslValue(STREAM.sun)} * sun, day);
   // Light patches on the stream bed live below the current. They break
   // across the shallows but vanish in the shade or the deep channel.
-  if (uRiverDetail) {
+  if (uRiverDetail && channelDeep < 1.) {
     vec2 bed = at + .172 * depth * toward.xz;
     float caustic = sampleRiver(bed * .142 + .026 * broad + .016 * cut,27.,footprint).g;
     float lace = 1. - smoothstep(.009,.036 + .36 * width,abs(caustic - .37));
@@ -212,15 +214,20 @@ ${reflectedLight}  vec3 color = mix(water,mirrored * ${glslValue(STREAM.mirror)}
   color *= 1. - .31 * rings.z;
   // Thin broken edges on the true wet side; fords can overlay a broader
   // stream, so a ribbon boundary in open water must never catch a white rim.
-  float tide = sin(6.2831853 * (riverPhase * 53. + .19 * swell.r + .32 * broad.y));
-  float swash = ${glslValue(STREAM.foamRadius)} + .072 * tide + .116 * broad.r + .064 * curl;
-  float trace = abs(shore - swash);
-  float line = 1. - smoothstep(.012,.052 + width,trace);
-  float breakUp = smoothstep(-.125,.22, .87 * cut.r + .69 * broad.g + .37 * shortWave.r);
-  float trace2 = abs(shore - swash - .152 - .074 * curl);
-  float lace = 1. - smoothstep(.002,.025 + width,trace2);
-  float foam = line * (.15 + .79 * breakUp) + .43 * (1. - smoothstep(.01,.092,shore))
-             + .55 * lace * breakUp * smoothstep(-.15,.24,sweep.x + shortWave.x);
+  float foam = 0.;
+  // Both traces are gone in open water. The separate wake can reach
+  // any part of the channel, including the fully submerged bed.
+  if (bank < 1.) {
+    float tide = sin(6.2831853 * (riverPhase * 53. + .19 * swell.r + .32 * broad.y));
+    float swash = ${glslValue(STREAM.foamRadius)} + .072 * tide + .116 * broad.r + .064 * curl;
+    float trace = abs(shore - swash);
+    float line = 1. - smoothstep(.012,.052 + width,trace);
+    float breakUp = smoothstep(-.125,.22, .87 * cut.r + .69 * broad.g + .37 * shortWave.r);
+    float trace2 = abs(shore - swash - .152 - .074 * curl);
+    float lace = 1. - smoothstep(.002,.025 + width,trace2);
+    foam = line * (.15 + .79 * breakUp) + .43 * (1. - smoothstep(.01,.092,shore))
+               + .55 * lace * breakUp * smoothstep(-.15,.24,sweep.x + shortWave.x);
+  }
   float edge = clamp(max(foam,rings.x),0.,1.);
   #ifdef RIVER_LAYER
     riverSharp = riverSharp || edge > .001 || abs(rings.y) > .001;

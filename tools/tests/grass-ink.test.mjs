@@ -280,6 +280,20 @@ test("field grass, leaves and flowers share anchored geometry and the meadow sha
     assert.equal(grassSpray.count, anchors.count);
     if (mesh === root.children[0] || mesh === turf) {
       assert.equal(anchors.count, 16 * 3);
+      // The same indices draw both the solid blades and the painted
+      // cutouts. No weld may change an active attribute in either style.
+      const { index, attributes } = mesh.geometry;
+      assert.equal(index.count, anchors.count);
+      assert.ok(new Set(index.array).size < index.count);
+      for (let i = 0; i < index.count; i++) {
+        const j = index.getX(i);
+        assert.equal(Math.floor(j / 6), Math.floor(i / 6));
+        for (const [name, attr] of Object.entries(attributes)) {
+          if (mesh === turf && name === "color") continue; // cutouts only
+          for (let k = 0; k < attr.itemSize; k++)
+            assert.equal(attr.getComponent(i, k), attr.getComponent(j, k), name);
+        }
+      }
       for (let i = 0; i < anchors.count; i += 6) {
         // Both halves of a spray share their planted anchor. Every detail
         // level retains two triangles per spray and four per fan.
@@ -338,6 +352,17 @@ test("field grass, leaves and flowers share anchored geometry and the meadow sha
       }
     }
   }
+  const blades = root.children[0].geometry;
+  installInstanceDetails(root);
+  let reduced = 0;
+  root.traverse(({ geometry }) => {
+    if (!geometry || geometry === blades || geometry.attributes.grassSpray !== blades.attributes.grassSpray) return;
+    assert.equal(geometry.index, blades.index, "distant grass must keep the same folds");
+    assert.equal(geometry.drawRange.count % 12, 0, "only complete fans");
+    assert.ok(geometry.drawRange.count < blades.index.count);
+    reduced++;
+  });
+  assert.ok(reduced > 0);
 });
 
 test("grouped grass keeps its zoom hysteresis, density and independent material overrides", () => {

@@ -89,27 +89,39 @@ function shrubLeaves(g, rng) {
 }
 
 function sweptGrass(g, tile, rng, flower) {
-  // A low skirt and overlapping clumps that break into single points.
-  // Lean neighbouring leaves together, leaving notches between clumps.
-  const lean = tile % 2 ? -.114 : .124;
+  // Two or three crowns at unequal intervals, with a low, broken edge
+  // either side. A long shoulder sweeps over the heel of its neighbour.
+  const lean = tile % 2 ? -.20 : .18;
   const dotted = tile >= 4, blooming = !dotted && tile >= 2;
-  const tip = (x, h) => Math.min(.982, Math.max(.018, x + h * lean));
-  for (let group = 0; group < 6; group++) {
-    const root = .12 + .151 * group, reach = (.63 + .31 * rng()) * (blooming ? .8 : 1);
-    const bend = lean * (.34 + .82 * rng());
-    for (let i = 0; i < 5; ++i) {
-      const x = root + .182 * (rng() - .5);
-      const h = reach * (i < 2 ? .95 + .082 * rng() : .38 + .57 * rng());
-      const w = .026 + .017 * rng(), shoulder = x + .27 * bend * h;
-      const end = tip(x + (x - root) * .4 + .073 * (rng() - .5), h);
-      const ink = Math.round(73 + 114 * rng());
-      g.fillStyle = "rgb(" + ink + ",0,0)";
+  const trim = x => Math.min(.982, Math.max(.018, x));
+  const tip = (x, h) => trim(x + h * lean);
+  const crowns = tile % 2 ? [[.19,.48],[.54,.92],[.74,.66]] : [[.26,.91],[.52,.44],[.72,.77]];
+  function blade(x, heel, end, h, w, bend, tone) {
+    const mid = .56 * x + .44 * end + bend;
+    const shoulder = heel - .63 * h, point = heel - h;
+    // Unequal folded faces. Leave an unbroken sweep along the lit edge.
+    for (const side of [-1, 1]) {
+      g.fillStyle = "rgb(" + (tone + (side < 0 ? 0 : 42)) + ",0,0)";
       g.beginPath();
-      const heel = 1. - (i > 1 ? .06 : .14) * rng();
-      g.moveTo(Math.max(.013,x-.22*w), heel);
-      g.quadraticCurveTo(shoulder - w,1 - h * .66,end,1 - h);
-      g.quadraticCurveTo(shoulder + .89 * w,1 - h * .55,Math.min(.987,x+.22*w),heel);
+      g.moveTo(x, heel);
+      g.quadraticCurveTo(mid, shoulder, end, point);
+      g.quadraticCurveTo(trim(mid + w * side), shoulder + w * side * .53, x + w * side * .35, heel);
       g.fill();
+    }
+  }
+  for (const [root, height] of crowns) {
+    const reach = height * (blooming ? .83 : 1);
+    const wind = lean * (.16 + 1.13 * rng());
+    // Tall and short leaves from a single knot. Give the outer leaves
+    // more span, not more height. Avoid a horizontal cut at either end.
+    for (let i = 0; i < 10; ++i) {
+      const side = (i % 2 ? 1 : -1) * (.17 + .092 * i);
+      const x = root + .114 * side + .061 * (rng() - .5);
+      const heel = .983 - rng() * (.115 + .057 * (i < 7));
+      const h = reach * (1 - .52 * Math.abs(side)) * (.77 + .25 * rng());
+      const end = trim(x + h * wind + side * (.138 + .154 * rng()));
+      const w = .024 + .024 * rng();
+      blade(x, heel, end, h, w, -.27 * (end - x) - .034, Math.round(66 + 115*rng()));
     }
   }
   const n = blooming ? (tile === 2 ? 3 : 4) : dotted ? (tile === 4 ? 1 : 3) : 0;

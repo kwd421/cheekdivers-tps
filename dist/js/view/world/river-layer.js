@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { fogSkyUniforms, SKY_COLOUR } from "../../engine/core/fog.js";
 import { CLOUD_SKY_GLSL } from "../../engine/render/cloud-shadow.js";
+import { DENSITY } from "../../engine/render/sky-paint.js";
 import { SUN_EXPOSURE } from "../../engine/render/sun-shadow.js";
 import { RAIN_WATER } from "../../engine/render/sunbreak.js";
 import { riverPaint } from "./river-paint.js";
@@ -40,7 +41,11 @@ uniform float uShoreBase, uWidth, uRiverScroll;
 uniform bool uRiverDetail;
 uniform vec3 uSky;
 ${SKY_COLOUR}
-${CLOUD_SKY_GLSL}
+// RiverReflection prepares both mirror attachments before this draw.
+#define RIVER_MIRRORED
+uniform bool sunbreak;
+uniform vec2 skySunset;
+${DENSITY}
 ${RIVER_PAINT}
 ${BANK}
 void main() {

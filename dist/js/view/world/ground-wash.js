@@ -41,8 +41,18 @@ export const FIELD_PREP = `  vec2 p = vEarth.xz;
   // Shade cliff faces vertically. The seams follow the facing of the
   // rock, so a metre of stone does not stretch up a whole escarpment.
   vec2 q = (p + shift * 0.48) * 0.19;
-  vec3 rock = texture2D(tileRock, q).rgb;
   float cliff = 1.0 - smoothstep(0.62, 0.90, slope.y + 0.14 * wide.x + local.y * 0.12);
+  #ifdef REED_PAINT
+  // Take derivatives before the material branches. Most of the field
+  // has no rock or beach contribution at all, even along a dirt path.
+  vec2 dx = dFdx(q), dy = dFdy(q);
+  vec3 rock = vec3(0.), bank = vec3(0.);
+  if (cliff > 0. || zones.r > .16) rock = textureGrad(tileRock,q,dx,dy).rgb;
+  if (zones.g > .13) bank = textureGrad(tileBank,q*1.24,dx*1.24,dy*1.24).rgb;
+  #else
+  vec3 rock = texture2D(tileRock, q).rgb;
+  vec3 bank = texture2D(tileBank, q * 1.24).rgb;
+  #endif
   #ifdef FIELD_PALETTE
   float bedding = .0;
   float ledge = .0;
@@ -79,7 +89,6 @@ export const FIELD_PREP = `  vec2 p = vEarth.xz;
     bedding += .16 * abs(facet.y) - .06 * abs(facet.z);
     #endif
   }
-  vec3 bank = texture2D(tileBank, q * 1.24).rgb;
   float clump = smoothstep(-.17, .21, local.x + .61 * wide.y);
   float blade = stroke.x * (.26 + .68 * clump);
   float sweep = stroke.y * (.89 + .54 * local.x - .38 * wide.y) + .24 * broken.x;

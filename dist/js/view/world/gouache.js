@@ -52,23 +52,39 @@ export const PAINTED_TURF = `
     float density = smoothstep(.04,.67,vTerrain.w);
     float close = 1. - smoothstep(12., 58., vViewPosition.z);
     vec3 brush = texture2D(fieldMarks, ink * ${glslValue(MEADOW.brushScale)} + local * .046 + wide * .42).rgb - .502;
+    // Within a drift the close brush breaks into short tufts and
+    // their shadows. Keep the long strokes when individual blades fade.
     float bristle = brush.x * close + .81 * blade;
-    vec3 grass = meadowWash(p,wide,local) * (.974 + .066 * sweepLight - .031 * density);
-    grass *= 1. + .033 * sweep + .043 * brush.y * close;
-    grass += ${glslValue(MEADOW.bristle)} * smoothstep(.12,.28,bristle) * (.35 + .65 * clump);
+    float under = .43 * density + .57 * smoothstep(.17,.39,-edge - .18 * broken.y);
+    float tuft = .63 * blade + .37 * brush.x * close;
+    vec3 grass = meadowWash(p,wide,local) * mix(vec3(.93,.97,.98),${glslValue(MEADOW.shadow)},under);
+    grass *= 1. + .235 * sweep + .21 * brush.g * close + .57 * tuft;
+    grass += ${glslValue(MEADOW.bristle)} * smoothstep(.11,.28,bristle) * (.5 + .72 * clump);
+    grass *= 1. + ${glslValue(MEADOW.sunEdge)} * sweepLight;
     grass *= mix(vec3(1.),${glslValue(MEADOW.shade)},shade);
-    grassAmount = (1.-max(max(rim,worn),max(stone,smoothstep(.13,.86,zones.g)))) * (1.-.69*foot);
+    float bare = max(rim,worn);
+    grassAmount = (1.-max(bare,max(stone,smoothstep(.13,.86,zones.g)))) * (1.-.69*foot);
     // Broken patches of earth and moss where props meet the slope.
     float scuff = smoothstep(.04,.23,edge + .29 * broken.y + .56 * bristle);
     vec3 soil = mix(fieldGrit, fieldEarth, .51 + .48 * local.x);
     vec3 earth = mix(soil, ${glslValue(MEADOW.earth)}, .79) * (.71 + .37 * sweep);
     grass = mix(grass, earth, foot * (.13 + .39 * scuff));
-    // Clear sand in the middle, small gravel and grass on either shoulder.
-    float wash = .98 + .54 * sweep + .27 * brush.g * close - grit * (.31 + .57 * shoulder);
-    vec3 path = mix(soil,${glslValue(MEADOW.sand)},.52 + .35 * worn) * wash;
-    vec3 yard = mix(soil,${glslValue(MEADOW.yard)},.42 + .31 * scuff) * wash;
-    color = mix(mix(grass, path, worn), yard, rim);
-    color *= 1. + .64 * bristle * (1. - abs(2. * rim - 1.));`;
+    color = grass;
+    if (bare > 0.) {
+      // Warm clay and the light-facing lips of gravel on packed earth.
+      float wash = .98 + .67 * sweep + .27 * brush.g * close - grit * (.31 + .57 * shoulder);
+      vec3 path = mix(soil,${glslValue(MEADOW.sand)},.52 + .35 * worn);
+      vec3 yard = mix(soil,${glslValue(MEADOW.yard)},.42 + .31 * scuff);
+      float gravel = max(-stroke.b,-brush.b * close);
+      float clay = smoothstep(.05,.15,.43 * broken.x - .30 * local.x + .56 * stroke.g);
+      vec3 dirt = mix(vec3(.91,.88,.84),vec3(1.1,1.08,1.03),clay);
+      dirt *= wash * (1. + .18 * close * (grain.z + .52 * grain.w));
+      dirt += ${glslValue(MEADOW.lip)} * smoothstep(.24,.36,gravel) - .29 * smoothstep(.063,.22,gravel);
+      color = mix(mix(grass,path*dirt,worn),yard*dirt,rim);
+      color *= 1. + .64 * bristle * (1. - abs(2. * rim - 1.));
+      float margin = 4. * bare * (1. - bare);
+      color = mix(color,grass,margin * smoothstep(.07,.21,tuft+.24*broken.y) * .87);
+    }`;
 
 export const SPRAY_SWEEP = `          // Long drifts of colour with open stretches of meadow between them.
           float curl = sin(dot(patchAt.xz,vec2(-.16,.27)));
@@ -91,8 +107,9 @@ vec3 sprayPaint(vec2 station, float tip, float seed, float gust, float low) {
   vec3 base = meadowWash(station, wide, local);
   float sunlight = smoothstep(-.12,.14,wide.x + .57 * local.y);
   vec3 root = base * ${glslValue(MEADOW.root)};
-  vec3 leaf = base * ${glslValue(MEADOW.leaf)} + ${glslValue(MEADOW.tip)} * (.38 + .67 * sunlight + 1.19 * gust);
-  return mix(mix(root,leaf,tip),base,low * .22) * (.972 + .056 * seed);
+  vec3 leaf = base * ${glslValue(MEADOW.leaf)} + ${glslValue(MEADOW.tip)} * (.50 + .71 * sunlight + 1.09 * gust);
+  leaf += base * ${glslValue(MEADOW.sunEdge)} * (seed + sunlight);
+  return mix(mix(root,leaf,tip),base,low * .18) * (.85 + .26 * seed);
 }
 // One colour family per sweep, with cream flowers along its margins.
 float petalFamily(float band, float curl, float seed) {
@@ -107,7 +124,7 @@ ${SPRAY_INK}`;
 
 export const FLOWER_PAINT = `
 vec3 flowerPaint(vec3 grass, vec3 ink, float family) {
-  float fold = .972 + .061 * smoothstep(.32,.64,ink.r);
+  float fold = 1. + (.91 * ink.r - .49) * (1. - ink.g);
   vec3 dye = family < 1.5 ? ${glslValue(MEADOW.violet)} : ${glslValue(MEADOW.cream)};
   if (family > 2.5) dye = ${glslValue(MEADOW.yellow)};
   if (family > 3.5) dye = ${glslValue(MEADOW.pink)};
@@ -168,13 +185,29 @@ export function stonePaint(color) {
       vec3 slate = ${color} * mix(vec3(.81,.94,1.12), vec3(1.15,1.16,1.20), shelf);
       float moss = smoothstep(.50, .66, axis.y * .66 + slab.x + chip.x * .21 + grain.y * .12);
       vec3 mantle = stoneGrowth * (.86 + .49 * chip.x + slab.y);
-      ${color} = mix(slate * talus * (1.0 + .28 * rim), mantle, moss * .77);
-      if (gouache) {
+      if (!gouache) {
+        ${color} = mix(slate * talus * (1.0 + .28 * rim), mantle, moss * .77);
+      } else {
         float cut = smoothstep(.12,.19,slab.x + .27 * chip.y + .19 * grain.y);
         float top = smoothstep(.32,.51,axis.y + .28 * slab.y);
         vec3 stone = mix(${glslValue(WOODLAND.slate)},${glslValue(WOODLAND.ledge)},top);
         vec3 strokes = stone * (.80 + .22 * fracture + .19 * cut + .18 * rim + .31 * slab.y + .22 * chip.x);
-        ${color} = mix(strokes, mantle * ${glslValue(WOODLAND.mantle)}, .83 * smoothstep(.38,.69,moss));
+        // Interrupted bedding. Lose the fine joints before they shimmer.
+        float layer = .92*plane.y + .47*slab.y + .23*grain.y + .062*chip.y;
+        float bed = fract(layer+.5)-.5;
+        float split = smoothstep(.13,.61,grain.x+.41*chip.y);
+        float joint = abs(slab.x+.18*chip.x-.03);
+        float soft = min(.32,.5*fwidth(layer));
+        float fissure = split*(1.-smoothstep(.008,.049+soft,abs(bed)));
+        float lip = split*(1.-smoothstep(.012,.119+soft,abs(bed-.087)));
+        float seam = (1.-smoothstep(.004,.021,joint))*smoothstep(.26,.58,grain.y);
+        float tilt = smoothstep(.13,.48,grain.y+.26*chip.x-.48*slab.y);
+        float chipFace = smoothstep(.02,.19,chip.x+.36*slab.x);
+        vec3 planeLight = mix(vec3(.74,.83,.99),vec3(1.08,1.055,1.03),tilt);
+        vec3 rock = strokes * planeLight * (.93+.17*chipFace);
+        rock += vec3(.056,.042,.034) * (lip + .16*chipFace);
+        rock *= 1. - (.43*fissure + .28*seam)*(1.-smoothstep(.05,.31,soft));
+        ${color} = mix(rock, mantle * ${glslValue(WOODLAND.mantle)}, .83 * smoothstep(.38,.69,moss));
       }`;
 }
 
@@ -184,3 +217,32 @@ export function sprayLeaf(color) {
           vec3 light = mix(${glslValue(MEADOW.fernLight)},${glslValue(MEADOW.fernTip)},smoothstep(.78,1.1,wash));
           ${color}.rgb = mix(dark,light,smoothstep(.573,.639,wash)) * (.63 + .46 * ink.r);`;
 }
+
+// Keep the shoreline in mist but separate inland crests and the towers.
+// Depth and elevation in metres. Work per vertex for the broad veils.
+export const RIDGE_DEPTH = `
+        if (gouache) {
+          float away = smoothstep(193.,702.,depth);
+          float spur = 4.1 * sin(dot(position.xz,vec2(.076,.039)));
+          float crest = vRidge.y + spur;
+          float hollow = 1.-smoothstep(-8.,33.,crest);
+          float sheet = .42 + .43*away + .23*hollow + .60*(1.-smoothstep(-12.,11.,crest));
+          vFogDepth = min(vFogDepth, mix(fogNear, fogFar, sheet));
+        }`;
+
+// Reuse the cloud field on a vertical plane for coarse strata.
+export const RIDGE_PAINT = `
+      if (gouache && vRidge.x > .5) {
+        vec2 wall = vec2(dot(vCloudShadowXZ,vec2(.61,.81)), vRidge.y + dot(vCloudShadowXZ,vec2(-.25,.18)));
+        vec2 fold = texture2D(cloudShadowMap,wall*vec2(.0051,.0044)).rg-.5;
+        vec3 face = normalize(cross(dFdx(-vViewPosition),dFdy(-vViewPosition)));
+        vec3 hill = normalize(mix(normal,face,.56));
+        float up = dot(hill,viewMatrix[1].xyz);
+        float crag = smoothstep(.17,.41,1.-up+.42*fold.y+.0021*vRidge.y);
+        float rib = smoothstep(-.13,.047,fold.x+.67*fold.y);
+        vec3 tree = mix(vec3(.029,.096,.124),vec3(.116,.264,.221),rib);
+        vec3 cliff = mix(vec3(.108,.162,.283),vec3(.378,.399,.493),rib);
+        diffuseColor.rgb = mix(tree,cliff,crag)*(1.+.62*fold.y);
+        normal = hill;
+        diffuseColor.rgb *= .97 + .36 * fold.x;
+      }`;

@@ -4,7 +4,7 @@ import { canvasTexture } from "../../engine/world/materials.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { SPRAY_PAINT, FLOWER_PAINT, sprayLeaf, SPRAY_SWEEP, SPRAY_TILE } from "./gouache.js";
 import { MEADOW_LIGHT } from "./field-surfaces.js";
-import { animeRealism, gouache, PAINT_STYLE } from "../../engine/core/scene-look.js";
+import { animeRealism, gouache, PAINT_STYLE, REALISM_STYLE } from "../../engine/core/scene-look.js";
 
 let meadow;
 function meadowSheet() {
@@ -25,8 +25,8 @@ export function meadowBlades(material) {
     prior(shader);
     Object.assign(shader.uniforms, { animeRealism, gouache, meadowNoise: { value: cloudField().texture } });
     shader.uniforms.meadowSheet = { value: meadowSheet() };
-    const varying = "varying vec3 vSpray; uniform bool gouache;\n";
-    shader.vertexShader = SPRAY_PAINT + "\n" + varying + "attribute vec4 grassSpray; uniform bool animeRealism;\n" +
+    const varying = "varying vec3 vSpray;\n";
+    shader.vertexShader = SPRAY_PAINT + "\n" + varying + PAINT_STYLE + REALISM_STYLE + "attribute vec4 grassSpray;\n" +
       shader.vertexShader.replace("#include <defaultnormal_vertex>", `
       #include <defaultnormal_vertex>
       #ifdef USE_INSTANCING
@@ -39,10 +39,16 @@ export function meadowBlades(material) {
       #if defined(USE_INSTANCING_COLOR) && defined(USE_COLOR)
         if (animeRealism || gouache) {
           vec3 patchAt = (modelMatrix * instanceMatrix[3]).xyz;
+          float dist = length(patchAt - cameraPosition);
+          // Cells overlap the whole fade band. Reject fully folded fans
+          // before sampling the wind, pigment or live trample trail.
+          if (dist >= 72. || (abs(grassSpray.w) > 2.5 && dist >= 30.)) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
           float seed = fract(dot(grassBladeRoot, vec2(2.73,1.96)) + instanceMatrix[0].x + .47 * floor(abs(grassSpray.w)));
 ${SPRAY_SWEEP}
           grassWind = grassFront(patchAt.xz, curl, seed, abs(grassSpray.w) < 1. ? .39 : 0.);
-          float dist = length(patchAt - cameraPosition);
           if (abs(grassSpray.w) >= 1.) {
             float tip = step(0., grassSpray.y);
             // Keep the surviving fans broad as smaller tufts drop out.
@@ -50,7 +56,12 @@ ${SPRAY_SWEEP}
             float spread = 1. - .18 * smoothstep(12., 30., dist);
             bool turf = abs(grassSpray.w) > 2.5;
 ${SPRAY_TILE}
-            vSpray = vec3((tile + .5 + sign(grassSpray.w) * .494) / ${tiles}., tip, tint);
+            // Reverse the sweep and change the reach per fan. The full
+            // quad shares one seed, even when the roots bend or flatten.
+            float tilt = fract(9.57 * seed) - .5;
+            float hand = sign(grassSpray.w);
+            if (gouache && tilt < 0.) hand = -hand;
+            vSpray = vec3((tile + .5 + hand * .494) / ${tiles}., tip, tint);
             // Move some of the outer leaves to the fringe as short turf.
             // Keep their roots closer on slopes where the ground falls away.
             float edge = step(1.5, abs(grassSpray.w));
@@ -68,8 +79,8 @@ ${SPRAY_TILE}
             vec2 wind = vec2(dot(instanceMatrix[0].xz,drift),dot(instanceMatrix[2].xz,drift));
             float fan = mix(.47 + .22 * seed, 1., tip);
             if (gouache) {
-              if (turf) fan = mix(.81,1.,tip) * (1.34 + .28 * fract(seed * 8.36));
-              else fan *= 1.075;
+              if (turf) fan = mix(.76,1.,tip) * (1.3 + .53 * fract(seed * 8.36));
+              else fan *= 1.07 + .38 * tilt;
             }
             transformed.xz = anchor + grassSpray.xz * (spread * fan * (1. - .21 * low));
             transformed.xz += tip * (1. - .57 * low) * (.092 * wind + (vec2(seed, fract(seed*13.7)) - .5) * .33);
@@ -78,7 +89,17 @@ ${SPRAY_TILE}
             // A deeper skirt cut the whole shaded heel off the short blades.
             transformed.y = grassSpray.y * (tip > .5 ? size : 1.);
             if (gouache && turf && tip > .5) {
-              transformed.y = grassSpray.y * (.744 + .173 * seed + .078 * curl);
+              // Let the outer leaves lie across the ground. The taller
+              // inner tier rises through them along the same gust.
+              float skirt = smoothstep(.43,.88,fract(seed * 4.58) + .28 * band);
+              transformed.y = grassSpray.y * (.835 + .18 * seed + .108 * curl - .36 * skirt);
+              transformed.xz += (.12 + .19 * skirt) * (anchor + .43 * wind);
+            }
+            if (gouache) {
+              float reach = fract(seed * 17.11);
+              transformed.y *= 1. + tip * (reach * .43 - .21 + .155 * tilt * hand);
+              // Vary the shared heel instead of a straight slice.
+              transformed.y -= (1. - tip) * (.003 + tilt * hand * .034);
             }
             if (turf) {
               float fade = gouache ? smoothstep(17., 30., dist) : smoothstep(11., 19., dist);

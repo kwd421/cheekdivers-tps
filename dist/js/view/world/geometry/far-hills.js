@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { gouache } from "../../../engine/core/scene-look.js";
+import { RIDGE_DEPTH, RIDGE_PAINT } from "../gouache.js";
 import { material } from "../../../engine/world/materials.js";
 import { mesh } from "../../../engine/world/geometry/primitives.js";
 import { random } from "../../../engine/lib/math/scalar.js";
@@ -21,8 +23,9 @@ function ridgeMaterial(seaLevel) {
   const m = new THREE.MeshToonMaterial({ vertexColors: true });
   m.customProgramCacheKey = () => "field-ridge";
   m.onBeforeCompile = shader => {
+    shader.uniforms.gouache = gouache;
     shader.uniforms.shelfY = { value: seaLevel ?? -10000 };
-    const varying = "varying vec3 vRidge;\nuniform float shelfY;\n";
+    const varying = "uniform bool gouache; varying vec3 vRidge;\nuniform float shelfY;\n";
     shader.vertexShader = varying + "uniform bool animeRealism;\nuniform float fogFar;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", `
         #include <begin_vertex>
@@ -47,6 +50,7 @@ function ridgeMaterial(seaLevel) {
         }`);
     shader.fragmentShader = varying + shader.fragmentShader.replace("#include <normal_fragment_begin>", `
       #include <normal_fragment_begin>
+${RIDGE_PAINT}
       if (animeRealism && vRidge.x > .5) {
         vec2 wall = vec2(dot(vCloudShadowXZ,vec2(.83,.62)), vRidge.y - dot(vCloudShadowXZ,vec2(.12,-.18)));
         vec2 fold = texture2D(cloudShadowMap, wall * vec2(.0041,.0067)).rg - .5;
@@ -60,7 +64,7 @@ function ridgeMaterial(seaLevel) {
         vec3 stone = mix(vec3(.071,.132,.205),vec3(.50,.51,.47),face);
         vec3 turf = mix(vec3(.033,.149,.123), vec3(.238,.401,.115), smoothstep(-.16,.24,fold.y));
         diffuseColor.rgb = mix(turf, stone, exposed) * (1. + .93 * fold.x);
-      } else if (animeRealism && vRidge.x > .1) {
+      } else if ((animeRealism || gouache) && vRidge.x > .1 && vRidge.x < .5) {
         // Sunlit returns at the concrete piers and cool, recessed glazing.
         // Average the bays as soon as a pixel covers a storey.
         vec3 wall = normalize(cross(dFdx(-vViewPosition),dFdy(-vViewPosition)));
@@ -96,6 +100,7 @@ function ridgeMaterial(seaLevel) {
       #ifdef USE_FOG
         float range = vFogDepth;
         float depth = length(mvPosition.xyz);
+${RIDGE_DEPTH}
         if (animeRealism) {
           // The off-map sheet is entirely beyond the gameplay fog. Keep
           // successive ranges distinct as they sink into the valley mist.
@@ -303,6 +308,8 @@ export function farHills(parent, { base, inner, rings, rock, skyline: blocks }, 
   geometry.computeVertexNormals();
   const hills = mesh(geometry, rock ? ridgeMaterial(seaLevel) : material(color), parent);
   hills.name = "Far hills";
+  // Keep the ring behind the field and its hulls in the opaque queue.
+  hills.renderOrder = 1;
   hills.castShadow = hills.receiveShadow = false;
   return hills;
 }

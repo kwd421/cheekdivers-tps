@@ -8,9 +8,10 @@ export const FIELD_PALETTE = {
 // durations s. Compiled into the shaders once, never uploaded as a palette.
 export const MEADOW = {
   pool: [.142, .307], cool: [.042, .159, .09], middle: [.129, .294, .102], sun: [.369, .491, .162],
-  wide: 154, local: 13, bristle: [.033, .042, .018], brushScale: [.35, .51],
+  wide: 154, local: 13, bristle: [.048, .057, .025], brushScale: [.35, .51],
   shade: [.68, .83, .97], earth: [.156, .162, .099], sand: [.534, .412, .261], yard: [.34, .253, .174],
-  root: [.925, .95, .97], leaf: [1.02, 1.03, 1], tip: [.037, .041, .019],
+  root: [.45, .61, .72], leaf: [1.04, 1.065, 1], tip: [.093, .103, .038],
+  shadow: [.66, .765, .89], lip: [.49, .58, .70], sunEdge: [.13, .092, .026],
   fernShadow: [.021, .064, .066], fernBase: [.057, .134, .061],
   fernLight: [.147, .249, .051], fernTip: [.304, .392, .105],
   violet: [.371, .165, .83], cream: [.995, .921, .752], yellow: [1, .61, .063],

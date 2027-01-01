@@ -66,7 +66,9 @@ function fieldTuft(rng) {
         const reach = tip ? (.59 + side * .18) * lean : 0;
         sprays.push(span * dx - reach * dz, tip ? height : -.078, span * dz + reach * dx, side < 0 ? sign : sign*2);
       };
-      corner(-1,0); corner(1,0); corner(-1,1);
+      // Start at the two shared corners. In the solid blade these are
+      // the left and right folds. On a cutout they form its diagonal.
+      corner(1,0); corner(-1,1); corner(-1,0);
       corner(-1,1); corner(1,0); corner(1,1);
     }
     for (const sign of [-1, 1]) {
@@ -77,7 +79,20 @@ function fieldTuft(rng) {
   }
   const geo = coverGeometry(positions, colors, roots);
   geo.setAttribute("grassSpray", new THREE.Float32BufferAttribute(sprays, 4));
+  reuseCorners(geo, false);
   return geo;
+}
+
+// Reuse both ends of each diagonal for the position, wind and shade.
+// The two short neighbours have independent vertices in the solid style.
+// On the short-grass layer only the cutouts are ever drawn.
+function reuseCorners(geo, turf) {
+  const indices = [];
+  for (let i = 0; i < geo.attributes.position.count; i += 6) {
+    if (turf || i % 12 === 0) indices.push(i, i+1, i+2, i+1, i, i+5);
+    else indices.push(i, i+1, i+2, i+3, i+4, i+5);
+  }
+  geo.setIndex(indices);
 }
 
 // The meadow's eight sprays cover a wider patch of short turf. Keep the
@@ -92,6 +107,7 @@ function turfGeometry(source) {
       grassSpray.setW(j, 3 * Math.sign(grassSpray.getW(j)));
     }
   }
+  reuseCorners(geo, true);
   return geo;
 }
 
@@ -327,6 +343,7 @@ export function addGroundCover(data, riverX, { distanceDetail = false, allSides 
         const geometry = new THREE.BufferGeometry();
         for (const [name, attribute] of Object.entries(grass.geometry.attributes))
           geometry.setAttribute(name, attribute);
+        geometry.setIndex(grass.geometry.index);
         geometry.setDrawRange(0, vertices);
         return geometry;
       });

@@ -9,6 +9,7 @@
 | 감시탑·차단봉·생활관, 무너진 구조물 | `view/world/geometry/{guard-post,field-quarters,field-wreck,load-failure}.js` |
 | 피격점, 지붕·외벽 파단, 지면 충돌과 흙먼지 | `view/world/geometry/{frame-failure,fracture-panels}.js` · `view/actors/ragdolls.js` · `view/combat/{cover-view,puff-blast-fx,puff-blast-shader}.js` · `view/fx/grenade-burst.js` · `content/audio/{cue-sounds,sfx-sounds}.js` |
 | 경비, 생활관 출동, 순찰 | `content/maps/mapgen/{site-squads,site-guards}.js` · `rules/ai/{barracks,patrol-squads}.js` |
+| 과슈·비 갠 하늘의 풀잎, 흙길, 암석과 산등성이 | `content/look/paint.js` · `view/world/{meadow-sheet,meadow-blades,ground-wash,gouache,geometry/far-hills}.js` |
 | 건물, 울타리, 잔해, 표면 | `view/world/map-field.js` · `view/world/geometry/{factory-paint,field-wreck}.js` · `view/world/wreck-part.js` |
 | 시야, 사격, 지원, 파괴 | `rules/game/sight.js` · `rules/combat/{enemy-range-attack,projectile-flight,turret-aim,flyover-cast,support-sentries}.js` · `content/combat/support-pod.js` · `view/combat/wreck-fx.js` |
 | 임무, 운반, 인계, 귀환 | `rules/campaign/job-cargo.js` · `view/campaign/work-control.js` · [다섯 현장](../level-design/tps-field-reference.md#다섯-현장) |
@@ -287,6 +288,7 @@ TPS 전차는 표적이 차체에 닿아도 근접 공격을 하지 않는다. �
 - [TPS 들판 제작 기준](../level-design/tps-field-reference.md). `content/maps/mapgen/hd2-field.js`가 생성 결과를 맵 문서로 바꾼다. 이동 판정, 장소, 자원, 임무 위치와 구조물 크기는 문서에 남긴다.
 - 자동 생성은 `generatorWorker`가 지정된 기본 팩에서 출격 준비 중 `view/game/field-worker.js`가 시드와 진영을 받아 실행한다. 로드 불가 시 같은 입력으로 메인 스레드에서 생성한다. 생성기 자체의 오류는 보고한다. 컨트롤러·물리·전투용 `simulation-worker.js`는 맵이 준비된 뒤 시작한다.
 - 지면은 `terrain.surfaces`와 `terrain.moisture`를 사용한다. `content/maps/ground-cover-rules.js`가 식생 위치를 고른다. 지면과 풀의 표현은 `view/world/ground-paint.js`와 `ground-cover.js`가 맡는다. 야외 이동 경로가 모두 흙길이 될 필요는 없다.
+- 과슈와 비 갠 하늘은 낮은 풀과 높은 풀을 같은 지면색에서 시작한다. `meadow-sheet.js`가 길이와 기울기가 다른 잎과 꽃을 그리고 `meadow-blades.js`가 뿌리와 바람에 맞춘다. 멀어지면 짧은 잎부터 사라지고 같은 자리에 지면 붓 자국이 남는다. `gouache.js`에서 흙길 가장자리의 잔풀, 자갈, 바위의 이끼와 틈을 조절한다. `geometry/far-hills.js`에서는 산등성이와 도시의 높이·거리에 따라 안개 농도를 나눈다. 각 화풍의 하늘과 조명, 젖은 땅의 반사는 따로 유지한다.
 - 보급소는 `supplySites`에 기록한다. 갈 때와 돌아올 때 들를 수 있는 창고를 고르고 보급팩 두 개가 있는 건물에만 안테나를 세운다. 맵에 놓인 가방은 각각 E로 줍는다. 탄약 보급을 호출하면 냉장고가 내려와 보급팩 두 개를 차례로 꺼낸다. 냉장고는 지원 무기와 증원 때처럼 직격 피해를 주고 착지 때 폭발 녹음이 한 번 들린다. 보급소 방문 여부는 탈출 증원에 영향을 주지 않는다.
 - `view/world/geometry/fortifications.js`는 기지 외장·송신기·유도등의 조립법이다. `props.js`가 수직 벽과 곡면, 도장, 금속, 유리의 구분을 UV에 넣는다. `factory-paint.js`가 외장과 계기를 한 재질에 그린다. 실제 엄폐물은 같은 맵 블록의 크기로 판정한다.
 - 기계 전차의 외형과 궤도 값은 `content/actors/grey-machine.js`의 `MACHINE_SKINS`에 있다. `view/actors/grey-appearance.js`가 `tracks` 명세를 `view/world/vehicle-gait.js`에 연결한다. 이동용 바닥은 `floorHeightAt`, 바퀴와 발의 시각 접지는 `surfaceHeightAt`이다. 외형의 `turret`은 포탑과 포구 효과의 회전축이다. `view/combat/tracer-effects.js`는 발사 순간의 포구에서 실제 탄 궤적까지 빛줄기를 잇는다.
