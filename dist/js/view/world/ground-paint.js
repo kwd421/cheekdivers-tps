@@ -1,78 +1,19 @@
 import * as THREE from "three";
 import { gouache } from "../../engine/core/scene-look.js";
-import { FIELD_SURFACES } from "./field-surfaces.js";
-import { MEADOW_LIGHT, PAINTED_BARK } from "./gouache.js";
+import { FIELD_SURFACES, MEADOW_LIGHT } from "./field-surfaces.js";
+import { groundTint, woodGrain, barkFacing, barkPaint, trunkShade, stonePaint } from "./gouache.js";
+import { MARK_SIZE, drawMarks } from "./field-marks.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { allowInstanceShader } from "../../engine/render/instance-shader.js";
 import { niloToon } from "../../engine/render/actors/nilo-toon.js";
-import { random } from "../../engine/lib/math/scalar.js";
 import { canvasTexture, tileMap } from "../../engine/world/materials.js";
 import { surfaceTexture } from "../../engine/world/surface-slots.js";
 import { readPaint, paintSize } from "../../engine/world/paint-grid.js";
 
-// One periodic brush sheet shared by the field materials. Red carries
-// bent grass strokes, green the scuffs of packed earth, blue stone edges.
-// Neutral at .5 so small strokes average away with distance. Wrap each
-// patch as a whole, including a brush that straddles a tile corner.
 let marks;
 function fieldMarks() {
   if (marks) return marks;
-  const rng = random(8123), tilePx = 512;
-  marks = canvasTexture(tilePx, tilePx, g => {
-    g.fillStyle = "#808080";
-    g.fillRect(0, 0, tilePx, tilePx);
-    const patch = (reach, draw) => {
-      const x = rng() * tilePx, y = rng() * tilePx, angle = (rng() - .5) * 1.57;
-      const pattern = new Path2D();
-      draw(pattern);
-      for (let u = x > tilePx - reach ? -tilePx : 0; u <= (x < reach ? tilePx : 0); u += tilePx) {
-        for (let v = y > tilePx - reach ? -tilePx : 0; v <= (y < reach ? tilePx : 0); v += tilePx) {
-          g.setTransform(1, 0, 0, 1, x + u, y + v);
-          g.rotate(angle);
-          g.fill(pattern);
-        }
-      }
-    };
-    const dab = (p, x, y, w, h, bend) => {
-      p.moveTo(x, y);
-      p.quadraticCurveTo(x + w * .3, y - h, x + w, y + bend);
-      p.quadraticCurveTo(x + w * .54, y + h + bend, x, y);
-    };
-    for (let i = 0; i < 281; i++) {
-      // Broken dry brush with parallel streaks of different lengths.
-      const long = i < 72, w = (long ? 79 : 27) * (.46 + .53 * rng());
-      const tone = rng() < .52 ? 26 : 239;
-      g.fillStyle = `rgba(128,${tone},128,${long ? .59 : .82})`;
-      patch(long ? 105 : 37, p => {
-        for (let j = 0; j < 7; j++) {
-          const y = (rng() - .5) * w * .39, x = (rng() - .54) * w * .6;
-          dab(p, x, y, w * (.25 + .67 * rng()), w * (.04 + rng() * .11), w * .046);
-        }
-      });
-    }
-    for (let i = 0; i < 344; i++) {
-      // A group grows from a common root, with a few shorter blades beside it.
-      g.fillStyle = rng() < .52 ? "#e58080" : "#378080";
-      patch(47, p => {
-        for (let j = 0; j < 3; j++) {
-          const x = (rng() - .5) * 32, y = (rng() - .5) * 23;
-          for (let k = -1; k <= 1; k++) dab(p, x, y, 3 + rng() * 10, 1 + 2 * rng(), k * (2 + rng() * 5));
-        }
-      });
-    }
-    for (let i = 0; i < 47; i++) {
-      g.fillStyle = "#808022";
-      patch(45, p => {
-        for (let k = 0; k < 5; k++) {
-          const x = (rng() - .5) * 45, y = (rng() - .5) * 28, r = 1 + 4 * rng();
-          p.moveTo(x - r, y);
-          p.lineTo(x - .5 * r, y - .7 * r); p.lineTo(x + .67 * r, y - .5 * r);
-          p.lineTo(x + r, y + .28 * r); p.lineTo(x + .2 * r, y + r * .57);
-          p.closePath();
-        }
-      });
-    }
-  });
+  marks = canvasTexture(MARK_SIZE, MARK_SIZE, g => drawMarks(g, Path2D));
   marks.colorSpace = THREE.NoColorSpace;
   marks.wrapS = marks.wrapT = THREE.RepeatWrapping;
   marks.userData.shared = true;
@@ -221,7 +162,7 @@ function fieldBlend(ground, width, depth, tiles) {
         // Keep the terrain's concave shading, but soften its moisture
         // tint only where blades already carry the meadow's colour.
         #if defined(FIELD_PALETTE) && defined(USE_COLOR)
-          if (gouache) diffuseColor.rgb *= mix(vColor.rgb, vec3(vColor.g), .88 * grassAmount);
+          if (gouache) diffuseColor.rgb *= ${groundTint("vColor")};
           else
         #endif
         {
@@ -285,6 +226,13 @@ export function meadowLight(x, z) {
 
 // Draw the grain in trunk space, including on the far trunk. A change in
 // scale, wind on the crown, or the player's cutaway must not slide it.
+const PAINTED_BARK = `
+      if (gouache) {
+${barkPaint("diffuseColor.rgb", `        #if NUM_DIR_LIGHTS > 0
+${barkFacing("directionalLights[0].direction")}
+        #endif`)}
+      }`;
+
 const bark = new Map();
 export function fieldBark(middle) {
   if (bark.has(middle)) return bark.get(middle);
@@ -302,17 +250,7 @@ export function fieldBark(middle) {
     shader.fragmentShader = "uniform bool gouache; varying vec3 vBark; uniform sampler2D barkNoise;\n" +
       shader.fragmentShader.replace("#include <normal_fragment_begin>", `
       #include <normal_fragment_begin>
-      vec2 split = vec2(dot(vBark.xz, vec2(1., .72)), vBark.y);
-      vec2 ridge = texture2D(barkNoise, split * vec2(.83, .079)).rg - .5;
-      vec2 flute = vec2(dot(vBark.xz, vec2(-.72, 1.)), vBark.y);
-      vec4 sampleWood = texture2D(barkNoise, flute * vec2(1.94, .12) + .14 * ridge) - .5;
-      vec2 grain = sampleWood.rg;
-      float line = smoothstep(.13, .21, grain.x + .58 * ridge.y);
-      float flake = smoothstep(.12, .19, ridge.x + grain.y * .56);
-      float lichen = 1.0 - smoothstep(.14, .54, vBark.y + ridge.x * .86 + grain.y * .45);
-      vec3 wood = mix(vec3(.82,.85,1.04), vec3(1.44,1.28,1.11), flake);
-      wood *= (1.0 - .24 * line) * (1.03 + grain.y * .31 + ridge.y * .2);
-      diffuseColor.rgb *= mix(wood, vec3(.68, 1.12, .67) * (1.13 + grain.y), lichen * .84);
+${woodGrain("diffuseColor.rgb")}
       ${PAINTED_BARK}
       if (animeRealism) {
         vec4 splitGrain = texture2D(barkNoise, split * vec2(3.1, .36) + .16 * grain) - .5;
@@ -326,10 +264,7 @@ export function fieldBark(middle) {
     `).replace("#include <opaque_fragment>", `
       #if NUM_DIR_LIGHTS > 0
         if (gouache) {
-          float day = smoothstep(.64,2.36,directionalLights[0].color.r);
-          float shade = 1. - smoothstep(.26,.73,toonSunVisibility);
-          vec3 umber = outgoingLight * vec3(.214,.263,.54) + vec3(.012,.006,.019);
-          outgoingLight = mix(outgoingLight, umber, shade * day);
+${trunkShade("directionalLights[0].color.r")}
         }
       #endif
       #include <opaque_fragment>
@@ -369,27 +304,7 @@ export function weatheredStone(source) {
       .replace("#include <normal_fragment_begin>", `
       #include <normal_fragment_begin>
       vec3 axis = transformDirectionByInverseViewMatrix(normal, viewMatrix);
-      vec2 face = vStone.xz + vStone.y * vec2(-.56, .83);
-      vec2 chip = texture2D(stoneNoise, face * .47).rg - .5;
-      vec2 slab = texture2D(stoneNoise, face * .071 + .03 * chip).rg - .5;
-      vec2 plane = vec2(dot(vStone.xz, vec2(-.46, .89)), vStone.y + dot(vStone.xz, vec2(.19, -.12)));
-      vec2 grain = texture2D(stoneNoise, plane * vec2(.05, .31) + slab * .10).rg;
-      float stratum = grain.x * .77 + grain.y * .23 + .062 * chip.x;
-      float fracture = smoothstep(.24, .28, stratum) + smoothstep(.62, .65, stratum);
-      float shelf = smoothstep(.13, .53, axis.y + chip.x * .31);
-      float talus = .65 + .19 * fracture + .23 * shelf + .26 * slab.x + .10 * chip.y;
-      float rim = smoothstep(.18, .25, chip.y + .57 * slab.y) * shelf;
-      vec3 slate = diffuseColor.rgb * mix(vec3(.81,.94,1.12), vec3(1.15,1.16,1.20), shelf);
-      float moss = smoothstep(.50, .66, axis.y * .66 + slab.x + chip.x * .21 + grain.y * .12);
-      vec3 mantle = stoneGrowth * (.86 + .49 * chip.x + slab.y);
-      diffuseColor.rgb = mix(slate * talus * (1.0 + .28 * rim), mantle, moss * .77);
-      if (gouache) {
-        float cut = smoothstep(.12,.19,slab.x + .27 * chip.y + .19 * grain.y);
-        float top = smoothstep(.32,.51,axis.y + .28 * slab.y);
-        vec3 stone = mix(vec3(.131,.143,.179),vec3(.352,.325,.286),top);
-        vec3 strokes = stone * (.80 + .22 * fracture + .19 * cut + .18 * rim + .31 * slab.y + .22 * chip.x);
-        diffuseColor.rgb = mix(strokes, mantle * vec3(.81,.84,.94), .83 * smoothstep(.38,.69,moss));
-      }
+${stonePaint("diffuseColor.rgb")}
       if (animeRealism) {
         // Interrupted ledges cross the upright joints between blocks.
         // Seat the lichen in sheltered recesses just above the lower lip.

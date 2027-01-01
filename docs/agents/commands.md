@@ -13,7 +13,9 @@ TPS 루트에서 Node 24를 사용한다. 새 사본은 `npm ci`로 준비한다
 | 린트·규칙·테스트·빌드 | `node tools/check.mjs` |
 | 실제 브라우저까지 포함 | `node tools/check.mjs --headless` |
 | 일반판에서 직접 출격해 강 건너로 연사 | 일반 빌드에서 `node tools/headless/perf-river-play.mjs --out /tmp/live.json`. 주사율 제한 해제는 `--uncapped`, 2배 배율은 `--retina`, 수면을 더 넓게 보려면 `--wide`를 더한다. `--moving`은 수면을 넓게 본 채 옆으로 사격하고 두 차례 시선을 돌린다. `--reference 이전판.json`과 함께 쓰면 양쪽이 살아 있던 구간을 비교한다. [구형 물과 비교](../level-design/water-paint.md#일반판-다시-재기) |
+| 이전 출격의 자원과 이모트 휠 | 개발 빌드에서 `node tools/headless/repeat-raids.mjs 45 6`으로 같은 맵을 반복한다. 갑판에서 DOM과 JS 힙, 버퍼 바이트를 보고 들판에서 기하·텍스처·프로그램 개수를 대조한다. [반복 검증](../porting/paint-proof.md#화면-설정을-바꾸고-출격을-반복할-때) |
 | 강 건너편의 적 14명과 교전 | 개발 빌드에서 `node tools/headless/perf-river.mjs --fight --out /tmp/bank.json`. 여울에서는 `--wading`을 더한다. 각각 `--uncapped`로도 실행한다. 이전 물은 별도 빌드를 `--dist`로 지정한다. [조건과 한계](../level-design/water-paint.md#강가-실전과-교전-검사) |
+| 다른 엔진용 과슈와 강물 | `node tools/porting/export-paint.mjs --out ../paint-check`를 실행한다. 비어 있는 폴더를 고른다. 기본값은 WebGL 2, GLSL 450, Godot이다. [재생·색 수정·네이티브 도구](../porting/paint.md), [검증 범위](../porting/paint-proof.md) |
 | 강가와 수면 프레임 비교 | 개발 빌드에서 `node tools/headless/perf-river.mjs --out /tmp/river.json`. 별도 실행에서 `--uncapped --isolate`를 더한다. [측정 조건](../level-design/water-paint.md#수면-최적화-비교) |
 | 생활관·강 건너기 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/field-barracks.test.mjs tools/tests/field-water.test.mjs` |
 | 차량·협동 인도 | `node --import ./tools/tests/register-assets.mjs --test tools/tests/job-cargo.test.mjs tools/tests/coop-truck.test.mjs` |

@@ -1,4 +1,5 @@
-import { meadowBlades, SPROUT_TURN } from "./meadow-blades.js";
+import { meadowBlades } from "./meadow-blades.js";
+import { SPROUT_TURN } from "./meadow-sheet.js";
 import { GRASS, groundCoverPlacements } from "../../content/maps/ground-cover-rules.js";
 import * as THREE from "three";
 import { random } from "../../engine/lib/math/scalar.js";

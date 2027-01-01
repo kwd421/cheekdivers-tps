@@ -3,16 +3,12 @@ import { animeRealism, gouache } from "../../engine/core/scene-look.js";
 import { cloudShadowUniforms, cloudSkyUniforms } from "../../engine/render/cloud-shadow.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
 import { RiverWakes } from "./river-wakes.js";
+import { riverEdgeFade, riverPhase, riverScroll } from "./river-passes.js";
 import { RIVER_SURFACE } from "./river-layer.js";
 import { RiverReflection } from "./river-reflection.js";
 import { OceanSim, defaultOceanParams } from "../../engine/render/water/ocean-sim.js";
 import { ramp } from "../actors/sd-toon.js";
-import { shaderTimePhase } from "../../engine/render/shader-basics.js";
-
-// Ripple maps repeat along the current every 12, 21 or 2.1 m. A scroll
-// of 84 m (12 x 7, 21 x 4, 2.1 x 40) puts them back where they were, so it
-// wraps there (a float never holds hours of metres; shader-basics.js).
-const SCROLL_LOOP = 84;
+import { shaderSeconds } from "../../engine/render/shader-basics.js";
 
 const detail = { value: true };
 // Standalone previews have no field profile. Zero lens and screen scales
@@ -316,7 +312,7 @@ ${shore ? RIVER_SURFACE : "uniform bool animeRealism;"}`)
   }
   #ifdef RIVER_SHORE
     // None over dry ground (the sheet's corners past a line's round end).
-    diffuseColor.a *= smoothstep(-0.03, 0.03, riverDepth);
+    diffuseColor.a *= ${riverEdgeFade("riverDepth")};
   #endif`)
       .replace("#include <fog_fragment>", `#include <fog_fragment>
   #if defined(RIVER_SHORE) && defined(USE_FOG)
@@ -340,8 +336,9 @@ ${shore ? RIVER_SURFACE : "uniform bool animeRealism;"}`)
       mesh.userData.visionTerrain = true;
       mesh.receiveShadow = true;
       const scroll = () => {
-        if (shore) uniforms.riverPhase.value = shaderTimePhase(120) / 120;
-        uniforms.uRiverScroll.value = flow ? shaderTimePhase(SCROLL_LOOP / Math.abs(flow)) * flow : 0;
+        const seconds = shaderSeconds();
+        if (shore) uniforms.riverPhase.value = riverPhase(seconds);
+        uniforms.uRiverScroll.value = riverScroll(seconds, flow);
       };
       if (shore && waves.reflection && !crossing) waves.reflection.register(material, uniforms, scroll);
       mesh.onBeforeRender = (r) => {

@@ -76,7 +76,10 @@ arguments, update its line here in the same commit.
 - **Shared GPU data**: geometry and materials marked `userData.shared = true`
   are never disposed by the objects that use them. Everything else is owned by
   whoever created it and disposed there. `attachOutlines` gives the cached ink
-  hull of a shared model the same lifetime as its source. Removing a held
+  hull of a shared model the same lifetime as its source. The weak key is
+  the source geometry itself. Two models can have the same UUID when a map
+  replays a deterministic load sequence. A source can still have distinct
+  hulls for different scales and for its assembled parts. Removing a held
   weapon must leave that hull available to its other copies. Private hulls
   leave with the mesh that owns them. Exception: Three Sprite geometry is
   internally shared without this marker. Name labels use `userData.dispose()`
@@ -959,6 +962,30 @@ and filled leaf centres. Only the near colour pass shifts the leaf UVs with
 `shaderTime`. Keep the shadow cutout stationary for the cached sun view.
 See the
 [field comparisons](level-design/tps-field-reference.md#과슈로-그린-들판-2026-12-31).
+
+The [paint exporter](porting/paint.md) reads the same atmosphere
+(`engine/render/sky-paint.js`), ground lighting and display transforms
+(`surface-light.js`) and wind (`grass-wind.js`) as the renderer. Keep the
+data and formulas free of scene objects. `cloudPixels()` returns the noise
+bytes. `cloudLevel(data, cover, scale, spread)` chooses the density threshold.
+`cloudSlide(out, current, seconds)` updates the two UV offsets. The host
+creates the sampler and shares it across the sky, water and meadow.
+
+`engine/render/actors/toon-tints.js` defines the diffuse ramps and the
+lookup used by the non-metallic grove. `rampBytes(rows)` generates linear
+RGBA8 texels in row order. RGB multiplies the pigment, alpha stores half
+the saturation. Bind with bilinear filtering and clamp at the edges.
+`toon-ramp.js` wraps the complete data as a shared texture. The standalone
+materials use only the `surface` row at v=0.5. `rampCoordinate` and
+`RAMP_SHADE` supply the shared GLSL. Grass and terrain use their own light
+response and do not sample the ramp.
+
+`engine/render/water/shore-grid.js` exports
+`sampleShore(height, [x0, x1, z0, z1], options)`. The result contains
+`values` in world metres, `nx`, `nz`, `step` and `base`. The first sample
+is half a cell from the minimum XZ corner. Store `values - base` as
+binary16. Restore `base` before subtracting from surface Y. The renderer
+owns the resulting texture and its lifetime.
 
 In anime mode a material with `userData.toonFoliage` takes
 transmitted sunlight. The face, vertex-face, fixed-light and skin shaders
@@ -2440,9 +2467,14 @@ the live transforms and effect state, and attach the object to its scene.
 An exhausted pool returns `null`. Keep the simulation running if a cosmetic
 slot is unavailable. `releaseRuntimeObject(object)` detaches the object,
 runs its reset and returns it to the reserve. Traversal teardown disposes
-both held and idle slots. Keep shader-only fixtures in `defineRuntimeWarmup`:
-after the warmup draw a fixture's geometry, its materials' own (not `userData.shared`) textures,
-skeletons' bone textures and batched/instanced data go; its materials stay (their programs are linked).
+both held and idle slots. Keep shader-only fixtures in `defineRuntimeWarmup`.
+After a warmup draw the fixture releases its geometry, its materials' private
+textures, skeleton bone textures and batched or instanced data. Disposing
+the material here could unlink a program before its first use. The bundled
+Three shader cache uses weak material keys so a discarded fixture and the
+images in its uniforms can be collected while the program remains linked.
+Continue to dispose the materials and textures of actual gameplay objects
+when their owners release them.
 If a warmup mesh borrows a live actor's geometry or skeleton (the shield), mark
 that mesh `userData.borrowed = true`. Teardown skips disposal of that object's
 resources. Children still follow their own ownership rules.
@@ -3033,6 +3065,10 @@ Node 기록 전체와 비교한다(check --headless 등록). ARCHETYPES는 허�
 engine-migration-status.md §27에 있다.
 
 ## 이식 대비 자료 (E8m)
+
+[과슈·수면 셰이더 묶음](porting/paint.md)은 원본 미술값과 계산식을 함께 내보낸다.
+`paint.json`이 정점·유니폼·샘플러와 좌표의 기준이다. 지형·빛·그림자·접촉점은
+각 호스트가 제공한다. [검증 기록](porting/paint-proof.md)에 외부 실행 범위가 있다.
 
 [이식 안내](porting/README.md)에서 [맵 자료](porting/map-data.md),
 [엔진 API 대응표](porting/engine-api-mapping.md), [연출 목록](porting/effects-catalog.md)을 안내한다.

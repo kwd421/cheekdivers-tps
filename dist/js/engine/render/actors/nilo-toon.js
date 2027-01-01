@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import { GROUND_WRAP, GROUND_BOUNCE } from "../surface-light.js";
 import { animeRealism, REALISM_STYLE } from "../../core/scene-look.js";
 import { allowInstanceShader, supportsInstanceShader } from "../instance-shader.js";
+import { RECEIVE, AO_REACH, RAMP_SHADE, rampCoordinate } from "./toon-tints.js";
 import { toonRamp, toonRampRow } from "./toon-ramp.js";
 import { FACE_LIT, FACE_OPEN_LIVE, TO_SUN, faceOpenUniforms } from "./face-light.js";
 import { shadeWithClouds } from "../cloud-shadow.js";
@@ -20,7 +22,6 @@ import { toonMetal, metalUniforms, METAL_PARS, METAL_SURFACE, METAL_ENVIRONMENT,
 //   shade side keeps its ramp colour when the sky outshines the sun there;
 // - the light total is the brighter of direct and indirect, not their sum
 //   (NiloToon), plus metal highlights and reflections (toon-metal.js).
-const RECEIVE = 0.65, AO_REACH = 0.6;
 // A burst illuminates just the surfaces facing it. One fixed pair per
 // frame shared by all materials, independent of the number of emitters.
 // Changing the number of three.js scene lights would rebuild programs.
@@ -96,9 +97,7 @@ const SKY = `
     return;
   }
 #endif`;
-const MESH_U = `float u = dot( geometryNormal, directLight.direction ) * 0.5 + 0.5;
-  u *= mix( 1.0, niloShadow, ${RECEIVE.toFixed(3)} );
-  u = clamp( u - ( 1.0 - toonAo ) * ${AO_REACH.toFixed(3)}, 0.0, 1.0 );`;
+const MESH_U = rampCoordinate("geometryNormal", "directLight.direction", "niloShadow", "toonAo");
 const PARS = `varying vec3 vViewPosition;
 struct ToonMaterial { vec3 diffuseColor; };
 uniform sampler2D toonRamp;
@@ -110,11 +109,7 @@ float niloShadow = 1.0;
 vec3 toonAlbedo = vec3( 1.0 ), toonF0 = vec3( 0.04 ), toonEnvF0 = vec3( 0.04 );
 float toonM = 0.0, toonR = 1.0, toonAo = 1.0;
 float toonToneSum = 0.0, toonLightSum = 0.0, toonKeyU = 1.0;
-float toonLuma( const in vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
-vec3 toonShade( const in vec3 albedo, const in float u ) {
-  vec4 ramp = texture2D( toonRamp, vec2( u, toonRampRow ) );
-  return max( mix( vec3( toonLuma( albedo ) ), albedo, ramp.a * 2.0 ), vec3( 0.0 ) ) * ramp.rgb;
-}
+${RAMP_SHADE}
 void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
   ${MESH_U}
   float weight = toonLuma( directLight.color );
@@ -318,8 +313,7 @@ void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryP
     // Wrap some sunlight around the terminator without flattening a
     // whole hillside. Only the outdoor ground opts into this response.
     float facing = dot( geometryNormal, directLight.direction );
-    float lit = (0.19 + 0.48 * smoothstep( -0.52, 0.55, facing )
-      + 0.32 * smoothstep( 0.27, 0.40, facing ) + 0.17 * smoothstep( 0.71, 0.88, facing )) * niloShadow;
+${GROUND_WRAP}
   #else
     float lit = smoothstep( -0.55, -0.45, dot( geometryNormal, directLight.direction ) ) * niloShadow;
   #endif
@@ -332,7 +326,7 @@ void RE_IndirectDiffuse_Toon( const in vec3 irradiance, const in vec3 geometryPo
   #ifdef FIELD_RELIEF
     // Sky fill cools the sand and foliage in shadow. Sunlit markings keep
     // their local colour in the direct term.
-    bounce = mix(bounce, vec3(luminance(bounce)), .18);
+${GROUND_BOUNCE}
   #endif
   reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( bounce );
 }

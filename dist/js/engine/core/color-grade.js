@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { LINEAR_LUMA } from "../render/surface-light.js";
 
 // The game-wide colour grade (one look for every map; a map's own mood,
 // fog and mist stay in scene-look.js, applied after it). Without a post pass: three's tone-mapping step is the
@@ -7,7 +8,7 @@ import * as THREE from "three";
 // includes <tonemapping_fragment> takes it, with no extra full-screen pass.
 // The grade is compiled in (three caches programs by their parameters, not
 // the chunk text): install it before the first draw and keep it for the page.
-const LUMA = "vec3(0.2126, 0.7152, 0.0722)";
+const LUMA = `vec3(${LINEAR_LUMA.join(", ")})`;
 const v3 = (a) => `vec3(${a.map((x) => Number(x).toFixed(5)).join(", ")})`;
 let installed = null;
 // No grade given (the editor, tools): ACES alone.

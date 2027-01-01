@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { SKY_RADIANCE, FOG_K, FOG_AMOUNT, FOG_HEIGHT } from "../render/sky-paint.js";
+export { FOG_K, FOG_AMOUNT, FOG_HEIGHT };
 
 // The engine's fog: one model for every material and for the ground marks.
 //
@@ -41,13 +43,7 @@ const sky = {
   sunDir: { x: 0, y: 1, z: 0 }, sunGlow: { r: 0, g: 0, b: 0 }, tint: { r: 1, g: 1, b: 1 },
 };
 const SKY_UNIFORMS = { fogSky: "state", fogHorizon: "horizon", fogZenith: "zenith", fogSunDir: "sunDir", fogSunGlow: "sunGlow", fogTint: "tint" };
-// GLSL: the sky's linear colour in direction `dir` (unit, world).
-export const SKY_COLOUR = `uniform vec4 fogSky;
-uniform vec3 fogHorizon, fogZenith, fogSunDir, fogSunGlow, fogTint;
-vec3 reedlineSky(vec3 dir) {
-  float h = clamp(dir.y / max(fogSky.y, 1e-3), 0.0, 1.0);
-  return mix(fogHorizon, fogZenith, h * h * (3.0 - 2.0 * h)) + fogSunGlow * pow(max(dot(dir, fogSunDir), 0.0), fogSky.z);
-}
+export const SKY_COLOUR = `${SKY_RADIANCE}
 // The fog's colour (output space) toward a point \`toPoint\` from the eye, at fog amount \`amount\`.
 vec3 reedlineFogColour(vec3 fogColour, vec3 toPoint, float amount) {
   if (fogSky.x < 0.5 || amount <= 0.) return fogColour;
@@ -76,23 +72,6 @@ export function setFogSky(air) {
   sky.state.y = rise;
   sky.state.z = glow[1];
 }
-
-export const FOG_K = 2 * Math.sqrt(Math.LN2);
-
-// GLSL: the fog amount 0..1 at a distance already scaled by the height term.
-export const FOG_AMOUNT = `float reedlineFog(float depth, float near, float far, float haze) {
-  float r = max(depth - near, 0.0) * ${FOG_K.toFixed(6)} / max(far - near, 1e-4);
-  return 1.0 - exp(-r * (r + haze));
-}`;
-// Two Gauss points integrate the cubic density exactly inside the ramp.
-// Crossing its edges is approximate. No texture fetch or march per pixel.
-export const FOG_HEIGHT = `float reedlineFogDepth(float depth, float fogRise) {
-  float air = depth * clamp(exp((fogHeight.x - fogRise) * fogHeight.y), fogHeight.z, 2.0);
-  if (fogBasin.z <= 0. || depth <= fogNear) return air;
-  vec2 h = (fogBasin.x - cameraPosition.y - fogRise * vec2(.211325, .788675)) * fogBasin.y;
-  vec2 mist = smoothstep(0., 1., h);
-  return air + (depth - fogNear) * (.5 * fogBasin.z) * (mist.x + mist.y);
-}`;
 
 // The fog amount on the CPU (the same curve), for tests and tools.
 export function fogAmount(depth, near, far, haze = 0) {

@@ -1,10 +1,11 @@
 import * as THREE from "three";
+import { LINEAR_LUMA, lookTint, skyLift } from "../render/surface-light.js";
 import { allowInstanceShader, supportsInstanceShader } from "../render/instance-shader.js";
 import { MIST_CYCLE_SECONDS, mistDensityTexture } from "./mist-density.js";
 
 const materialKey = "|scene-look:";
 const looks = new WeakMap();
-const LUMA = new THREE.Vector3(0.2126, 0.7152, 0.0722);
+const LUMA = new THREE.Vector3(...LINEAR_LUMA);
 const MIST_ALONG = 78, MIST_ACROSS = 48; // repeat distances in world metres
 
 // Shared across the scene's lighting, rig and sky. Keep one live value
@@ -84,27 +85,12 @@ const driftingMist = `
 
 // A map's own grade on top of the tone-mapped output (ACES with the game-wide
 // grade, color-grade.js), in linear light before sRGB encoding.
-const daylight = `
-  float shade = 1.0 - smoothstep(0.0, 0.18, luma);
-  float gain = 1.0 + sceneLookCurve.w * (1.0 - luma);
-  #ifdef TOON_REALISM
-    // The additive sky already fills the darks. Retain the occlusion at
-    // roots and under overhangs, with room for reflected sun on metal.
-    if (animeRealism) { shade *= .21; gain = 1.; }
-  #endif
-  gl_FragColor.rgb = clamp(graded * gain + sceneLookCurve.rgb * shade, 0.0, 1.0);
-`;
+const daylight = skyLift("gl_FragColor.rgb");
 const fragment = (haze, visibleOnly) => `
 #if defined(USE_FOG) && defined(TONE_MAPPING)
 if (sceneLookActive${visibleOnly ? " && gl_FragColor.a > 0.0" : ""}) {
   vec3 rgb = gl_FragColor.rgb;
-  float luma = dot(rgb, vec3(${LUMA.toArray().join(", ")}));
-  float headroom = min(luma, 1.0 - luma);
-  float tone = 2.0 * luma - 1.0;
-  vec3 tint = sceneLookMid + max(-tone, 0.0) * sceneLookShadows + max(tone, 0.0) * sceneLookHighlights;
-  // The hue offsets have zero luminance and are bounded by headroom.
-  // Mixing these colors therefore preserves luminance without channel clipping.
-  vec3 graded = mix(vec3(luma), rgb, sceneLookSaturation) + headroom * tint;
+${lookTint}
   ${haze}
 }
 #endif

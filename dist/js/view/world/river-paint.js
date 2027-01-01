@@ -1,5 +1,5 @@
-import { SHADER_BASICS } from "../../engine/render/shader-basics.js";
-import { CONTACT_CAPACITY, WAKE_CAPACITY } from "./river-wakes.js";
+import { glslValue, SHADER_BASICS } from "../../engine/render/shader-basics.js";
+import { STREAM, CONTACT_CAPACITY, WAKE_CAPACITY } from "../../content/look/paint.js";
 
 // The slope at the waterline and the bank silhouettes are in world metres.
 // The only animated coordinates are the current, capillary ripples and sky.
@@ -27,7 +27,7 @@ vec3 riverReflection(vec3 ray, float reach, vec3 sky) {
   vec2 center = riverLens.zw - riverLens.xy * vViewPosition.xy / vViewPosition.z;
   vec2 offset = riverLens.zw - riverLens.xy * bent.xy / min(-.01,bent.z);
   vec4 clouds = textureLod(riverClouds,offset,0.);
-  vec4 bank = textureLod(riverMirror,mix(center,offset,9. / (9. + reach)),0.);
+  vec4 bank = textureLod(riverMirror,mix(center,offset,${glslValue(STREAM.parallax)} / (${glslValue(STREAM.parallax)} + reach)),0.);
   float coverage = smoothstep(.24,.76,clouds.a);
   vec3 light = sky + clouds.rgb * (coverage / max(.001,clouds.a));
   #ifdef RIVER_LAYER
@@ -116,9 +116,9 @@ float riverAcross(float vertical) {
   return 1. - smoothstep(.06,.74,abs(vertical));
 }
 
-const float riverFullDepth = 1.24;
+const float riverFullDepth = ${glslValue(STREAM.fullDepth)};
 float riverOpacity(float depth, float across) {
-  return mix(mix(.376,.98,smoothstep(0.,riverFullDepth,depth)), .98, across * .69);
+  return mix(mix(${glslValue(STREAM.shallowsAlpha)},${glslValue(STREAM.fullAlpha)},smoothstep(0.,riverFullDepth,depth)), ${glslValue(STREAM.fullAlpha)}, across * .69);
 }
 vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footprint, float sun) {
   float reach = length(vViewPosition);
@@ -133,12 +133,12 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
   // in the actual river's tangent frame, including the 84 m scroll wrap.
   vec2 channel = vRiverUv * uWidth;
   channel.y -= uRiverScroll;
-  vec2 swell = sampleRiver(at * .021 + vec2(-1.,1.) * riverPhase,4.,footprint).rg - .5;
-  vec2 sweep = sampleRiver(channel / vec2(18.,21.) + .023 * swell,10.,footprint).rg - .5;
-  vec2 broad = sampleRiver(at * vec2(.055,.128) + .024 * swell + vec2(1.,-3.) * riverPhase,23.,footprint).rg - .5;
+  vec2 swell = sampleRiver(at * ${glslValue(STREAM.swell)} + vec2(-1.,1.) * riverPhase,4.,footprint).rg - .5;
+  vec2 sweep = sampleRiver(channel / ${glslValue(STREAM.current)} + .023 * swell,10.,footprint).rg - .5;
+  vec2 broad = sampleRiver(at * ${glslValue(STREAM.broad)} + .024 * swell + vec2(1.,-3.) * riverPhase,23.,footprint).rg - .5;
   vec2 cut = sampleRiver(vec2(.147 * at.y, .221 * at.x + .048 * at.y)
                       + vec2(-2.,-5.) * riverPhase + .041 * broad + .03 * swell,43.,footprint).rg - .5;
-  vec2 shortWave = sampleRiver(at * vec2(.19,.42) + .061 * broad + .032 * cut + vec2(4.,-7.) * riverPhase,77.,footprint).rg - .5;
+  vec2 shortWave = sampleRiver(at * ${glslValue(STREAM.shortWave)} + .061 * broad + .032 * cut + vec2(4.,-7.) * riverPhase,77.,footprint).rg - .5;
   float curl = cut.r + .59 * shortWave.r + .57 * cut.g;
   vec3 rings = surfaceRings(at, curl, width);
   float bow = broad.r + .54 * cut.r + .28 * sweep.r + .17 * shortWave.r;
@@ -176,13 +176,13 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
   float shoal = smoothstep(.08, .88,depth);
   float channelDeep = smoothstep(deep - .29,deep + .08,depth) * (1. - ford);
   float pool = smoothstep(.16, .58, .42 + swell.x + .63 * swell.y + .39 * broad.y);
-  vec3 sea = mix(vec3(.012,.192,.294), vec3(.007,.099,.251),pool);
-  vec3 green = mix(vec3(.159,.616,.461),vec3(.017,.395,.393),shoal);
+  vec3 sea = mix(${glslValue(STREAM.deep)}, ${glslValue(STREAM.pool)},pool);
+  vec3 green = mix(${glslValue(STREAM.shallow)},${glslValue(STREAM.shoal)},shoal);
   vec3 water = mix(green,sea,channelDeep);
-  water = mix(water,water * vec3(1.06,.48,.74) + vec3(.083,.014,.095),dusk);
+  water = mix(water,water * ${glslValue(STREAM.duskGain)} + ${glslValue(STREAM.duskLift)},dusk);
   float facets = smoothstep(-.133,-.115,ripple) + smoothstep(.124,.144,ripple);
   water *= .942 + .075 * facets + .112 * swell.r;
-  water *= mix(vec3(.041,.066,.142), vec3(.38,.56,.81) + vec3(.62,.44,.19) * sun, day);
+  water *= mix(${glslValue(STREAM.night)}, ${glslValue(STREAM.shade)} + ${glslValue(STREAM.sun)} * sun, day);
   // Light patches on the stream bed live below the current. They break
   // across the shallows but vanish in the shade or the deep channel.
   if (uRiverDetail) {
@@ -190,20 +190,20 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
     float caustic = sampleRiver(bed * .142 + .026 * broad + .016 * cut,27.,footprint).g;
     float lace = 1. - smoothstep(.009,.036 + .36 * width,abs(caustic - .37));
     float flicker = smoothstep(.0,.19,sweep.r + shortWave.x * .54);
-    water += vec3(.138,.159,.083) * lace * flicker * sun * day * (1. - channelDeep);
+    water += ${glslValue(STREAM.caustic)} * lace * flicker * sun * day * (1. - channelDeep);
   }
-  vec3 color = mix(water,mirrored * vec3(.75,.882,.982),reflection);
+  vec3 color = mix(water,mirrored * ${glslValue(STREAM.mirror)},reflection);
   float alpha = riverOpacity(depth,across);
 
   // A few short, bright strokes on a broad quiet pool, strongest on the
   // line from the sun to the eye. Unresolved facets merge in the distance.
   float forward = max(0.,dot(ray,toward));
-  float path = pow(forward, 19.);
-  float fire = pow(forward, 125.);
-  vec3 pearl = mix(vec3(.87,1.,1.),vec3(1.,.624,.276),dusk);
+  float path = pow(forward, ${glslValue(STREAM.streakPower)});
+  float fire = pow(forward, ${glslValue(STREAM.glintPower)});
+  vec3 pearl = mix(${glslValue(STREAM.pearl)},${glslValue(STREAM.gold)},dusk);
   vec2 bearing = reedSafeNormalize(sight.xz,vec2(0.,1.));
-  float brush = sunStroke(at + .081 * broad,bearing,1.64,width,path);
-  if (uRiverDetail) brush += .81 * sunStroke(at.yx + .059 * cut,bearing.yx,.72,width,path);
+  float brush = sunStroke(at + .081 * broad,bearing,${glslValue(STREAM.largeStroke)},width,path);
+  if (uRiverDetail) brush += .81 * sunStroke(at.yx + .059 * cut,bearing.yx,${glslValue(STREAM.smallStroke)},width,path);
   float shimmer = smoothstep(-.09,.22,swell.x + .48 * broad.r + .32 * sweep.x);
   float streak = brush * (.24 + 1.44 * shimmer) * (1. - .79 * distant);
   float gleam = path * (.126 + 3.17 * brush) + fire * (.23 + .84 * shimmer);
@@ -212,7 +212,7 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
   // Thin broken edges on the true wet side; fords can overlay a broader
   // stream, so a ribbon boundary in open water must never catch a white rim.
   float tide = sin(6.2831853 * (riverPhase * 53. + .19 * swell.r + .32 * broad.y));
-  float swash = .115 + .072 * tide + .116 * broad.r + .064 * curl;
+  float swash = ${glslValue(STREAM.foamRadius)} + .072 * tide + .116 * broad.r + .064 * curl;
   float trace = abs(shore - swash);
   float line = 1. - smoothstep(.012,.052 + width,trace);
   float breakUp = smoothstep(-.125,.22, .87 * cut.r + .69 * broad.g + .37 * shortWave.r);
@@ -224,7 +224,7 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
   #ifdef RIVER_LAYER
     riverSharp = riverSharp || edge > .001 || abs(rings.y) > .001;
   #endif
-  vec3 foamColor = mix(vec3(.022,.063,.148),vec3(.46,.728,.816) + .66 * pearl * sun,day);
+  vec3 foamColor = mix(${glslValue(STREAM.darkFoam)},${glslValue(STREAM.foam)} + .66 * pearl * sun,day);
   color = mix(color,foamColor,edge);
   alpha = mix(alpha,1.,edge);
   return vec4(color,alpha);

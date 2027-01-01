@@ -228,3 +228,29 @@ test("a card lying flat keeps its own material, so every kind of card shares one
   assert.equal(card.material, before);
   assert.equal(own.materials.size, 0);
 });
+
+test("unloading a map releases the placed rig's palette without releasing a shared one", () => {
+  const scene = new THREE.Scene(), root = new THREE.Group();
+  const palettes = [new THREE.Skeleton([new THREE.Bone()]), new THREE.Skeleton([new THREE.Bone()])];
+  const released = [];
+  scene.add(root);
+  for (const skeleton of palettes) {
+    skeleton.computeBoneTexture();
+    skeleton.boneTexture.addEventListener("dispose", () => released.push(skeleton));
+    for (let i = 0; i < 2; i++) {
+      const mesh = new THREE.SkinnedMesh();
+      mesh.bind(skeleton);
+      root.add(mesh);
+    }
+  }
+  const [placed, shared] = palettes;
+  shared.userData = { shared: true };
+  const original = shared.boneTexture;
+  disposeWorld({ scene, renderer: {
+    renderLists: { dispose() {} }, getContext: () => ({ isContextLost: () => true }),
+  } }, { root });
+  assert.deepEqual(released, [placed]);
+  assert.equal(placed.boneTexture, null);
+  assert.equal(shared.boneTexture, original);
+  shared.dispose();
+});

@@ -4,6 +4,7 @@
 // trees and stones by 40 m cell, its water and the dirt of its yards.
 // Positions only change frame: the generator's metre grid (0..N, y south) is
 // the field's centred x / z. Sizes are the generator viewer's (hd2 view3d.js).
+import { FIELD_PALETTE } from "../../look/paint.js";
 import { N, CX, MISSION_R, OOB_R, DPARAMS, PLANETS, sampleH } from "./hd2/gen.js";
 import { hashStr, lerp, makeNoise, smoothstep } from "./hd2/util.js";
 import { waterRadius } from "./hd2/detour.js";
@@ -275,10 +276,7 @@ export function dirt(f, map, tasks=[]) {
   const layers = f.terrain.surfaces = { rock: "tile_gravel_road", bank: "tile_riverbank",
     yard: "tile_dirt_path", trail: "tile_dirt_road" };
   // Sampled sRGB colours belong to the map. Keep them in its portable data.
-  if (map.planet === "temperate") layers.palette = {
-    meadow: "#429f58", sunlight: "#c8f46e", stone: "#acc6b1",
-    earth: "#ffcb6e", grit: "#c8883d", // ELF 11, 37
-  };
+  if (map.planet === "temperate") layers.palette = { ...FIELD_PALETTE };
   groundZones(f, map);
   // The route solver guarantees passage but cannot know where people
   // usually walk. Keep the meadow intact, including the squad's drop zone.

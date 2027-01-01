@@ -228,6 +228,15 @@ function streamRows(source) {
   return replace(source, upload, upload.replace("image.height", "texture.userData.streamRows ?? image.height"));
 }
 
+// A warmup keeps its linked program but drops the one-use material.
+// Shader stages are keyed by code. Looking them up for a material should
+// not retain the material and all the textures reachable via its uniforms.
+// Explicit material disposal still releases its stages and programs.
+function weakMaterialKeys(source) {
+  source = replace(source, "this.materialCache = new Map();", "this.materialCache = new WeakMap();");
+  return replace(source, "this.materialCache.clear();", "this.materialCache = new WeakMap();");
+}
+
 export const threeWebGL = {
   name: "three-webgl",
   setup(context) {
@@ -237,7 +246,7 @@ export const threeWebGL = {
       // Releasing thousands of meshes and programs individually otherwise
       // walks the full binding table once for every one of them.
       const init = "bindingStates = new WebGLBindingStates( _gl, attributes );";
-      const module = replace(source, init, init + "\n\t\t\t_this.releaseVertexArrays = bindingStates.dispose;");
+      const module = replace(weakMaterialKeys(source), init, init + "\n\t\t\t_this.releaseVertexArrays = bindingStates.dispose;");
       return { contents: watchReselect(programFallback(twoSidedTransparency(screenProgramTargets(splitShadowMaterials(reuseUniformStorage(streamRows(module))))))), resolveDir: dirname(path), loader: "js" };
     });
     context.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }, async ({ path }) => {

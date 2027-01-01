@@ -16,3 +16,31 @@ export const LOOKS = [
       haze: { color: "#a06f45", wind: [0.58, 0.98], opacity: 0.55, light: 2.8 } },
     terrain: { color: "#a39468", under: "#7a6c4a", tile: "tile_sandy_road", leaf: "#8f9450", pine: "#646a36" } } },
 ];
+
+// The same field lighting can be applied to a different terrain. Only
+// the mist height depends on the ground's lower inland percentile.
+export function fieldSky(look, planet, seed, pal, low) {
+  const { sceneLook } = look;
+  const weather = (Math.imul(seed, 0x9e3779b1) >>> 0) / 4294967296;
+  const dry = planet === "desert", warm = dry || (planet === "temperate" && weather > .68);
+  const cloud = !warm && (planet === "frozen" || weather > .4);
+  // Keep the horizon cool behind the field, including under warm light.
+  // setSunHour warms shallow rays again. A high sun keeps white materials
+  // readable, and leaves the warm accent for the edges of the clouds.
+  // ELF 22 window and 37 sky. A low mist leaves the first foothills visible.
+  const fog = dry ? "#e8c9a0" : cloud ? "#b9e2f6" : "#a2eaff";
+  const light = dry ? "#fff2dc" : cloud ? "#f8fbff" : "#fffbf3";
+  return { ...look, sky: dry || planet === "frozen" ? pal.sky : cloud ? "#89d8f7" : "#28d6fc", fog, sun: light, ambient: "#b8d8e0",
+    sunOffset: warm ? [48, 64, -76] : cloud ? [-48, 78, -70] : [-76, 93, 38],
+    cloudShadow: { ...look.cloudShadow, scale: 429, spread: 1610, cover: dry ? .16 : cloud ? .48 : .29,
+      strength: cloud ? .25 : .21, soft: .17, height: 125, reach: 1280, rim: 21, bend: .16,
+      light: dry ? "#fff2dc" : "#ffffff", shade: "#88cdf9" },
+    sceneLook: { ...sceneLook, shadows: "#95b7d0", highlights: light, saturation: 1,
+      air: { fog: cloud ? [25, 258] : warm ? [24, 308] : [22, 296], heightFog: [0, .021, .45],
+        mist: [low + (cloud ? 5.5 : 3.8), 6, dry ? .24 : cloud ? 1 : .92],
+        sky: { rise: cloud ? .55 : .49, deepen: cloud ? .84 : .94, glow: [.32, 7], tint: [.41, .85, 1] } },
+      light: { sky: cloud ? "#c1e4ff" : "#a7cfff", bounce: dry ? "#7a6c4a" : "#e1e3f6",
+        strength: cloud ? .66 : .64, sun: cloud ? 1.01 : 1.055, lift: .016, contrast: cloud ? .18 : .21,
+        rigHighlights: cloud ? .76 : .92 },
+      haze: { color: sceneLook.haze.color, opacity: 0, depth: [0, 1], edge: 0 } } };
+}

@@ -1,137 +1,19 @@
 import * as THREE from "three";
-import { random } from "../../engine/lib/math/scalar.js";
+import { SPROUT_TURN, drawSprays, SPRAY_SIZE, SPRAY_TILES as tiles } from "./meadow-sheet.js";
 import { canvasTexture } from "../../engine/world/materials.js";
 import { cloudField } from "../../engine/render/cloud-field.js";
-import { SPRAY_PAINT, FLOWER_PAINT, MEADOW_LIGHT } from "./gouache.js";
+import { SPRAY_PAINT, FLOWER_PAINT, sprayLeaf, SPRAY_SWEEP, SPRAY_TILE } from "./gouache.js";
+import { MEADOW_LIGHT } from "./field-surfaces.js";
 import { animeRealism, gouache, PAINT_STYLE } from "../../engine/core/scene-look.js";
 
-// Match the turn between planted leaves when rebuilding their arch in GLSL.
-export const SPROUT_TURN = 2.4;
-
-// One cutout for both styles. R is the fold, G the petals, B the pollen.
-// The first six tiles hold the original fans and daisy heads. The next
-// six are swept grass, small wildflowers, and pale seeds in the grass.
-// The last pair holds overlapping rounded leaves at the feet of trees.
-const tiles = 14;
 let meadow;
 function meadowSheet() {
   if (meadow || !globalThis.document) return meadow;
-  const rng = random(8317);
-  meadow = canvasTexture(128 * tiles, 128, g => {
-    g.scale(128, 128);
-    function flower(x, y, r, tilt, count) {
-      g.save(); g.translate(x, y); g.scale(r, r * tilt);
-      for (let j = 0; j < count; j++) {
-        g.rotate(Math.PI * 2 / count);
-        const length = .32 + .1 * rng(), width = (1.68 + .46 * rng()) / count;
-        const fold = g.createLinearGradient(-width,0,width,0);
-        fold.addColorStop(0,"#81ff00"); fold.addColorStop(.56,j % 3 ? "#ffff00" : "#bcff00"); fold.addColorStop(1,"#caff00");
-        g.fillStyle = fold;
-        g.beginPath(); g.ellipse(0, -.53, width, length, .16 * rng() - .08, 0, Math.PI*2); g.fill();
-      }
-      const pollen = g.createRadialGradient(-.09,-.1,0, 0,0,.35);
-      pollen.addColorStop(0,"#ffff9c"); pollen.addColorStop(.72,"#ffffff"); pollen.addColorStop(1,"#92ffff");
-      g.fillStyle = pollen; g.beginPath(); g.arc(0, 0, .35, 0, Math.PI*2); g.fill();
-      g.restore();
-    }
-    for (let tile = 0; tile < 4; tile++) {
-      const flowers = tile >= 2, lean = tile % 2 ? -.16 : .18;
-      // Several thin blades fan out from each heel, leaving windows between roots.
-      for (let i = 0; i < 26; i++) {
-        const x = .13 + .74 * ((Math.floor(i/3) * .618 + .19) % 1) + .06 * (rng() - .5);
-        const h = (.42 + .55 * rng()) * (flowers ? .8 : 1) * (i < 18 ? 1 : .62);
-        const w = .012 + .018 * rng(), arc = lean * h + .55 * (rng() - .5);
-        const tip = Math.min(.985, Math.max(.015, x + arc)), bend = x - arc * (i % 3 ? .15 : .39);
-        const light = 70 + Math.round(104 * rng());
-        for (const side of [-1,1]) {
-          g.fillStyle = `rgb(${light + (side > 0 ? 56 : 0)},0,0)`;
-          g.beginPath(); g.moveTo(x, 1);
-          g.quadraticCurveTo(bend, 1 - h * .58, tip, 1 - h);
-          g.quadraticCurveTo(bend + side*w, 1 - h * .58, x + side*w*.83, 1);
-          g.fill();
-        }
-      }
-      if (flowers) for (let k = 0; k < (tile === 2 ? 2 : 3); k++) {
-        const x = .19 + k * (tile === 2 ? .41 : .25) + rng() * .13, y = .096 + rng() * .24;
-        g.strokeStyle = "#a10000"; g.lineWidth = .019;
-        g.beginPath(); g.moveTo(.37 + .23*k, 1);
-        g.quadraticCurveTo(x - lean, .43, x, y); g.stroke();
-        flower(x, y, (tile === 2 ? .08 : .041) + .02*rng(), .59 + .31*rng(), tile === 2 ? 11 : 6);
-      }
-      g.translate(1, 0);
-    }
-    flower(.5, .5, .49, 1, 14);
-    flower(1.5, .5, .49, 1, 17);
-    g.translate(2,0);
-    for (let i = 0; i < 6; ++i) {
-      sweptGrass(g, i, rng, flower);
-      g.translate(1,0);
-    }
-    for (let i = 0; i < 2; ++i) {
-      shrubLeaves(g, rng);
-      g.translate(1,0);
-    }
-  });
+  meadow = canvasTexture(SPRAY_SIZE * tiles, SPRAY_SIZE, drawSprays);
   meadow.colorSpace = THREE.NoColorSpace;
   meadow.anisotropy = 1;
   meadow.userData.shared = true;
   return meadow;
-}
-
-function shrubLeaves(g, rng) {
-  // Preserve the dark edges between overlapping sprays at close range.
-  g.save();
-  g.lineWidth = .012;
-  g.strokeStyle = "#180000";
-  for (let j = 0; j < 8; j++) {
-    const angle = j * SPROUT_TURN, d = j === 7 ? 0 : .22 + .037 * rng();
-    const x = .5 + d * Math.cos(angle), y = .5 + d * Math.sin(angle);
-    const scale = .165 + .054 * rng(), lobes = 7 + j % 3;
-    const tint = Math.round(62 + 153 * rng() + j * 4);
-    g.fillStyle = "rgb(" + tint + ",0,0)";
-    g.beginPath();
-    for (let k = 0; k < lobes * 2; k++) {
-      const a = angle + Math.PI * k / lobes, r = scale * (k % 2 ? .84 : 1.02);
-      g.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
-    }
-    g.closePath(); g.stroke(); g.fill();
-  }
-  g.restore();
-}
-
-function sweptGrass(g, tile, rng, flower) {
-  // A low skirt and overlapping clumps that break into single points.
-  // Lean neighbouring leaves together, leaving notches between clumps.
-  const lean = tile % 2 ? -.114 : .124;
-  const dotted = tile >= 4, blooming = !dotted && tile >= 2;
-  const tip = (x, h) => Math.min(.982, Math.max(.018, x + h * lean));
-  for (let group = 0; group < 6; group++) {
-    const root = .12 + .151 * group, reach = (.63 + .31 * rng()) * (blooming ? .8 : 1);
-    const bend = lean * (.34 + .82 * rng());
-    for (let i = 0; i < 5; ++i) {
-      const x = root + .182 * (rng() - .5);
-      const h = reach * (i < 2 ? .95 + .082 * rng() : .38 + .57 * rng());
-      const w = .026 + .017 * rng(), shoulder = x + .27 * bend * h;
-      const end = tip(x + (x - root) * .4 + .073 * (rng() - .5), h);
-      const ink = Math.round(73 + 114 * rng());
-      g.fillStyle = "rgb(" + ink + ",0,0)";
-      g.beginPath();
-      const heel = 1. - (i > 1 ? .06 : .14) * rng();
-      g.moveTo(Math.max(.013,x-.22*w), heel);
-      g.quadraticCurveTo(shoulder - w,1 - h * .66,end,1 - h);
-      g.quadraticCurveTo(shoulder + .89 * w,1 - h * .55,Math.min(.987,x+.22*w),heel);
-      g.fill();
-    }
-  }
-  const n = blooming ? (tile === 2 ? 3 : 4) : dotted ? (tile === 4 ? 1 : 3) : 0;
-  for (let i = 0; i < n; ++i) {
-    const x = .16 + .64 * (i + rng() * .6) / n;
-    const y = .075 + .32 * rng(), end = tip(x, 1 - y);
-    g.strokeStyle = "#a50000"; g.lineWidth = .011;
-    g.beginPath(); g.moveTo(x,1); g.quadraticCurveTo(x,.53,end,y); g.stroke();
-    const r = dotted ? .014 + .012 * rng() : .029 + .032 * rng();
-    flower(end,y,r,.66+.31*rng(),dotted ? 5 : 8);
-  }
 }
 
 // Eight rooted sprays in the same 16 triangles. LOD drops whole sprays.
@@ -158,9 +40,7 @@ export function meadowBlades(material) {
         if (animeRealism || gouache) {
           vec3 patchAt = (modelMatrix * instanceMatrix[3]).xyz;
           float seed = fract(dot(grassBladeRoot, vec2(2.73,1.96)) + instanceMatrix[0].x + .47 * floor(abs(grassSpray.w)));
-          // Long drifts of colour with open stretches of meadow between them.
-          float curl = sin(dot(patchAt.xz,vec2(-.16,.27)));
-          float band = sin(dot(patchAt.xz,vec2(.38,.14)) + 1.07 * curl) + .67 * curl;
+${SPRAY_SWEEP}
           grassWind = grassFront(patchAt.xz, curl, seed, abs(grassSpray.w) < 1. ? .39 : 0.);
           float dist = length(patchAt - cameraPosition);
           if (abs(grassSpray.w) >= 1.) {
@@ -169,15 +49,7 @@ export function meadowBlades(material) {
             // grass-bend folds the whole fan out over the last 28 m.
             float spread = 1. - .18 * smoothstep(12., 30., dist);
             bool turf = abs(grassSpray.w) > 2.5;
-            float cover = gouache ? .39 * smoothstep(.64,1.32,abs(band)) : .35 * smoothstep(.72,1.34,abs(band));
-            float flower = turf ? 0. : step(1. - cover, seed);
-            float tile = 2. * flower + step(.5, fract(seed * 7.13));
-            float tint = tile < 2.5 ? 2. : band > 0. ? 1. : 3.;
-            if (gouache && flower > .5) tint = petalFamily(band, curl, fract(seed * 7.13));
-            if (gouache) {
-              float dotted = (1. - flower) * step(.85,fract(14.34 * seed + .43 * curl));
-              tile += 6. + 4. * dotted;
-            }
+${SPRAY_TILE}
             vSpray = vec3((tile + .5 + sign(grassSpray.w) * .494) / ${tiles}., tip, tint);
             // Move some of the outer leaves to the fringe as short turf.
             // Keep their roots closer on slopes where the ground falls away.
@@ -298,10 +170,7 @@ export function meadowBlades(material) {
         vec4 ink = texture2D(meadowSheet, vSpray.xy);
         if (ink.a < .38) discard;
         if (gouache && vSpray.z > 4.5) {
-          float wash = diffuseColor.r + .22 * diffuseColor.b + .17 * diffuseColor.g + .36 * ink.r;
-          vec3 dark = mix(vec3(.021,.064,.066),vec3(.057,.134,.061),smoothstep(.31,.54,wash));
-          vec3 light = mix(vec3(.147,.249,.051),vec3(.304,.392,.105),smoothstep(.78,1.1,wash));
-          diffuseColor.rgb = mix(dark,light,smoothstep(.573,.639,wash)) * (.63 + .46 * ink.r);
+${sprayLeaf("diffuseColor")}
         } else if (gouache) {
           diffuseColor.rgb = flowerPaint(diffuseColor.rgb, ink.rgb, vSpray.z);
         } else {

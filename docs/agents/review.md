@@ -19,6 +19,51 @@
 2. 원인을 고치거나 원문과 같은 조건에서 반증한다. 원래 실패와 이웃 사례를 다시 확인한 뒤에만 **통과**로 바꾼다. 재현이 안 되면 조건과 한계를 남긴다.
 3. 재개·인계 때는 미결 항목부터 연다. 빌드나 촬영 조건이 바뀌면 영향받은 판정을 다시 연다. 요청한 범위가 충족된 빌드만 승인 범위에서 공개한다. 배포 성공과 공개 주소에서 실제 동작 확인은 따로 적는다.
 
+## 2027-01-01 과슈와 물을 분리한 뒤 같은 교전을 재현할 때
+
+자료는 작업 공간의 `field-review/river-turn-2026-12-31/`, 이식 범위와 판본은 [교전·화면 검증](../porting/paint-proof.md)에 있다. 판본명은 이 폴더 안에서만 쓴다.
+
+- “현재 최적화로 얻은 성능과 비주얼을 모두 유지” → `2396b27`의 일반 빌드와 최종판을 같은 기기에서 순서를 바꾸며 재측정하고 개발판의 고정 시각도 대조했다. `port/willow-values.log`에서 강둑과 여울의 셰이더 원문은 각 1,020건, 유니폼 연결은 각 3,590건 모두 같았다. 이식용 변환기는 게임에 싣지 않는다.
+
+### 이식 중 다시 연 조건
+
+- `port/fresh.log`의 `ReferenceError: SPROUT_TURN is not defined`와 `port/unit2.log`의 `ReferenceError: geometry is not defined` → 풀을 배치하는 공통 상수와 물가의 바닥 메시를 읽는 대상을 복구했다. `port/unit3.log` 17개 및 현재 일반판의 풀과 강물, 물레방아 예열을 다시 확인했다.
+- `port/arm10.log`의 `Anonymous member name used for global variable or other anonymous member`와 `port/rebuild-march.log`의 `syntax error, unexpected DOT, expecting RIGHT_PAREN` → 매크로가 함수의 매개변수까지 치환했다. 버텍스 블록과 이름이 겹치지 않게 분리했다. `port/compile-published.log`에서 양쪽 단계와 SPIR-V를 재검증했다.
+- `port/arm20.log`의 `invalid value 'metal2.2' in '-std=metal2.2'` → macOS 도구의 `macos-metal2.2`로 컴파일하고 Swift에서 실행했다. `port/hop.log`의 `DIFF slots stone.frag-original.json`은 바위에서 쓰지 않는 색 입력이 HLSL을 거치며 사라진 경우다. 양쪽에서 그 입력을 없애고 `port/publish-hop.log`에서 슬롯과 데이터 배치를 재대조했다. 네 장면의 직접 변환과 왕복 변환에서 최대 차이는 3이다.
+- `port/self03.log`의 `Nonexistent function 'new' in base 'GDScript'`, `port/self-arm07.log`의 `Expected new line after`, `port/field-gd.log`의 `Cannot infer the type of "layer" variable` → 가져오는 스크립트, 생성 코드와 명시적 타입을 바로잡았다. `port/gd10.log`의 `Redefinition of 'heat'`, `port/gd11.log`의 `'leaves' cannot be used within the 'vertex' processor function` → 정점용 이름과 보간값을 구분했다. `port/published/`와 `port/plus-published/`에서 재질을 전부 연결하고 두 렌더러와 드라이버 조합별로 각각 여덟 장을 저장했다.
+- `port/drop17.log`의 `WARNING: 4 ObjectDB instances were leaked at exit`와 `ERROR: 1 RID allocations` → 내보낼 때 장면에 붙지 않은 자식 노드가 생겼다. 카메라와 주광원 등을 준비 시점에 생성한다. `port/droppublished.log`에서 다른 경로로 옮긴 Godot 폴더만 넣고 내보냈다. `port/pack-published.log`에서 소스 없이 실행한 16장 모두 원본과 같았다. `port/turn1.log`의 `sandbox_extension_issue_file_to_process failed`는 SDK의 실제 경로로 실행한 `port/ripples-published/frame.log` 등에서 다시 발생하지 않았다.
+- `port/back.log`의 `[REEDLINE LATE SHADER]`와 `port/back4.log`의 `VALIDATE_STATUS false` 및 `draw / 1282` → 실행 중 새 프로그램을 주입해 계측한 기록이다. 진단에 쓰는 속성을 VAO가 만들어지기 전부터 준비하고 위치 충돌을 없앴다. `port/final-water.log`와 `elms/proof-{bank,wade}-45/result.json`에서 여덟 시점씩 원래 셰이더, 단독 교체, 동시 교체와 복원을 대조했다. 반사·구름·물빛·깊이 결과 네 장의 차이는 0이다. 실시간 게임의 프로그램 생성은 별도로 확인했다.
+- `port/dawn2.log`의 바위와 수목 대조에서 3단계 초과가 180,065개와 260,976개였다. 입사광과 반구광, 표면용 툰 음영과 안개를 게임과 공유했다. `elms/dawn5-6680.json`의 `The captured frame could not be replayed`처럼 원본을 다시 그렸을 때부터 달랐던 장면은 제외했다. `port/knot.log`의 개발판 두 장면을 거쳐 `port/braid-final.log`의 일반판에서는 원래 명령과 복원에서 RGB 차이가 모두 0이다. 12개 프로그램을 함께 바꾼 결과는 최대 1이다.
+- `port/isolate.log`의 `no actors hidden`은 진단에서 인물을 찾지 못한 경우다. 대상 선택을 고쳐 `port/isolate2.log`와 `port/eye.log`에서 인물을 숨긴 환경을 다시 대조했다. `port/elms-eye-check.log`의 `3744 !== NaN`은 비교 도구에 가로·세로 입력을 주지 않은 경우다. `port/elms-eyes.log`와 `elms/surf-crowd-{bank,wade}-45.json`에서 3744×1890의 이식 전후 16쌍을 재확인했다.
+- `input/crowd-wade-45.log`의 `pose order 13,crowd,272,crowd,1904` → 최적화 전후의 인물 묶음이 달라서 드로 순서로 관절을 맞출 수 없었다. `port/actor.log`의 강둑 220프레임에서 적 14명의 관절은 같았고 한 명의 눈꺼풀 값이 0.1684와 0.085였다. 눈을 뜬 상태로 다시 그리자 8단계 초과 픽셀이 225 → 11개였다. `port/poses.log`에서는 위치와 관절 이름을 대조해 묶기 전에 같은 자세를 넣었다. 강둑과 여울 모두 총 16쌍에서 카메라·병력·드로·삼각형·시각이 일치했고 8단계 초과는 장당 최대 15개였다. 이때 고정한 자세와 눈은 성능 검사에 쓰지 않았다.
+- `linen/before.log`의 `meadow shade follows the planted grid without locking terrain detail or touching gate marks`와 `unloading a map releases the placed rig's palette without releasing a shared one` 실패 → 풀을 걷어 낸 지면이 원래 마스크 참조를 보관하게 하고 배치마다 생긴 골격은 한 번만 해제했다. `linen/after.log`와 `elms/repeat-memory.log`에서 6회 출격의 텍스처 수는 1,960개로 유지됐다. 이모트 휠 파기 경로도 복구했다. `elms/keys.log`에서 다시 출격해 한 번씩 열고 닫았다. 둘째부터 여섯째 복귀 사이 DOM 노드는 5,553 → 5,557개였다. 모든 누수가 사라졌다고 판단하지 않는다.
+- `port/pose-ported.log`에서 첫 그림의 가장 큰 채널 차이가 114였다. `port/same-pose.log`에서 같은 캐시 변경 전 판본을 두 번 실행해도 114였다. 입 주변을 확대해 보고 웃는 정도를 포함한 얼굴 변형값도 맞췄다. `port/all-morph.log`에서 얼굴을 중립으로 두면 16쌍 중 15쌍이 같았다. `port/hold-expressions.log`에서 실제 표정까지 맞춘 분리 전과 캐시 변경 전 판본은 16쌍 전체에서 6픽셀, 최대 1단계 차이였다.
+- `port/sheet-pilot/missing.log`의 `Invalid access to property or key 'mesh/device/water.vert'`와 `Desired set (0) not used by shader` → 본래 Godot 예제의 정적 자원에는 반영과 물빛용 두 패스만 들어간다. 검사용 전체 수면은 묶음의 `mesh/device/water.vert`와 `water.frag`를 직접 열도록 고쳤다. `port/device2.log`에서 두 드라이버가 입력을 읽었다. WebGL로 다시 가져올 때의 임시 버퍼를 RGBA32F로 지정하고 같은 경로로 원래 그림도 다시 넣어 대조했다.
+- `port/sheet-fire.log`의 `inspection changed the original` → 수면 입력을 조사하던 프레임 자체에서 2픽셀이 최대 2단계, 두 번째 시도인 `port/sheet-firing.log`에서는 2픽셀이 최대 6단계 달라져 둘 다 뺐다. 입력과 그림자를 수집하는 그리기는 따로 실행하고, 수면 출력도 프레임을 재생하기 전에 올렸다. `port/sheet-flash.log`에서 연사 프레임의 원본 재생과 복원, 중간 텍스처를 원래 값으로 다시 올린 화면의 차이가 0이었다. 한글 경로에 복사한 묶음에서 Godot으로 두 장면을 다시 그려 `port/round-c-{reload,fire}-{metal,vulkan}.log`로 출력 해시를 대조했다.
+- `port/sheet-ground1/missing/metal.log`의 `Invalid access to property or key 'mesh/device/ground.vert'`와 `Desired set (0) not used by shader` → 지면과 하늘의 메시용 셰이더가 표본의 내장 자원에 없었다. `land.gd`가 실제 `mesh/device/` 파일을 읽도록 고쳤다. `port/terrain-check.log`의 두 드라이버에서 모두 `Ready true`였다.
+- `port/sheet-ground2/log.json`에서 지면만 Godot으로 바꾼 한 프레임의 `bad: 20081`은 일반판과 3단계 넘게 다른 픽셀 수다. `port/sheet-ground3/metal.log`의 `Invalid access to property or key 'anisotropy'`는 새 샘플러를 필터 정보가 없는 옛 입력으로 돌린 시도다. 두 조합은 기준 화면에서 뺐다. GPU에서 텍스처별 설정까지 읽어 자갈·모래 타일과 붓결 지도 모두에 이방성 4배를 적용했다. `port/terrain-levels.log`, `port/terrain-levels-far.log`에서 같은 프레임을 다시 그리면 세 설정에 따라 20,085 → 14,046 → 203픽셀과 23,132 → 19,013 → 208픽셀로 줄었다. 원본과 최대 19, 20단계의 차이가 남아 타 엔진 출력까지 픽셀 일치로 판정하지 않는다. `port/land-records.log`에서 복사한 묶음의 네 장면을 두 드라이버로 검증했다.
+
+### 참조 수명과 일반판의 프레임
+
+- `elms/ink-identity.log`에서 같은 UUID를 가진 다른 원본을 불렀을 때 외곽선이 앞선 기하의 x = -0.5에 남았다. 원본의 객체 수명 안에서만 외곽선을 공유하고 셰이더용 재질도 약한 참조로 묶었다. `willow/ink-identity.log`에서 x = 3.5를 포함한 5건 통과. `port/retention-metrics.json`에서 2회차와 6회차 사이에 남은 새 외곽선 버퍼 8,128,836바이트가 0으로 줄었다. `willow/raids18.log`의 JS 힙은 시작과 끝 사이에 증가했다. 물리 객체 등 다른 잔류가 없다고 판정하지 않는다.
+- `port/rowan-tests.log`의 `ERR_UNKNOWN_FILE_EXTENSION` → PNG를 가져오는 테스트를 등록기 없이 실행한 결과를 무효화했다. `node --import ./tools/tests/register-assets.mjs --test`로 재검한 `port/rowan-assets.log`에서 31건, `port/final-map-test.log`에서 이식 도구 5건이 통과했다.
+- `port/hold-expressions.log`에서 표정을 고정해 얻은 결과는 캐시 변경 전 빌드의 값이다. `paint-kit/references/bindings/poses.json`에서 분리 전과 현재 빌드에 같은 자세·표정·카메라를 적용한 16쌍 중 15쌍 완전 일치, 나머지 4픽셀에서 1단계 차이였다. 일반판의 `port/rowan-braid.log`와 `rowan/braid-*.json`에서 재장전·연사 중 수면만 교체하면 차이가 없고 12개 프로그램을 함께 교체하면 각각 6·4픽셀에서 1단계 차이가 있었다.
+- `paint-kit/references/bindings/passes.json`에서 두 패스를 함께 교체한 한 장에 차이 14픽셀이 나왔다. 네 중간 버퍼는 일치했다. `paint-kit/references/bindings/impact.json`에서 강둑 160의 차이는 원래 프로그램에서도 생겼고 사탕이 튀는 두 그리기를 빼면 두 조건 각 32회 모두 사라졌다. 여울 265에서는 효과를 켠 채로도 그 차이를 다시 만들지 못해 **원인 미확인**이다.
+- `paint-kit/references/river-device/fire/`의 연사 화면은 수면을 Godot으로 바꿨을 때 3픽셀에서 3단계 초과, 최대 21단계 달랐다. 게임 자체를 같은 부동소수점 버퍼로 왕복해도 해당 위치와 차이가 같았고 같은 버퍼를 쓴 두 렌더러끼리 비교하면 최대 1단계였다. 지면·하늘은 재검한 두 시점에서도 최대 18·19단계 차이가 남았다. `port/rowan-test1-*.log`에서 4장면, 드라이버 2종의 재실행으로 저장 결과를 확인했다. **타 엔진에서 게임 전체와 픽셀 단위 일치는 미확인**이다.
+
+### 다른 지도와 이식 묶음
+
+- `port/upstream.log`의 `sprays.rgba8 differ` → 지도용 필터가 기존 홀수 크기 미술 아틀라스까지 바꿨다. 영역 끝까지 읽는 처리의 범위를 지형 마스크에 한정했다. `port/upstream2.log`와 `port/channel-dual.log`에서 기본 지도 텍스처와 메시 셰이더, 두 지도의 재생성을 대조했다. `port/pck-check.log`에서 격리한 PCK의 32장이 원본과 같았다.
+- `port/map-verified.log`의 `bend/README.md` 차이는 지형 주입 설명을 더한 새 문서였다. `port/live-host-result.log`에서 실행 파일은 이전 표본과, 문서는 현행 원본과 대조했고 압축을 풀어 다시 만든 두 지도는 각각 배포용 자료와 바이트까지 같았다. `port/two-repeat.log`에서 미술값을 바꾼 두 버전의 도구와 고정 입력 구조도 달라졌으므로, 도구는 현행 소스와 대조하고 `port/regenerate-autumn.log`에서 변경된 미술값을 다시 렌더링했다. 수면·재질표와 갤러리의 미술값 표본 일치.
+- `port/published/field-metal-field-vk.json`과 `port/plus-published/field-metal-field-vk.json`에 드라이버 사이의 최대 차이 12·25가 있었다. `port/upstream2-retest/`의 Mobile 낮 그림과 `port/forward-runs.log`의 Forward+ 두 드라이버 8장씩을 변경 전후 각각 세 번 다시 그렸다. 같은 드라이버 내에서는 모두 일치했다. `port/last-motion.log`의 108시점도 입력 변경 전후 일치. 처음의 일시적인 차이는 **원인 미확인**이다.
+- `port/review-rows.log`의 폭 비교가 세로 스크롤 막대가 차지하는 15px을 넘침으로 오인했다. 실제 문서 안쪽 폭을 쓰고 `port/scope-again.log`에서 재확인했다. 새 지도 추가 후 `port/book-layout.log`의 60쌍과 두 지도 링크, 320~1440px 화면, 확대 및 픽셀 비교 통과.
+
+### 웹판 성능 판정 보류
+
+- “타엔진 이식 감안해서 작업하라는 소리” → 우선순위는 웹판의 물가 이동 사격이다. 외부 실행은 별도 도구로 이미 확인한 범위에 한정했다. 웹판 성능과 외부 예제의 FPS를 서로 비교하지 않는다.
+- `port/queue-main.log`에서 피격 효과의 캔버스 통합은 제한 해제에서 나아졌지만 60Hz에서 25ms 이상인 프레임이 46회에서 81회로 늘었다. 제출 시점을 바꾼 두 후보도 안정적으로 이득이 나지 않아 세 변경 모두 제외했다. `paint-kit/references/fights/traces.json`의 긴 간격 중 일부에서 브라우저 대기와 창 합성이 겹쳤다. 근본 원인은 미확인이다.
+- `paint-kit/references/fights/web-pair.json`과 `port/held-pair.json`의 3420×2214 제한 해제 두 회차는 분리 전 71.81 FPS, 현재 69.29 FPS, p99 30.6 → 35.8 ms다. 25ms 이상은 양쪽 45회다. 첫 회차의 분리 전과 최종판을 역순으로 한 번 더 실행했으며, 중단된 다음 판은 뺐다. 먼저 통과한 `2396b27`의 64판과 이 결과를 합치지 않는다. **수정 필요**. 현재판의 성능 유지와 이식 분리 후 전체 검사는 미완료다. 새 비교를 재개하면 같은 물가에서 조준을 풀고 옆으로 피하며 재장전할 때 긴 간격이 늘어나는 원인부터 확인한다.
+
 ## 2027-01-01 강에서 움직이며 재장전할 때
 
 원자료는 작업 공간의 `field-review/river-turn-2026-12-31/`에 있다. [강가 이동 사격과 과슈 렌더링](../level-design/river-fight.md)에 판본·측정 조건과 시간 분포를 남겼다.

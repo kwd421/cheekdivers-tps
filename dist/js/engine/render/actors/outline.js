@@ -63,9 +63,17 @@ function isRigidSkin(geometry) {
 // by construction). Enemy body pieces run 20-57k vertices; the silhouette a
 // 1.6 px line needs survives at a fraction of that. One copy per geometry
 // (enemies share theirs).
-const hullCache = new Map();
+// A merged prop can be rebuilt on each deployment. Its hull should live
+// as long as the source, including for shared models and repeat pickups.
+// Warmups can also generate the same UUID for distinct source buffers.
+const hulls = new WeakMap();
+function hullsOf(geometry) {
+  let store = hulls.get(geometry);
+  if (!store) hulls.set(geometry, store = new Map());
+  return store;
+}
 function hullGeometry(geometry, cell) {
-  const key = geometry.uuid + ":" + cell.toFixed(5);
+  const hullCache = hullsOf(geometry), key = cell.toFixed(5);
   if (hullCache.has(key)) return hullCache.get(key);
   const pos = geometry.attributes.position, normal = geometry.attributes.normal, index = geometry.index,
     // Rigid-skinned merges (one bone per vertex) cluster per bone and keep it.
@@ -112,7 +120,7 @@ function hullGeometry(geometry, cell) {
 // each piece's own hull, placed as the piece was: one cluster grid across
 // crossing pieces (Allet's visor cage bars) welded them and thinned the line.
 function partsHull(geometry, cell) {
-  const key = geometry.uuid + ":parts:" + cell.toFixed(5);
+  const hullCache = hullsOf(geometry), key = "parts:" + cell.toFixed(5);
   if (hullCache.has(key)) return hullCache.get(key);
   const partColors = geometry.userData.parts.every(({ geometry: piece }) => piece.userData.outlineColor?.isColor);
   const turn = new THREE.Matrix3(), hulls = geometry.userData.parts.map(({ geometry: piece, matrix }) => {

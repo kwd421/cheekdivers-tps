@@ -2,14 +2,15 @@ import * as THREE from "three";
 import { animeRealism, gouache } from "../../engine/core/scene-look.js";
 import { fogSkyUniforms, SKY_COLOUR } from "../../engine/core/fog.js";
 import { cloudShadowUniforms, cloudSkyUniforms, CLOUD_SKY_GLSL } from "../../engine/render/cloud-shadow.js";
+import { RIVER_PASSES } from "../../content/look/paint.js";
+import { MIRROR, captureMirror, riverLens } from "./river-passes.js";
 import { riverLayer } from "./river-layer.js";
 
 // Leave room for the distorted reflection even at the screen border.
-const BORDER = .91;
-const PAINT_WIDTH = 1024, PAINT_HEIGHT = 576;
+const { border: BORDER, layer: [PAINT_WIDTH, PAINT_HEIGHT], mirror } = RIVER_PASSES;
 // Above this density a second draw of the ribbons costs less than shading
 // every visible fragment. Never scale the canvas, its depth or the scene.
-const PAINT_THRESHOLD = PAINT_WIDTH * PAINT_HEIGHT * 2.5;
+const PAINT_THRESHOLD = PAINT_WIDTH * PAINT_HEIGHT * RIVER_PASSES.minAreaRatio;
 const vertexShader = /* glsl */ `
 varying vec3 surface;
 void main() {
@@ -27,58 +28,10 @@ uniform sampler2D riverLand;
 uniform vec2 riverGrid;
 varying vec3 surface;
 
-// Intersect the upward reflection with a coarse, two-layer representation
-// of the opposite bank. A feathered hit fades first between distant trees.
-// The empty part of the profile lets a ray skip open water without stepping
-// past the narrow trunks at its far edge.
-vec4 oppositeBank(vec3 eye, vec3 ray, float dusk, float day) {
-  if (riverGrid.x <= 0. || ray.y > .81) return vec4(0.);
-  float land = 0., cover = 0., timber = 0., rise = 0.;
-  // Allocate samples where the trunks meet the water. Fade high crests
-  // into the sky so a steep ray is finished after the first few steps.
-  float dist = .64;
-  float stepSize = uRiverDetail ? .78 : 1.4;
-  for (int i = 0; i < 17; ++i) {
-    vec3 q = eye + ray * dist;
-    vec2 uv = q.xz * riverGrid + .5;
-    if (dist * ray.y > 12. || any(greaterThan(abs(uv - .5), vec2(.499)))) break;
-    vec4 heights = textureLod(riverLand, uv, 0.);
-    float softness = .12 + .019 * dist;
-    float near = (1. - smoothstep(24., 52., dist)) * (1. - smoothstep(8.,12.,dist * ray.y));
-    float soil = smoothstep(-softness,softness,heights.r - q.y);
-    float leaves = smoothstep(-softness,softness,min(q.y - heights.g, heights.b - q.y));
-    float crown = smoothstep(.035,.42,abs(heights.a)) * leaves;
-    float open = max(0.,1. - land - cover);
-    cover += near * open * crown;
-    timber += near * open * crown * clamp(heights.a, 0., 1.);
-    rise += near * open * soil * (1. - crown) * smoothstep(.56,3.7,q.y - eye.y);
-    land += near * open * soil * (1. - crown);
-    if (land + cover > .995) break;
-    // Never jump more than a few metres over the continuous ground.
-    float clear = min(heights.r - heights.g,3.6 + .066 * dist);
-    dist += max(stepSize + dist * .041,clear);
-    if (dist > 52.) break;
-  }
-  vec3 bank = mix(vec3(.037,.118,.103),vec3(.181,.29,.157),rise);
-  bank = mix(bank,vec3(.186,.088,.116),dusk);
-  vec3 trees = mix(vec3(.014,.042,.073),vec3(.026,.105,.089),timber);
-  trees = mix(trees,vec3(.049,.031,.093),dusk);
-  float strength = 1. - smoothstep(.59,.81,ray.y);
-  vec3 pigment = land * bank * (.08 + .92 * day) + cover * trees * (.12 + .88 * day);
-  return vec4(pigment,land + cover) * strength;
-}
+${MIRROR}
 layout(location = 1) out vec4 reflectedSky;
 void main() {
-  vec3 ray = normalize(surface - cameraPosition);
-  ray.y = max(.008,-ray.y);
-  vec3 sky = reedlineSky(ray);
-  float cover = 0.;
-  vec3 light = uRiverDetail ? skyClouds(sky,ray,cover) : sky;
-  float day = skySunset.x;
-  // Store the change to clear sky, with unattenuated cloud coverage.
-  // Outside the ribbon a clear texel contributes neither cloud nor bank.
-  reflectedSky = vec4(light - sky,cover);
-  gl_FragColor = oppositeBank(surface,ray,4. * day * (1. - day),day);
+${captureMirror("gl_FragColor", "reflectedSky")}
 }
 `;
 
@@ -135,7 +88,7 @@ function visibleWater(parts, view, eye, blocked) {
 // No second draw of actors, land, lights, shadows or post-processing.
 export class RiverReflection {
   constructor(banks, detail) {
-    this.target = new THREE.WebGLRenderTarget(320, 176, { type: THREE.HalfFloatType, count: 2 });
+    this.target = new THREE.WebGLRenderTarget(mirror[0], mirror[1], { type: THREE.HalfFloatType, count: 2 });
     this.target.texture.name = "강둑 반사";
     this.target.textures[1].name = "구름 반사";
     this.scene = new THREE.Scene();
@@ -195,8 +148,7 @@ export class RiverReflection {
       visible ||= strip.visible;
     }
     if (!visible) return;
-    const p = camera.projectionMatrix.elements;
-    lens.set(p[0] * BORDER * .5, p[5] * BORDER * .5, .5 - p[8] * BORDER * .5, .5 - p[9] * BORDER * .5);
+    riverLens(lens, camera.projectionMatrix.elements);
     const target = r.getRenderTarget(), face = r.getActiveCubeFace(), level = r.getActiveMipmapLevel();
     const alpha = r.getClearAlpha(), autoClear = r.autoClear, shadow = r.shadowMap.enabled;
     r.getClearColor(this.color);

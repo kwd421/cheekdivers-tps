@@ -1,12 +1,10 @@
 import * as THREE from "three";
+import { CURRENT, CONTACT_CAPACITY, WAKE_CAPACITY } from "../../content/look/paint.js";
 import { NETWORK_GAIT_SCALE } from "../../rules/simulation/coop-snapshot.js";
+export { CONTACT_CAPACITY, WAKE_CAPACITY };
 
 // All visible squad members share a small list of recent plants. A ring
 // belongs to the place the foot landed, even while the actor keeps going.
-export const CONTACT_CAPACITY = 4;
-export const WAKE_CAPACITY = 2 * CONTACT_CAPACITY;
-const LIFE = 1.06;
-
 export class RiverWakes {
   constructor(surfaceAt) {
     this.surfaceAt = surfaceAt;
@@ -35,7 +33,7 @@ export class RiverWakes {
     let n = 0;
     for (let i = 0; i < count.value; i++) {
       const ring = rings[i];
-      ring.z += dt / LIFE;
+      ring.z += dt / CURRENT.lifetime;
       if (ring.z < 1) rings[n++].copy(ring);
     }
     for (let i = 0; i < this.tracks.length; i++) {
@@ -60,7 +58,7 @@ export class RiverWakes {
         track.z = pos.z;
       }
       const depth = track.level - pos.y;
-      const wet = depth > .012 && depth < 1.65;
+      const wet = depth > CURRENT.wetMin && depth < CURRENT.wetMax;
       const walking = frame.moving && !actor.rolling;
       if (wet) riverContact.value[riverContactCount.value++].set(pos.x, pos.z, depth, walking ? 1 : 0);
       if (wet && track.actor === actor && walking && (!track.wet || track.plant !== plant)) {
@@ -68,9 +66,9 @@ export class RiverWakes {
           for (let j = 1; j < n; ++j) rings[j-1].copy(rings[j]);
           n--;
         }
-        const side = plant % 2 ? -.137 : .137, yaw = actor.root.rotation.y;
+        const side = plant % 2 ? -CURRENT.footOffset : CURRENT.footOffset, yaw = actor.root.rotation.y;
         rings[n++].set(pos.x + side * Math.cos(yaw), pos.z - side * Math.sin(yaw), 0,
-          frame.sprinting ? 1.2 : frame.crouched ? .64 : .94);
+          frame.sprinting ? CURRENT.sprint : frame.crouched ? CURRENT.crouch : CURRENT.walk);
       }
       track.actor = actor;
       track.plant = plant;

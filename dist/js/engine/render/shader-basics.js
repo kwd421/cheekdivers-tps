@@ -79,3 +79,13 @@ export const shaderSeconds = () => seconds;
 export const shaderTimePhase = (period) => (period > 0 ? seconds % period : 0);
 // Tests and the dev API: moves the clock on (e.g. hours) without waiting.
 export const skipShaderTime = (by) => set(seconds + by);
+
+// Finite JSON values become float literals at module load time. No extra
+// uniforms or per-draw string work. Preserve the compact shader notation.
+export function glslValue(value) {
+  if (Array.isArray(value) && value.length >= 2 && value.length <= 4)
+    return `vec${value.length}(${value.map(glslValue).join(",")})`;
+  if (!Number.isFinite(value)) throw new TypeError("Expected a finite shader value");
+  const number = String(value);
+  return number.includes(".") || number.includes("e") ? number.replace(/^(-?)0\./, "$1.") : number + ".";
+}

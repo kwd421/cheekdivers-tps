@@ -132,6 +132,9 @@ function castOpenShells(root) {
     if (!twoSided.has(m)) {
       const copy = Object.assign(cloneSharingUniforms(m), { shadowSide: THREE.DoubleSide,
         onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
+      // The replacement draws the same terrain mask. Keep its owning
+      // reference so world teardown can find the hook's sampler too.
+      if (m.fieldPaint) copy.fieldPaint = m.fieldPaint;
       if (supportsInstanceShader(m)) allowInstanceShader(copy);
       twoSided.set(m, copy);
     }

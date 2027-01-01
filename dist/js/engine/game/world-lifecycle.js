@@ -14,6 +14,7 @@ export function disposeWorld(render, world) {
   render.scene.remove(world.root);
   const geometries = new Set(),
     materials = new Set(),
+    skeletons = new Set(),
     textures = new Set();
   world.root.traverse((o) => {
     if (o.geometry && !o.geometry.userData.shared) geometries.add(o.geometry);
@@ -25,8 +26,12 @@ export function disposeWorld(render, world) {
       for (const value of Object.values(material))
         if (value?.isTexture && !value.userData.shared) textures.add(value);
     }
+    // A loaded model may reuse geometry and materials, but each placed
+    // rig owns a separate palette. Several of its meshes can share it.
+    if (o.isSkinnedMesh && o.skeleton && !o.skeleton.userData?.shared) skeletons.add(o.skeleton);
     if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
   });
+  for (const skeleton of skeletons) skeleton.dispose();
   for (const texture of textures) texture.dispose();
   for (const geometry of geometries) geometry.dispose();
   for (const material of materials) material.dispose();

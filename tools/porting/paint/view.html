@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>물가 · 과슈 셰이더 비교</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b20;color:#ebefe5;font-family:system-ui,sans-serif}
+main{width:min(96vw,1600px);margin:clamp(16px,4vh,55px) auto}
+header,section,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,section,footer{justify-content:space-between}
+h1{font-size:clamp(20px,2vw,30px);font-weight:650;letter-spacing:-.05em;margin:3px 0 12px}
+small{font:600 11px monospace;letter-spacing:.18em;color:#a9d9c7}
+p,output{font-size:14px;line-height:1.5;color:#b9c9cb;margin:0}
+button{padding:9px 16px;color:inherit;background:#23343c;border:1px solid #354950;border-radius:24px;
+font:600 14px system-ui;cursor:pointer}
+button:hover,button:focus-visible{border-color:#b1ece3}
+button[aria-pressed=true]{background:#b6e7ce;border-color:#b6e7ce;color:#102222}
+figure{margin:12px 0;overflow:hidden;border-radius:10px;display:grid;place-items:center;background:#0c1419}
+canvas{display:block;max-height:71vh;width:100%;object-fit:contain}
+output{font-variant-numeric:tabular-nums}
+#play{min-width:69px;background:#c8ebc7;color:#14251b}
+#seek{flex:1;min-width:70px;accent-color:#b5e1cb;cursor:pointer}
+#result:not(:empty){background:#172e31;margin-top:10px;padding:10px 15px;border-radius:7px;color:#e3f8cb}
+footer{margin-top:14px}
+@media(max-width:700px){button{padding:7px 11px;font-size:13px}figure{margin:12px 0}main{width:94vw}}
+</style>
+<main>
+  <header><div><small>FIELD STUDIES · 01</small><h1>물가의 과슈</h1></div>
+    <output aria-live="polite">셰이더 준비 중</output></header>
+  <section>
+    <nav aria-label="장면"><button data-frame="noon">낮 강가</button><button data-frame="wade">발자국</button>
+      <button data-frame="sunset">해 질 녘</button><button data-frame="direct">직접 계산</button></nav>
+    <nav aria-label="출력"><button data-output="field">3D 들판</button><button data-output="river">수면</button>
+      <button id="chart" data-output="swatches">재질표</button></nav>
+    <nav aria-label="파일"><button id="compare">PNG 대조</button><button id="save">PNG 저장</button><input type="file" id="file" accept="image/png" hidden></nav>
+  </section>
+  <figure><canvas aria-label="선택한 들판, 수면 또는 재질별 기준 화면"></canvas></figure>
+  <section aria-label="시간">
+    <button id="play">재생</button>
+    <input id="seek" type="range" min="0" max="12" step=".01" value="0" aria-label="기준 시점부터 지난 초">
+    <button id="reset">기준 시점</button>
+  </section>
+  <p role="status" id="result"></p>
+  <footer><p>이식 확인용 지형입니다. 직접 계산은 낮 강가와 같은 시점에서 반사·물색 버퍼를 모두 끕니다.</p>
+    <p>재질표 위쪽은 활엽수·침엽수의 근경과 원경, 아래쪽은 나무껍질·바위·꽃·풀입니다.</p></footer>
+</main>

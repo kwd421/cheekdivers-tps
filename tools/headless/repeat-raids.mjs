@@ -16,13 +16,15 @@ async function measure(where, i) {
     return { geo: r.memory.geometries, tex: r.memory.textures, prog: r.programs.length,
       sceneChildren: o.render.scene.children.length, mapId: o.map.id };
   })()`) : await game.send("Memory.getDOMCounters");
-  console.log(JSON.stringify({ i, where, heapMB: +(heap.usedSize / 1048576).toFixed(1), ...info }));
+  console.log(JSON.stringify({ i, where, buffers: heap.backingStorageSize, heapMB: +(heap.usedSize / 1048576).toFixed(1), ...info }));
 }
 
 try {
   await game.setGraphics();
   await game.openDeck({ seed, flags: "manual-clock&ai-log" });
   await game.send("HeapProfiler.enable");
+  const wheels = () => game.evaluate('document.querySelectorAll(".emote-wheel").length');
+  const atRest = await wheels();
   await measure("deck", 0);
   for (let i = 1; i <= cycles; i++) {
     await game.deploy();
@@ -42,6 +44,7 @@ try {
     await game.until('!!document.querySelector(".title-screen__coop")?.offsetWidth', "title after departure");
     await game.tap("Enter");
     await game.onDeck();
+    assert.equal(await wheels(), atRest, "the previous deployment left its emote wheel on the deck");
     await measure("deck", i);
   }
   assert.deepEqual(game.errors, []);

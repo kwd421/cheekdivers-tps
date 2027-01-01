@@ -94,3 +94,31 @@ test("distant projected actors keep their body and regain the thin outline as th
     assert.equal(ink.visible, zoom > 1);
   }
 });
+
+test("outline copies share the source hull without borrowing an earlier model with the same UUID", () => {
+  // Loading the same map can replay a setup RNG sequence.
+  const hull = (geometry, scale = 1) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+    mesh.scale.setScalar(scale);
+    mesh.castShadow = true;
+    attachOutlines(mesh);
+    return mesh.children.find(child => child.userData.outline).geometry;
+  };
+  for (const merged of [false, true]) {
+    const box = () => {
+      const geo = new THREE.BoxGeometry();
+      if (merged) geo.userData.parts = [{ geometry: geo.clone(), matrix: new THREE.Matrix4() }];
+      return geo;
+    };
+    const start = box(), moved = box();
+    moved.uuid = start.uuid;
+    const offset = new THREE.Vector3(4, 0, 0);
+    moved.translate(...offset);
+    if (merged) moved.userData.parts[0].matrix.makeTranslation(offset);
+    const a = hull(start), b = hull(moved);
+    assert.equal(hull(start), a);
+    assert.notEqual(hull(start, 2), a);
+    for (const ink of [a, b]) ink.computeBoundingBox();
+    assert.deepEqual(b.boundingBox, a.boundingBox.clone().translate(offset));
+  }
+});

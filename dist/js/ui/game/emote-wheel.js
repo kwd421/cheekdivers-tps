@@ -109,5 +109,6 @@ export class EmoteWheel {
     document.removeEventListener("pointerlockchange", this.dismiss);
     if (confirm && this.allowed()) this.play(EMOTES[this.slot]);
   }
+  onDestroy() { this.dispose(); }
   dispose() { this.close(); this.el.remove(); }
 }

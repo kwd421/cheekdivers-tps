@@ -10,9 +10,12 @@ import { applyGrassInk } from "../../dist/js/engine/render/grass-ink.js";
 import { cloudField } from "../../dist/js/engine/render/cloud-field.js";
 import { registerSurfaceTextures } from "../../dist/js/engine/world/surface-slots.js";
 import { addGroundCover, animateGroundCover } from "../../dist/js/view/world/ground-cover.js";
-import { SPROUT_TURN } from "../../dist/js/view/world/meadow-blades.js";
+import { SPROUT_TURN } from "../../dist/js/view/world/meadow-sheet.js";
+import { compileStaticWorld } from "../../dist/js/view/world/static-world.js";
+import { disposeWorld } from "../../dist/js/engine/game/world-lifecycle.js";
 import { groundPaint, meadowCover } from "../../dist/js/view/world/ground-paint.js";
-import { MEADOW_LIGHT, MEADOW_PAINT } from "../../dist/js/view/world/gouache.js";
+import { MEADOW_PAINT } from "../../dist/js/view/world/gouache.js";
+import { MEADOW_LIGHT } from "../../dist/js/view/world/field-surfaces.js";
 import { animeRealism, gouache } from "../../dist/js/engine/core/scene-look.js";
 import { RenderSystem } from "../../dist/js/view/core/renderer.js";
 
@@ -154,6 +157,21 @@ test("meadow shade follows the planted grid without locking terrain detail or to
   assert.equal(fieldGrass.getX(8), 1, "dense clumps saturate instead of wrapping");
   assert.deepEqual(fieldContact.array, gate);
   assert.equal(mesh.userData.gridDetailMask, "fieldContact");
+
+  // The open sheet takes a replacement material when it starts casting shadows.
+  // The world must still release the mask supplied through its shader hook.
+  const root = new THREE.Group(), scene = new THREE.Scene();
+  mesh.castShadow = true;
+  root.add(mesh);
+  scene.add(root);
+  let released = 0;
+  shader.uniforms.groundMask.value.addEventListener("dispose", () => ++released);
+  compileStaticWorld({ root, height: () => 0 }, 6);
+  assert.equal(released, 0);
+  disposeWorld({ scene, renderer: {
+    renderLists: { dispose() {} }, getContext: () => ({ isContextLost: () => true }),
+  } }, { root });
+  assert.equal(released, 1);
 });
 
 test("short turf avoids roads, masked floors and steps without moving existing growth", () => {
