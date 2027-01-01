@@ -1835,9 +1835,9 @@ mate as reached for this pass. It can approach the same point next circuit.
 `patrolWaves` except its `oppositeCrossings` (`content/games/rule-changes.js`, read by `rulesOf`): records merge key by key,
 a list is replaced whole, `undefined` takes a key away. `patrolChanges.heavies` removes `heavy: true` squads from
 walking patrols. A policy of `"garrison"` keeps them at sites and `"drop"` adds them to the random reinforcement pool.
-TPS uses `{ limit: 2, radius: 50 }`. The first heavy member supplies `reinforcement.heavy` outside the infantry rolls.
-At most one per call can join the first flight. Count live units and pending calls across the map and within
-the horizontal radius of the signal, including its boundary. Recheck live units at release. The extra unit
+TPS uses `{ radius: 50 }`. The first heavy member supplies `reinforcement.heavy` outside the infantry rolls.
+At most one per call can join the first flight. Only live heavies and pending heavy arrivals within the
+horizontal radius of the first portal (inclusive) block it. Recheck live positions at release. The extra unit
 takes an infantry seat if the active limit would otherwise be exceeded. `enemyChanges.everyUnit` goes over every row that names a unit, `enemyChanges.units: { <unit id>: changes }`
 goes over that unit's profile in every site guard, squad and drop row, and over a placed enemy's own
 profile (`mapEnemyProfile`, `changedUnit`: a third-person site's squad member); the id is the profile's `unit`,

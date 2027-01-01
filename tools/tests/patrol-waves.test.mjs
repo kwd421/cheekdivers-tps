@@ -49,7 +49,7 @@ test("flare arrivals remember the reported position across the delay without bor
 });
 
 const target = (x, z) => ({ x, y: SHOT_HEIGHT, z });
-test("tank limits count both portals once, reserve before arrival and release destroyed armour", async t => {
+test("a tank reservation excludes only nearby portals and destroyed armour frees its area", async t => {
   const sim = await raid(t, { id: SHOULDER, waves: true });
   const waves = sim.ai.patrolWaves;
   const call = x => waves.drop(target(x, 30), target(0, 0), sim.player);
@@ -63,13 +63,13 @@ test("tank limits count both portals once, reserve before arrival and release de
   assert.ok(landing.arrival);
   landing.alive = false; // The other calls were already made while this tank was inbound.
   tick(3);
-  assert.deepEqual([first, edge, distant, third].map(d => tanks(d).length), [1, 0, 1, 0]);
+  assert.deepEqual([first, edge, distant, third].map(d => tanks(d).length), [1, 0, 1, 1]);
   assert.equal(edge.arrival.actors.length, 6, "a blocked tank does not cancel infantry");
   const replacement = call(-80);
   for (const actor of edge.arrival.actors) actor.alive = false;
   tick(7);
   assert.equal(tanks(replacement).length, 1);
-  assert.equal(sim.ai.enemies.filter(e => e.alive && e.profile.unit === "carrier").length, 2);
+  assert.equal(sim.ai.enemies.filter(e => e.alive && e.profile.unit === "carrier").length, 3);
 });
 
 test("a garrison tank counts from the call site at 50 m, including a tank that rolls in before release", async t => {
@@ -86,7 +86,18 @@ test("a garrison tank counts from the call site at 50 m, including a tank that r
   assert.equal(land(moving), 0);
   tank.position.x = 0;
   assert.equal(land(call(-50.01)), 1, "the player is close to the tank, the flare is not");
-  assert.equal(land(call(105)), 0, "two alive on the map");
+  assert.equal(land(call(105)), 1, "both live tanks are outside this portal's radius");
+});
+
+test("each independent call has one tank slot even when every portal pair opens at once", async t => {
+  const sim = await raid(t, { id: SHOULDER, waves: true });
+  const waves = sim.ai.patrolWaves;
+  const drops = [-90, -30, 30, 90].map(x => waves.drop(target(x, 30), target(0, 0), sim.player));
+  sim.context.run(() => waves.updateDrops(7));
+  for (const drop of drops) assert.equal(drop.arrival.actors.filter(e => e.profile.unit === "carrier").length, 1);
+  const slots = waves.weaponReserves().reduce((n, [group, count]) =>
+    n + group.filter(m => m.profile.unit === "carrier").length * count, 0);
+  assert.ok(slots >= drops.length);
 });
 
 test("a descending tank blocks a nearby flare and the tank respects the last available seats", async t => {

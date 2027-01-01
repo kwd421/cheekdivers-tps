@@ -11,7 +11,7 @@
 //                  keys over theirs (a game's drones from as far as its patrols),
 //                  their members by `units` as everywhere;
 //                  `heavies`: sites only ("garrison"), random pool ("drop")
-//                  or one per call, subject to { limit, radius }.
+//                  or one per call with a local exclusion { radius }.
 // Records are merged key by key, a list is replaced whole, and `undefined`
 // takes a key away.
 
@@ -34,7 +34,7 @@ function assignHeavies(waves) {
   const heavy = heavies && squads?.find(squad => squad.heavy)?.members[0];
   if (!heavy) return waves;
   const patrols = squads.filter(squad => !squad.heavy);
-  if (heavies.limit && reinforcement?.pool)
+  if (heavies.radius > 0 && reinforcement?.pool)
     return { ...waves, squads: patrols, reinforcement: { ...reinforcement, heavy } };
   if (heavies === "garrison") return { ...waves, squads: patrols };
   if (heavies !== "drop" || !reinforcement?.pool) return waves;

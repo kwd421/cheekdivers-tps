@@ -114,9 +114,13 @@ function mostOfEach(lists) {
 }
 
 export const patrolReserve = config => mostOfEach(patrolSquads(config).map(squad => squad.members));
-export const dropReserve = reinforcement => !reinforcement ? [] : reinforcement.pool
-  ? reinforcement.pool.flatMap(row => Array((row.groupSize ?? [1, 1])[1] * (reinforcement.ships ?? 1)).fill(row))
-  : reinforcement.members ?? [];
+export function dropReserve(reinforcement) {
+  if (!reinforcement?.pool) return reinforcement?.members ?? [];
+  const { pool, ships = 1, heavy } = reinforcement;
+  const members = pool.flatMap(row => Array((row.groupSize ?? [1, 1])[1] * ships).fill(row));
+  if (heavy) members.push(heavy);
+  return members;
+}
 
 const TURN_MARGIN = .5;
 // A distant birth is not a retreat. A small margin also keeps the remote

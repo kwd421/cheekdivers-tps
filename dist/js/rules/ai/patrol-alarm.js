@@ -111,22 +111,15 @@ function flights(waves, { at, target, exit }) {
   return path;
 }
 
-// Reserve at the flare, not the player. Once released, even a descending
-// unit is already in enemies. Recheck live positions if a tank drove up.
+// The first portal opens at drop.at. Descending units are already in enemies.
 function canSendHeavy(waves, drop) {
-  const { reinforcement: { heavy }, heavies: { limit, radius } } = waves.config;
-  let count = 0;
+  const { reinforcement: { heavy }, heavies: { radius } } = waves.config;
   for (const enemy of waves.ai.enemies) {
-    if (!enemy.alive || enemy.profile.unit !== heavy.profile.unit) continue;
-    if (++count >= limit || groundDistance(drop.at, enemy.position) <= radius) return false;
+    if (enemy.alive && enemy.profile.unit === heavy.profile.unit &&
+        groundDistance(drop.at, enemy.position) <= radius) return false;
   }
-  // At release the other reservations have already respected this one.
-  if (drop.heavy) return true;
-  for (const other of waves.drops) {
-    if (!other.heavy) continue;
-    if (++count >= limit || groundDistance(drop.at, other.at) <= radius) return false;
-  }
-  return true;
+  return !waves.drops.some(other => other !== drop && other.heavy &&
+    groundDistance(drop.at, other.at) <= radius);
 }
 
 // A reservation covers *both* loads until all their actors have faded.

@@ -188,7 +188,7 @@ const SPAWN_DISTANCES = [120, 130, 140, 150, 105, 90];
 const PASS = { passBy: true, releaseDistance: 85, retireDistance: 160, minRange: 80, pressure: 8, spread: 34 };
 const AIR_LOOKS = { interval: 15, chance: .15, postChance: .3, guaranteedAfter: 90 };
 export const SHOULDER_PATROLS = Object.freeze({
-  activeLimit:40, onGround: true, spawnDistances: SPAWN_DISTANCES, heavies: { limit: 2, radius: 50 },
+  activeLimit:40, onGround: true, spawnDistances: SPAWN_DISTANCES, heavies: { radius: 50 },
   normal: { ...PASS, first: [6, 22], wait: [38, 95], retry: 5, players: [1, 1.25, 1.45, 1.6] },
   hearing,
   // A call brings two dropships' loads, each the drop the field draws (user
