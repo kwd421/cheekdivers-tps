@@ -129,7 +129,7 @@ export function frameDriver(rig, v, dt, camera, previous) {
   const speed = settings.general.motionSicknessRelief ? 0 : rig.rideSpeed.value;
   const fast = speed * (2 - speed);
   if (ride.spec !== spec || ride.wide !== wide) {
-    const up = Math.max(r.minUp, r.up * length), depth = spec.w / (2 * r.fill * wide);
+    const up = Math.max(r.minUp, r.up * length, spec.cameraHeight || 0), depth = spec.w / (2 * r.fill * wide);
     let back = length / 2 + depth;
     for (let i = 0; i < 3; i++) {
       const tilt = Math.atan2(up - spec.height * r.look, back);
@@ -403,12 +403,12 @@ function liftFall(camera, c, s, want, dt) {
 
 export function fitShoulder(camera, c, s, ce, want, dt) {
   const { query, contacts, anchor, hand, n, riding: ride } = camera;
-  let side = (hand.x - anchor.x) * c - (hand.z - anchor.z) * s;
-  if (camera.ride || !query?.nearby) {
+  if (camera.ride || camera.work?.mount || !query?.nearby) {
     camera.offset = null;
     camera.lead.set(0, 0, 0);
     return want;
   }
+  let side = (hand.x - anchor.x) * c - (hand.z - anchor.z) * s;
   // A second zoom pass still clips the arm, without re-solving its offset.
   if (!dt && camera.offset != null && !camera.fall.shot) {
     hand.set(anchor.x + c * camera.offset, hand.y, anchor.z - s * camera.offset);

@@ -137,7 +137,8 @@ export const loadoutHudMethods = {
     return aim.ads > .1 || !!player.inBattle;
   },
   updateVehicle(player) {
-    const seat = occupiedSeat(player), v = player.vehicle;
+    const v = player.vehicle || player.mounting;
+    const seat = player.mounting ? v.spec.seats[0] : occupiedSeat(player);
     const hp = seat && (v.hullHp ?? Math.max(0, Math.ceil(vehicleHp(v))));
     const speed = seat?.role === "driver" ? Math.round(v.speed * 3.6) : null;
     if (seat === this.lastSeat && hp === this.lastHullHp && speed === this.lastSpeed) return;

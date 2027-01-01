@@ -25,13 +25,18 @@ export const CUE_SOUNDS = {
   "command:ready": { bank: "gun", sample: "pistol:reload-seat", gain: .055 },
   "command:miss": radio(323, 252, .017),
   "beacon:latch": { bank: "gun", sample: "carbine:reload-seat", gain: .19, send: .08 },
+  "step:root": SFX("giantImpact", .118, .051),
+  "step:leaves": SFX("stepGrass", .218, .036),
   "fish:chair": SFX("chairOpen", .153, .032),
+  "fish:pack": SFX("chairOpen", .087, .021),
   "fish:sit": SFX("sit", .086, .035),
   "fish:cast": SFX("cast", .179, .028),
   "fish:plop": SFX("plunk", .143, .041),
   "fish:tap": SFX("nibble", .147, .018),
   "fish:splash": SFX("bite", .212, .046),
-  "fish:reel": SFX("reel", .153, .024),
+  "fish:reel": SFX("reel", .094, .019),
+  "fish:wind": { ...SFX("spool", .057, .011), takes:3 },
+  "fish:run": { ...SFX("thrash", .124, .031), takes:2 },
   "fish:breach": SFX("breach", .209, .035),
   "fish:slip": SFX("slip", .124, .028),
   "fish:pail": SFX("pail", .174, .045),
@@ -105,7 +110,7 @@ export const CUE_SOUNDS = {
   // One pass, one mechanical burst. Panned from the beacon, the
   // individual impacts move downrange with their own spatial voices.
   "eagleStrafe:pass": JET, "eagleAirstrike:pass": SFX("bombPass", .33, .28), "eagleRockets:pass": SFX("rocketPass", .31, .23),
-  "truckDrop:pass": JET, "grandeurDrop:pass": JET,
+  "bigwoodDrop:pass": JET, "truckDrop:pass": JET, "grandeurDrop:pass": JET,
   "eagleStrafe:gun": SFX("cannonRun", .35, .23),
   // Delivery impact supplies the landing thud.
   "dive:kick": SFX("diveKick", .24, .17),

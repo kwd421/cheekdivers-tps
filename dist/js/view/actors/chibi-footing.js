@@ -38,8 +38,20 @@ export function createChibiFooting(kind, copy, pose) {
   let drop = 0, clock = -1, perUnit = 0;
   // A single distance clock keeps both gaits on the same support foot.
   let lastPhase = -1, sidePhase = 0, brakingAt = -Infinity, momentum = 0;
+  let low, dipAt = -1, first = -1, last = -1;
   function advance(f, phase) {
-    f.stop = 0;
+    // A change of level has its own catch and rebound even from rest.
+    // A pose culled for longer than a stride starts directly at its beat.
+    if (f.t - last > .28 || f.t < last) {
+      lastPhase = low = -1;
+      first = dipAt = brakingAt = -Infinity;
+    }
+    last = f.t;
+    if (f.low !== low && typeof low === "boolean") dipAt = f.t;
+    low = f.low;
+    const u = (f.t - dipAt) / .39;
+    f.level = u < 1 ? Math.sin((u-.163)*Math.PI*2.66) * Math.sin(u*Math.PI) * (1.58-u) : 0;
+    f.stop = f.push = f.squash = 0;
     if (!f.stepping) {
       if (lastPhase >= 0) brakingAt = f.t;
       lastPhase = -1; sidePhase = 0;
@@ -47,7 +59,10 @@ export function createChibiFooting(kind, copy, pose) {
       if (!f.walk && u > 0 && u < 1) f.stop = momentum * Math.sin(2*Math.PI*u) * (1-u);
       return phase;
     }
-    momentum = (.37 + .63*f.run) * f.dz;
+    if (lastPhase < 0) first = f.t;
+    const launch = (f.t-first)/.28;
+    f.push = launch < 1 ? Math.sin(launch * 2 * Math.PI)*(1-launch) : 0;
+    momentum = (.5 + .5*f.run) * f.dz;
     const lateral = (SIDE_CADENCE - 1) * Math.abs(f.dx);
     if (phase < lastPhase) sidePhase = 0;
     else if (lastPhase >= 0) sidePhase += (phase - lastPhase) * lateral;
@@ -55,6 +70,7 @@ export function createChibiFooting(kind, copy, pose) {
     const time = f.beat = (phase + sidePhase) * (8 / Math.PI);
     const keys = f.low ? STEPS.crouch : f.run > .5 ? STEPS.run : STEPS.walk;
     f.rise = curve(keys.height, time);
+    f.squash = curve(keys.stretch, time) * Math.min(1,(f.t-first)*9);
     f.bow = curve(keys.bow, time);
     f.pump = curve(keys.arm, time);
     f.lag = curve(keys.arm, time - 1.6);
@@ -78,9 +94,23 @@ export function createChibiFooting(kind, copy, pose) {
     const scale = copy.look.scale ?? 1, keys = f.low ? STEPS.crouch : f.run > .5 ? STEPS.run : STEPS.walk;
     const lateral = f.walk ? Math.abs(f.dx) : 0, reach = f.stride / (scale * (1 + (SIDE_CADENCE - 1) * lateral));
     const speed = Math.min(1, f.dx*f.dx + f.dz*f.dz);
+    const load = (.086*Math.abs(f.stop)+.042*f.level+.068*f.push*f.loose)/scale;
+    const slide = (.047*f.stop-.035*f.level)/scale;
+    pose.p[hips*3+1] -= load;
+    pose.p[hips*3+2] += slide;
     for (let i = 0; i < n; i++) {
       const c = legs[i], side = LIMBS[i].k;
       if (!c) continue;
+      // Settle onto the actual ready stance. A bind-pose ankle here
+      // would jump back to the clip as soon as the rebound ends.
+      if (!f.walk && !f.low && !action) {
+        ops.modelPosition(pose,c.end,goal,0);
+        ops.modelRotation(pose,c.end,turn,0);
+        goal[1] += load; goal[2] -= slide;
+        goal[3] = side*.13; goal[4] = 0; goal[5] = 1;
+        solve(c);
+        continue;
+      }
       const time = f.beat + (i ? 0 : 8), travel = f.walk ? reach * curve(keys.reach, time) : 0;
       ops.modelPosition(rig.rest, c.end, goal, 0);
       const across = travel * f.dx;
@@ -274,6 +304,7 @@ export function createChibiFooting(kind, copy, pose) {
     }
   }
   return { ground: groundFeet, step, ride, advance, reset() {
-    clock = lastPhase = -1; brakingAt = -Infinity; drop = sidePhase = 0; eased.fill(0);
+    clock = lastPhase = last = -1; low = undefined;
+    first = dipAt = brakingAt = -Infinity; drop = sidePhase = 0; eased.fill(0);
   } };
 }

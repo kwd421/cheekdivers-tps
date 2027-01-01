@@ -121,6 +121,13 @@ function reel() {
   crossPin(g,0,-.096,.038,.024,.093,milk);
   return paint(g,.5,.14);
 }
+function crank() {
+  const g = new T.Group();
+  crossPin(g,.052,0,0,.014,.028,milk);
+  pipe(g,.009,ink,[[.065,0,0],[.079,.024,0],[.079,.052,0]],5);
+  crossPin(g,.111,.052,0,.019,.069,cork);
+  return paint(g,.5,.14);
+}
 function bobber() {
   const g = new T.Group();
   cylinder(g,0,.036,0,.012,.22,ink);
@@ -216,10 +223,13 @@ function hum() {
 let shapes;
 export function fishingKit(parent) {
   shapes ||= [chair(true),chair(false),hammock(),bucket(),bail(),tackle(false),tackle(true),reel(),bobber(),
-    hum(),catchOfDay(0),catchOfDay(1),catchOfDay(2)];
-  const [back,front,seat,pail,handle,box,lid,rod,float,note,...fish] = shapes.map(m => m.clone());
+    hum(),crank(),catchOfDay(0),catchOfDay(1),catchOfDay(2)];
+  const [back,front,seat,pail,handle,box,lid,rod,float,note,winch,...fish] = shapes.map(m => m.clone());
+  rod.add(winch); winch.position.set(0,-.096,.038);
   pail.add(handle); handle.position.set(0,.294,.006);
-  box.add(lid); lid.position.set(-.16,.147,0);
+  box.add(lid); lid.position.set(.16,.147,0);
+  lid.rotation.order = "YZX";
+  lid.rotation.y = pi;
   parent.add(back,front,seat,pail,box,rod,float,note,...fish);
-  return {back,front,seat,pail,handle,box,lid,rod,float,note,fish};
+  return {back,front,seat,pail,handle,box,lid,rod,float,note,fish,winch};
 }

@@ -68,7 +68,8 @@ function callDetail(kit, call, loadout, index, kind) {
   const entry = kit.deck && READY_MEDIA.support?.[kind];
   // The beacon's delay alone omits the aircraft's approach and the fall.
   const time = kit.deck && beaconDelay(call) + CASTS[call.cast].firstHit(call);
-  const photo = entry ? `<div class="rr-shot" style="background-image:url('${READY_MEDIA.album}');background-position:${entry.frame % 3 * 50}% ${Math.floor(entry.frame / 3) * 100 / 3}%"></div>` : mark(kind);
+  const position = !entry || entry.image ? "center" : `${entry.frame % 3 * 50}% ${Math.floor(entry.frame / 3) * 100 / 3}%`;
+  const photo = entry ? `<div class="rr-shot" style="background-image:url('${entry.image ?? READY_MEDIA.album}');background-position:${position}${entry.image ? ";background-size:cover" : ""}"></div>` : mark(kind);
   return `${photo}<h2>${supportName(kit, kind)}</h2>
     ${entry ? `<p class="rr-tactic">${entry.tip(call)}</p>` : ""}
     <p class="rr-arrows">${call.code.map(c => `<kbd>${arrow[c]}</kbd>`).join("")}</p><dl>` +

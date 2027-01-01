@@ -296,7 +296,7 @@ function pose(rig, state, along, turn, dt, daylight, ground) {
   }
   // Feet turning it (half its length round, m/s): a creature turning on the spot steps.
   rig.spin = (rig.spin || 0) + (Math.abs(turn) / Math.max(dt, 1e-4) * spec.d / 2 - (rig.spin || 0)) * Math.min(1, dt * 8);
-  poseGait(rig, rig.speed, Boolean(state?.occupied), dt, rig.spin);
+  poseGait(rig, rig.speed, Boolean(state?.occupied), dt, rig.spin, !broken && !motion?.carried && ground?.tread);
   let lift = 0;
   for (const w of rig.wheels) {
     const travel = motion?.lifts?.[w.index] ?? 0;

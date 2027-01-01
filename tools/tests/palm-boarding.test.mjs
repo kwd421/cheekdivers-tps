@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { WorkerViewState } from "../../dist/js/rules/simulation/worker-state.js";
+import { vehicleEntryPoint } from "../../dist/js/rules/game/vehicle-drive.js";
+import { dt, raid } from "./lib/field-raid.mjs";
+
+// A call, a race to the hand, a moving chassis and a release. A spectator
+// must be able to follow the rider even outside the occupied-seat interval.
+async function palm(t) {
+  const sim = await raid(t, { id:"shoulder-random", players:[{},{},{},{}] });
+  const [a,b] = sim.playerStates;
+  const v = sim.query.vehicles.find(v => v.deployCall === "bigwoodDrop");
+  const guest = new WorkerViewState(sim, 3, true);
+  const step = (n = 1) => { for (let i=0; i<n; i++) sim.step(dt); };
+  assert.ok(a.combat.supportCalls.cast("bigwoodDrop", { x:0, z:15 }));
+  for (let i=0; i<720 && (v.stowed || v.carried || a.combat.supportCalls.casts.length); i++) step();
+  assert.ok(!v.stowed && !v.carried && !v.broken);
+  const point = vehicleEntryPoint(v, v.spec.seats[0], {});
+  for (const [i,s] of [a,b].entries()) {
+    s.input.active = true;
+    s.player.place(point.x + (i ? .55 : -.55), 0, point.z);
+    s.input.pressed.add("KeyF");
+  }
+  step(4);
+  const winner = [a,b].find(s => s.player.mounting === v);
+  assert.ok(winner);
+  assert.equal([a,b].filter(s => s.player.mounting).length, 1);
+  return { v, guest, step, winner, slot:sim.query.vehicles.indexOf(v) };
+}
+
+test("the palm stays reserved from first step to seated and launch to recovery", async t => {
+  const { v, guest, step, winner:{ player, input, index }, slot } = await palm(t);
+  input.keys.add("KeyW");
+  step(80);
+  const up = guest.fill();
+  assert.equal(up.players[index].mount, slot);
+  assert.ok(up.world.vehicles[slot].transfer > 1);
+  assert.ok(!player.vehicle && !v.occupied);
+  step(110);
+  assert.ok(player.vehicle === v && v.speed > 0);
+  assert.equal(guest.fill().players[index].mount, null);
+  input.keys.clear();
+  input.pressed.add("KeyF");
+  step(25);
+  assert.ok(player.vehicle === v && v.transfer < 0);
+  step(36);
+  assert.ok(!player.vehicle && v.boardingPlayer === player);
+  assert.equal(guest.fill().players[index].mount, slot);
+  assert.ok(guest.fill().world.vehicles[slot].transfer < -.8);
+  step(66);
+  assert.ok(!player.vehicle && !player.mounting && !v.boardingPlayer && !v.occupied);
+  assert.equal(guest.fill().players[index].mount, null);
+  assert.equal(v.transfer, 0);
+});
+
+test("losing the mount during a lift or inside the cabin never traps the rider", async t => {
+  for (const delay of [73, 171]) {
+    const { v, step, winner:{player, runtime} } = await palm(t);
+    step(delay);
+    v.collider.hp = 0;
+    step(4);
+    assert.ok(v.broken && !player.vehicle && !player.mounting && !v.boardingPlayer && !runtime.driving);
+  }
+});

@@ -94,6 +94,12 @@ export function createRigDress({ look, skin, wrapper, root, animator, rig, ops, 
         // slope lets them fall toward the lap, away from the outside.
         actor.up.set(-.42 * rider.x, 1, -.42 * rider.z).normalize();
         actor.floor = (floor + .63 / scale) * actor.up.y;
+      } else if (motion.palm != null) {
+        actor.floor = floor + motion.lap / scale;
+      } else if (motion.handwheel?.angling) {
+        // The chair gathers the long hanging sleeves and robe across
+        // the knees instead of letting them sink through the shore.
+        actor.floor = floor+motion.handwheel.lap/scale;
       } else if (!settled) actor.floor = floor;
       settled = false;
       // A firing snap can land on the same clock tick as the regular pose.
@@ -270,7 +276,7 @@ export function dressEyes(actor, fit) {
       laugh = Math.max(smoothstep(burst, .23, .46), motion.joy || 0, laugh * fade);
       face.hurt = effort;
       const call = smoothstep(motion.signalWindup ?? 0, .36, .68);
-      face.shout = (1 - effort) * Math.max(call * .68, wind ? wind * (.93 + .07 * Math.sin(23 * dive.time)) : 0);
+      face.shout = (1 - effort) * Math.max(motion.gasp || 0, call * .68, wind ? wind * (.93 + .07 * Math.sin(23 * dive.time)) : 0);
       const remaining = 1 - effort - face.shout;
       face.laugh = remaining * laugh;
       face.grin = (remaining - face.laugh) * Math.max(run, attack);

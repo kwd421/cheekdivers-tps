@@ -78,7 +78,8 @@ export class TraversalRuntime {
     yield;
     // The crew must be visible outside the hull before either a knock or a fall.
     const wreckHit = this.combat.wreckHit;
-    if (wreckHit || !this.canAct) this.releaseVehicle?.();
+    // An enclosed mount can break without a crew blast to eject its rider.
+    if (wreckHit || !this.canAct || (player.vehicle?.broken && player.vehicle.spec.rider?.palm)) this.releaseVehicle?.();
     if (wreckHit) {
       this.combat.wreckHit = null;
       recordFallPush(player, wreckHit);

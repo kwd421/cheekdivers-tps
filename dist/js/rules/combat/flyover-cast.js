@@ -262,7 +262,7 @@ export const FLYOVER = {
 function carryVehicle(support, c, shell, at) {
   const v = c.vehicle, { run } = c.call, { world } = support.combat.ai;
   if (!v.carried) return;
-  v.yaw = Math.atan2(c.dir.x, c.dir.z);
+  v.yaw = Math.atan2(c.dir.x, c.dir.z) + (run.faceCaller ? Math.PI : 0);
   // Align to the surveyed landing plane during the fall. The first
   // physics sample then has the same orientation as the carried model.
   if (v.collider.up) surfaceTilt(v, v.yaw, v.collider.up, smooth(shell.launch, shell.time, c.age));

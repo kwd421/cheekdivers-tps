@@ -6,7 +6,8 @@ import { availableSeat, vehicleEntryPoint } from "./vehicle-drive.js";
 const WINDOWS = ["", "조수석", "왼쪽 뒷좌석", "오른쪽 뒷좌석"];
 const ROLES = { driver: "운전석", gunner: "포탑 사수석", bed: "적재함" };
 export function seatName(v, index) {
-  const role = v.spec.seats[index].role;
+  const { label, role } = v.spec.seats[index];
+  if (label) return label;
   return role === "window" ? WINDOWS[index] : ROLES[role];
 }
 // The same rotated collision volumes used for reach/movement, inspected only

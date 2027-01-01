@@ -17,31 +17,36 @@ const smooth = t => t * t * (3 - 2 * t);
 // to contact. On impact the shield checks back first, with a smaller
 // counter-swing as the stance settles. x=1 is the actual hit tick.
 function strike(x) {
-  if (x < .49) return -.39 * smooth(x / .49);
-  if (x < .65) return -.39;
-  if (x < 1) return -.39 + 1.39 * ((x-.65)/.35) ** 2;
-  if (x < 1.14) return .68 + .32 * ((1.14-x)/.14) ** 2;
-  if (x < 1.33) return .68 + .12 * smooth((x-1.14)/.19);
-  if (x < 1.78) return .80 - .90 * smooth((x-1.33)/.45);
-  return -.10 * (1-smooth(Math.min(1,(x-1.78)/.22)));
+  if (x < .52) return -.52 * smooth(x / .52);
+  if (x < .715) return -.52;
+  if (x < 1) return -.52 + 1.52 * ((x-.715)/.285) ** 2;
+  if (x < 1.055) return 1;
+  if (x < 1.22) return .53 + .47 * ((1.22-x)/.165) ** 2;
+  if (x < 1.385) return .53 + .24 * smooth((x-1.22)/.165);
+  if (x < 1.756) return .77 - .90 * smooth((x-1.385)/.371);
+  return -.13 * (1-smooth(Math.min(1,(x-1.756)/.244)));
 }
 // Keep the firing frame at the rules' muzzle. The next two ticks catch
 // the impulse, followed by a slower return and a little overshoot.
 export function shotResponse(age) {
   if (!(age > 0 && age < .264)) return 0;
-  if (age < .036) return 1 - (1-age/.036) ** 3;
-  if (age < .113) return 1 - .79 * smooth((age-.036)/.077);
-  if (age < .161) return .21 - .34 * smooth((age-.113)/.048);
-  return -.13 * (1-smooth((age-.161)/.103));
+  if (age < .026) return 1 - (1-age/.026) ** 3;
+  if (age < .05) return 1 - .08*smooth((age-.026)/.024);
+  if (age < .143) return .92 - 1.14*smooth((age-.05)/.093);
+  if (age < .215) return -.22 + .278*smooth((age-.143)/.072);
+  return .058*(1-smooth((age-.215)/.049));
 }
 
 // The mag and palm leave together, linger at the belt, then seat quickly.
 // This is the weapon's existing reload clock, including per-round reloads.
 export function magTravel(t) {
   if (t < .19 || t >= .637) return 0;
-  if (t < .38) return smooth((t-.19)/.19);
-  if (t < .49) return 1;
-  return 1-smooth((t-.49)/.147);
+  if (t < .254) return .1*smooth((t-.19)/.064);
+  if (t < .355) return .1+.9*smooth((t-.254)/.101);
+  if (t < .463) return 1;
+  if (t < .557) return 1-.66*smooth((t-.463)/.094);
+  if (t < .587) return .34;
+  return .34*(1-smooth((t-.587)/.05));
 }
 // One player for appearance-authored triggers, shared by skeletons and
 // sprites. Sample time is absolute so repeated draws never advance a clip.
@@ -77,6 +82,9 @@ export class ActorAnimator {
       const lag = pulse(Math.max(0, (t - .083)/.917)), snap = pulse(t);
       const body = high ? lag : snap, head = high ? snap : lag;
       out.clip = null;
+      // The first contact dents the cheek. Release it before the spine
+      // comes back, without tugging the sights away from the hit pose.
+      out.hitFlex = (high ? -.152 : -.115) * snap + .069 * lag;
       out.swayPitch = (motion.swayPitch || 0) + body * response.pitch;
       out.swayLean = (motion.swayLean || 0) + body * response.lean;
       out.swayTwist = (motion.swayTwist || 0) + body * response.twist;

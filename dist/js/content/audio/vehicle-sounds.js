@@ -19,6 +19,19 @@
 const LEVEL = 1.2; // the engine recording's level
 const VOICE = 0.2; // 스피키's voice, near the boss's grunts (cue-sounds.js) (trial)
 export const VEHICLE_SOUNDS = {
+  bigwood: {
+    events: {
+      bend: { sample:"creak", gain:.145, cutoff:3400 },
+      palm: { sample:"bodyThud", gain:.12 },
+      scoop: { sample:"giantRise", gain:.22 },
+      latch: { sample:"doorSeat", gain:.19, cutoff:2100 },
+      spring: { sample:"cast", gain:.235 },
+      land: { sample:"stepEarth", gain:.34 },
+      ram: { synth:"thud" }, crash: { synth:"thud" },
+      broken: { sample:"shelfCrash", gain:.32 },
+      hornOn: { sample:"windup", gain:.19 },
+    },
+  },
   car: {
     events: {
       start: { sample: "carStart", gain: LEVEL * .8, engine: true },

@@ -38,6 +38,7 @@ import { CameraFraming } from "./camera-framing.js";
 import { animateVehicles } from "../world/vehicle-rig.js";
 import { TyreMarks } from "../world/vehicle-marks.js";
 import { occupiedSeat } from "../../rules/game/vehicle-drive.js";
+import { seatOnPalm } from "../actors/palm-rider.js";
 import { riderSeat } from "../world/vehicle-gait.js";
 export const traversalViewMethods = {
   runEventFrame(steps) { return drainViewFrame(this, steps); },
@@ -45,11 +46,17 @@ export const traversalViewMethods = {
   // Ridden in view (spec.rider): her hips on its seat as it moves, facing its way.
   seatRider(dt) {
     for (const player of this.players) {
+      const mount = player.mounting || player.vehicle;
+      if (!player.dead && mount?.spec.rider?.palm) {
+        const rig = this.query.vehicleViews.get(mount)?.userData.rig;
+        if (rig?.legs.palm) seatOnPalm(player, mount, rig);
+        continue;
+      }
       const seat = occupiedSeat(player);
       if (seat && (seat.role !== "driver" || seat.steering) && !player.dead)
         player.view.seatRider(seat, this.query.vehicleViews.get(player.vehicle)?.userData.rig, dt);
     }
-    const v = this.player.vehicle, seat = v?.spec.rider && riderSeat(this.query.vehicleViews.get(v), this.riderPosition ||= new THREE.Vector3());
+    const v = this.player.vehicle, seat = v?.spec.rider && !v.spec.rider.palm && riderSeat(this.query.vehicleViews.get(v), this.riderPosition ||= new THREE.Vector3());
     if (!seat) return;
     seat.y -= v.spec.rider.hip;
     this.player.root.position.copy(seat);
@@ -246,6 +253,11 @@ export const traversalViewMethods = {
         if (!partySynced) for (const member of this.players) member.view.sync(dt);
         animateVehicles(dt, this.vision.daylight ?? 1, this.vehicleGround ||= {
           marks: this.tyreMarks,
+          tread: ankle => {
+            const at = ankle.getWorldPosition(this.treadAt ||= new THREE.Vector3());
+            this.ai.audioView?.cue("step:root", { at });
+            this.ai.audioView?.cue("step:leaves", { at });
+          },
           height: (x, z) => this.query.floorHeightAt(x, z),
           contact: (x, z) => this.query.surfaceHeightAt(x, z),
           blocked: (from, to, own) => this.ai.sight.traceSolid(from, to, { skip: r => r === own })?.t ?? null,

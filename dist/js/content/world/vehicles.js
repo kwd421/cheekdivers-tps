@@ -191,6 +191,20 @@ export const VEHICLES = {
     horn: { radius: 30 }, engine: 14, // trial
     sounds: "car", prompt: "vehicle",
   },
+  // Palm (Wrist_L), seat (Pilot) and gate are part of one rig. The wheel
+  // contacts are under its planted feet, as for the other walking mount.
+  bigwood: {
+    w: 3.72, d: 2.12, height: 3.86, cameraHeight: 4.90, drivable: true, mass: 2550,
+    wheels: [1, -1].flatMap(side => [.69, -.69].map(z => ({ at: [side * .85, .31, z], radius:.31 }))),
+    speed: 4.15, reverse: 1.95, accel: 6, brake: 12, handbrake: 13, slide: 0,
+    steer: { max: .74, rate: 3.3, turn: 2.15 },
+    gait: [{ clip:"Grin" }, { clip:"Stomp", from:.12, stride:2.166 }],
+    seats: [{ role:"driver", label:"빅우드", at:[0, 2.25, .08], entry:[.72, .98, 2.98], exit:[0, 3.57] }],
+    rider: { socket:"Pilot", pose:"crouch", hip:.75, palm:"Wrist_L",
+      contact:.666, scoop:.89, latch:1.94, lift:2.7, launch:.73, land:1.55, leap:2 },
+    hp: 800, ram: { from:1.85, damage:5, tier:3 }, runOver: { from:2.6, down:.5 },
+    crash: { from:3, damage:2 }, horn: { radius:21 }, engine:6, sounds:"bigwood", prompt:"vehicle",
+  },
   // 스피키 (트릭컬 밈), ridden as Metal Slug's camel. The GLB (Speaki_Mount,
   // README in the work folder) is 0.68 × 0.85 m, 0.861 m tall, drawn ×2
   // (content/world/model-props.js); her clips are in place, the rules move

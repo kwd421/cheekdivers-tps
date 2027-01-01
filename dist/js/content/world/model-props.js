@@ -8,6 +8,7 @@ import ceoURL from "../../../assets/props/ceo-drop.glb";
 import markedFeedCrateURL from "../../../assets/props/field/marked-feed-crate.glb";
 import anvilURL from "../../../assets/props/field/anvil.glb";
 import workbenchURL from "../../../assets/props/field/workbench.glb";
+import woodURL from "../../../assets/props/field/bigwood.glb";
 import grandeurURL from "../../../assets/props/showcase/grandeur.glb";
 import porter2URL from "../../../assets/props/field/porter2.glb";
 import sentryTurretURL from "../../../assets/props/field/sentry-turret.glb";
@@ -110,6 +111,7 @@ const BASE_MODEL_PROPS = {
   // nodes with a near (15,145 tris) and a far level (4,419) each
   // (tools/props/vehicle_split.py); the switch as the feed truck's.
   // Drivable: content/world/vehicles.js.
+  bigwood: { label: "빅우드", url: woodURL, vehicle: VEHICLES.bigwood },
   grandeur: { label: "각그랜저", url: grandeurURL, lod: [0, 45], vehicle: VEHICLES.grandeur,
     finish: {
       // Intact lamp shells flank the recessed grille. Door strips are

@@ -3,11 +3,13 @@ import { weaponTraits } from "../../content/weapons.js";
 import { meleeStrike } from "../../rules/simulation/melee.js";
 import { LIMBS } from "../../content/anim/chibi-humanoid.js";
 import { actionPoses, rollKeys } from "../../content/anim/action-poses.js";
+import { PALM_UP, PALM_OFF } from "../../content/anim/palm-lift.js";
 import { poseTrack } from "./chibi-procedural.js";
 
 // Keys carry the momentum. The retargeter gets the reach and palm basis
 // from this skeleton, while the tool supplies its actual local socket.
 const tracks = Object.fromEntries(Object.entries(actionPoses).map(([k,v]) => [k, poseTrack(v)]));
+const rise = poseTrack(PALM_UP), leap = poseTrack(PALM_OFF);
 const roll = poseTrack(rollKeys);
 const fists = meleeStrike();
 export const punchContact = fists.land / fists.cooldown;
@@ -73,9 +75,9 @@ export function createChibiActions(kind, copy, pose, f, arms) {
       f.pitch *= carried;
       f.lean *= carried;
       f.ads *= carried;
-      f.stretch = frame[16];
     }
     const share = name === "signal" && !motion.signalWindup ? 1-ease((f.t-last)/.19) : 1;
+    f.stretch = 1 + (frame[frame.length - 1] - 1)*share;
     if (name === "signal" || name === "toss") {
       gesture = frame;
       f.bodyTurn *= 1-f.free;
@@ -177,11 +179,37 @@ export function createChibiActions(kind, copy, pose, f, arms) {
     bend(hip/3,0,row[0]*rad);
     bend(hip/3,2,row[3]*rad);
     // Keep the centre travelling forward when the shoulder rolls under.
-    pose.p[hip+1] -= .133 * ease((phase-.8)/.19) / scale;
+    pose.p[hip+1] += row[15] / scale;
     const centre = Math.sin((row[0]+row[1])*rad);
-    pose.p[hip+2] -= (.32*centre+.12*ease((phase-.68)/.12)*(1-ease((phase-.82)/.11)))/scale;
+    pose.p[hip+2] -= (.25*centre-.078*ease((phase-.78)/.11))/scale;
     f.stretch = row[14];
     return Math.min(1, Math.max(0, row[13]));
+  }
+  function onPalm(motion) {
+    const row = (motion.exit ? leap : rise).evaluate(motion.palm);
+    pose.copy(rig.rest);
+    pose.p[hip+1] -= Math.max(0,row[0])/scale;
+    bend(spine,0,row[1]*rad);
+    bend(neck,0,row[2]*rad);
+    bend(neck,1,motion.peek);
+    bend(spine,2,row[3]*rad);
+    bend(neck,2,-.6*row[3]*rad);
+    for (let i=0; i<2; i++) {
+      const leg = kind.legs[i], {k,side} = LIMBS[i], arm = kind.chains[side];
+      bend(leg?.end,0,row[8]*rad);
+      bend(leg?.lower,0,row[5+i*2]*rad);
+      bend(leg?.upper,0,row[4+i*2]*rad);
+      bend(leg?.upper,2,k*.09);
+      if (!arm) continue;
+      bend(shoulders[i],2,k*row[10]*.34);
+      ops.modelPosition(pose,arm.upper,a,0);
+      a[0] += k*span[i]*row[9];
+      a[1] += span[i]*(row[10]+k*row[3]*.014);
+      a[2] += span[i]*row[11];
+      a[3] = k*.67; a[4] = -.64; a[5] = -.42;
+      ik.reach(pose,arm,a,0);
+    }
+    f.stretch = Math.max(.8,Math.min(1.16,row[12]));
   }
   function operate(grip, parcel) {
     if (grip.angling) {
@@ -199,14 +227,20 @@ export function createChibiActions(kind, copy, pose, f, arms) {
       return;
     }
     const reach = grip.reach ?? 1, turn = grip.twist || 0;
-    const load = Math.min(1, (grip.bend || 0) * 5);
+    const weight = Math.max(-1, Math.min(1, (grip.bend || 0) * 5));
+    const load = Math.max(0, weight);
+    // Share the hoist's compression and the throw's release with the
+    // load. A stopped wheel holds its pose rather than playing a cycle.
+    f.stretch -= .145*weight;
+    f.swayTilt += .094*turn;
     f.lean += grip.lean || 0;
     f.bodyTurn += turn;
     f.swaying = true;
     f.swayNod += (grip.nod || 0) - .063*reach;
     if (parcel) {
       // The weight on the loaded side checks the shoulder's stride.
-      f.swayLean -= (.074 + (f.stepping ? .049*f.lag : 0))*reach;
+      f.swayLean -= (.114 + (f.stepping ? .074*f.lag : 0))*reach;
+      f.swayTilt += (.087 + (f.stepping ? .051*f.pump : 0))*reach;
       f.bodyTurn += .17*reach;
       return;
     }
@@ -275,5 +309,5 @@ export function createChibiActions(kind, copy, pose, f, arms) {
     bend(spine,0,lean);
     bend(neck,0,.28*pitch - lean - .59*back);
   }
-  return { body, hands, tumble, operate, ride, signal() { if (gesture && f.free) hands(gesture,null,f.free); } };
+  return { body, hands, tumble, onPalm, operate, ride, signal() { if (gesture && f.free) hands(gesture,null,f.free); } };
 }

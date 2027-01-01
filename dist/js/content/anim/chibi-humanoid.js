@@ -112,7 +112,7 @@ export const SIGHT_TURN = Object.freeze({ spine: .104, chest: .081, neck: .145, 
 // has lately been (eased over settle s) carries the gun by share, at most
 // `most` m. Steps bob and sway it; a stance held still leaves the hold as
 // authored. The sights damp the stride. The firing sample is exact.
-export const CARRY = Object.freeze({ share: .86, settle: .3, most: .064, shoulderLag: .024,
+export const CARRY = Object.freeze({ share: .86, settle: .3, most: .064, shoulderLag: .036,
   side: .024, rise: .018, roll: .07, yaw: .064, nod: .063, lift: .124, recoil: .086 });
 // The output crossfade when the pose's source changes (s).
 export const BLEND_SECONDS = 0.15;
@@ -124,8 +124,8 @@ export const STANCE = Object.freeze({
   stride: 0.22, runFrom: 0.22, runSpan: 0.06, // a stride past runFrom runs (share over runSpan)
   // On foot, in shoulder view. Angles of a free arm from vertical and
   // elbow flexion from straight, against the opposite foot's swing.
-  upperBack: .17, upperRun: .39, pump: .45, pumpRun: .36,
-  bend: .47, bendRun: 1.04, bendSwing: .15, bendSwingRun: .09,
+  upperBack: .126, upperRun: .22, pump: .566, pumpRun: .35,
+  bend: .59, bendRun: .82, bendSwing: .28, bendSwingRun: .096,
   lateral: .024, tuck: .32, relax: .16, fist: .54,
   directionEase: 17, // body-local swing follows the new heading through a reversal, 1/s
   hipsDuck: 0.12, hipsBob: 0.012, hipsSway: 0.12, // the pelvis drops (actor units, by the skin's scale), bobs and sways
@@ -259,6 +259,8 @@ export const HELD_FIT = Object.freeze({
 // One cycle of the common TPS gait. Right mid-support at 0, left at 8.
 // Horizontal travel is in strides, sole clearance and pelvis in metres.
 // On the support arc the boot travels half a stride per key, against travel.
+// Each step has eight beats. The head keeps falling past the deepest hip,
+// then springs up through the middle of the push. Carry lags the ribs.
 export const STEPS = {
   // Low steps never get a flight phase. The knee stays open to the side
   // so the forward boot can pass under the fore-end without crossing.
@@ -266,8 +268,9 @@ export const STEPS = {
     reach: [0,-.5,-1,-1.5,-1.96,-2.05,-1.58,-.75,.3,1.32,1.99,2.12,1.98,1.5,1,.5],
     lift: [0,0,0,0,0,.008,.035,.054,.058,.05,.029,.008,0,0,0,0],
     ankle: [0,0,.01,.05,.13,.23,.32,.31,.14,-.06,-.14,-.11,-.04,0,0,0],
-    height: [-.009,-.001,.004,-.004,-.019,-.035,-.032,-.024],
-    bow: [.011,-.004,-.017,-.021,-.006,.022,.031,.026],
+    height: [-.017,-.003,.009,.007,-.017,-.053,-.056,-.042],
+    stretch: [.012,.033,.021,.004,.009,-.043,-.078,-.046],
+    bow: [.039,.006,-.038,-.044,-.021,.046,.069,.06],
     carry: [.12,.7,1,.83,.21,-.53,-.87,-.6],
     arm: [.14,.57,.88,1,.89,.74,.54,.32,-.14,-.57,-.88,-1,-.89,-.74,-.54,-.32],
   },
@@ -275,18 +278,20 @@ export const STEPS = {
     reach: [0,-.5,-1,-1.48,-1.78,-1.69,-1.4,-.94,-.22,.65,1.38,1.78,1.81,1.49,1,.5],
     lift: [0,0,0,0,0,.017,.065,.105,.12,.099,.069,.035,0,0,0,0],
     ankle: [0,0,.07,.28,.62,.82,.73,.54,.27,.03,-.23,-.42,-.32,-.05,0,0],
-    height: [-.039,-.021,-.019,-.046,-.092,-.114,-.094,-.064],
-    bow: [.024,0,-.018,-.027,-.008,.029,.056,.047],
-    carry: [.1,.65,1,.89,.37,-.48,-1,-.67],
-    arm: [.22,.62,.91,1,.94,.78,.57,.26,-.22,-.62,-.91,-1,-.94,-.78,-.57,-.26],
+    height: [-.056,-.02,-.011,-.014,-.062,-.124,-.117,-.096],
+    stretch: [.003,.057,.038,.011,.025,-.041,-.094,-.066],
+    bow: [.039,-.016,-.046,-.047,-.023,.034,.082,.069],
+    carry: [-.25,.48,.98,.9,.66,-.01,-.85,-1],
+    arm: [.16,.66,.98,1,.97,.86,.69,.34,-.16,-.66,-.98,-1,-.97,-.86,-.69,-.34],
   },
   run: {
     reach: [0,-.5,-1,-1.39,-1.51,-1.4,-1.17,-.81,-.27,.4,1,1.34,1.46,1.36,1,.5],
-    lift: [0,0,0,.031,.085,.127,.151,.16,.153,.136,.112,.083,.052,.019,0,0],
-    ankle: [0,.06,.43,.73,.87,.93,.88,.75,.52,.28,.09,-.11,-.21,-.2,-.09,0],
-    height: [-.107,-.079,-.029,.011,.028,.016,-.032,-.082],
-    bow: [.059,.085,.04,-.011,-.047,-.061,-.038,.012],
-    carry: [-.85,-1,-.58,.19,.76,1,.76,.12],
-    arm: [.38,.84,1,.98,.94,.88,.65,.18,-.38,-.84,-1,-.98,-.94,-.88,-.65,-.18],
+    lift: [0,0,0,.034,.102,.144,.156,.15,.139,.123,.11,.094,.067,.036,0,0],
+    ankle: [0,.05,.34,.66,.83,.91,.89,.8,.59,.28,.06,-.11,-.22,-.2,-.09,0],
+    height: [-.136,-.13,-.049,.019,.042,.039,.014,-.058],
+    stretch: [-.145,-.112,.071,.093,.044,.015,.036,.012],
+    bow: [.039,.114,.092,.008,-.065,-.072,-.055,-.016],
+    carry: [-.55,-1,-.91,.04,.76,.96,.89,.36],
+    arm: [.22,.84,.99,1,.99,.95,.77,.44,-.22,-.84,-.99,-1,-.99,-.95,-.77,-.44],
   },
 };

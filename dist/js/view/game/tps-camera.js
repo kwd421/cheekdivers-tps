@@ -308,7 +308,7 @@ export class TpsCamera {
   }
   place(render, dt) {
     const yaw = this.yaw, pitch = this.pitch;
-    const focus = this.fall.active || this.ride ? 0 : this.work.value;
+    const focus = this.fall.active || this.ride && !this.work.mount ? 0 : this.work.value;
     this.yaw += focus * this.work.yaw;
     this.pitch += focus * this.work.pitch;
     const n = this.n, a = this.zoom.value, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
@@ -319,8 +319,9 @@ export class TpsCamera {
     const gunner = ride.passenger?.role === "gunner";
     const adsDistance = gunner ? n.vehicle.gunnerAdsDistance : n.adsDistance;
     const distanceFit = show > .0001 ? n.gesture.halfFrame / Math.tan((settings.general.tpsFov ?? n.fov) * DEG / 2) : n.distance;
-    const want = seated * ride.want + foot * (n.distance + show * (distanceFit - n.distance) + this.work.back * focus + n.fall.back * this.fall.mix +
+    let want = seated * ride.want + foot * (n.distance + show * (distanceFit - n.distance) + this.work.back * focus + n.fall.back * this.fall.mix +
       (adsDistance - n.distance) * a + n.sprintDistance * this.sprint.value * (1 - a));
+    if (this.work.mount) want += (this.work.distance-want)*focus;
     let ce = Math.cos(this.pitch);
     const fitted = fitShoulder(this, c, s, ce, want, dt);
     if (this.fall.shot) ce = Math.cos(this.pitch);
@@ -368,7 +369,8 @@ export class TpsCamera {
   clip(from, to, radius) {
     const ride = this.riding;
     // A networked zoom update can re-place the previous frame before follow().
-    const skip = this.ride ? ride.car : ride.step < 1 ? ride.exit : null;
+    const lift = this.work.mount;
+    const skip = this.ride ? ride.car : lift?.transfer && lift.transfer > -1.37 ? lift : ride.step < 1 ? ride.exit : null;
     const hit = this.solid?.(from, to, skip?.collider), length = from.distanceTo(to) || 1;
     const t = Math.min(hit ? Math.max(0, hit.t - radius / length) : 1, this.ground ? this.overGround(from, to, radius) : 1);
     if (t < 1) to.lerpVectors(from, to, t);

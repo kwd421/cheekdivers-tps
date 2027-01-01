@@ -22,7 +22,7 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
     const phase = loading.returning ? loading.from : loading.phase, strength = loading.returning || 1;
     const sign = mirror ? -1 : 1;
     const grip = f.reload = strength * ease(phase/.17) * (1-ease((phase-.745)/.255));
-    const tap = f.tap = strength * (ease((phase-.587)/.055) - ease((phase-.642)/.093));
+    const tap = f.tap = strength * (ease((phase-.603)/.036) - ease((phase-.651)/.084));
     const pull = f.pull = magTravel(phase)*strength;
     // Clear the well straight down, then carry it toward the belt.
     // The palm samples this very offset under the same moving gun.
@@ -32,10 +32,14 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
     }
     f.exchange = strength * ease((phase-.045)/.143) * (1-ease((phase-.723)/.178));
     if (!loading.perShell) f.rack = strength * (ease((phase-.698)/.067) - ease((phase-.765)/.09));
-    f.lean += .104*grip + .081*f.pull - .136*tap;
-    f.bodyTurn += sign * ((single ? -.18 : .28)*grip - .19*f.pull + .11*tap);
-    f.swayNod -= .146*grip + .08*f.pull - .09*tap;
-    f.swayLean += sign*(.127*f.pull - .079*tap);
+    // Duck for the pull. Pause just below the well, stamp it home,
+    // then let the bolt carry the shoulder past the ready pose.
+    const lower = ease((phase-.055)/.072) * (1-ease((phase-.127)/.079))*strength;
+    f.lean += .119*grip + .153*pull - .234*tap + .126*f.rack - .074*lower;
+    f.bodyTurn += sign * ((single ? -.18 : .34)*grip - .296*pull + .157*tap - .22*f.rack);
+    f.swayNod -= .15*grip + .143*pull - .179*tap + .136*f.rack;
+    f.stretch += -.067*lower + .04*grip - .118*pull + .09*tap - .105*f.rack;
+    f.swayLean += sign*(.207*pull - .144*tap + .092*f.rack);
     f.swaying = true;
   }
 
@@ -45,9 +49,9 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
     const right = left ? 0 : reload;
     // Match the active magazine only. The opposite pistol stays ready.
     const reach = -.048*reload + .057*pull;
-    const lift = .099*reload + .033*tap - .006*pull;
-    const withdraw = .042*reload + .038*rack;
-    const cant = .412*reload + .093*tap + .082*pull - .099*rack;
+    const lift = .108*reload + .054*tap - .052*pull - .024*rack;
+    const withdraw = .046*reload + .062*rack - .033*pull;
+    const cant = .394*reload + .117*tap + .132*pull - .176*rack;
     ops.modelPosition(pose, bone, chest, 3);
     const fresh = !chest[6], k = fresh ? 1 : 1 - Math.exp(-dt / CARRY.settle);
     chest[6] = 1;
@@ -70,14 +74,15 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
     const yaw = running ? Math.atan2(axis[8],axis[10]) : 0;
     // The previous hold may already bank the muzzle upwards or down.
     // Pitch the fore-end across the ribs, including the rise from banking it.
-    const lower = long ? (.39 + axis[9] + .18*axis[8]) / Math.max(.68,axis[10]) : 0;
+    const lower = long ? (.352 + axis[9] + .12*axis[8]) / Math.max(.68,axis[10]) : 0;
     const brake = f.stop, breath = !offhand && f.quiet > .002 ? f.quiet*Math.sin(2.2*f.t-.68) : 0;
-    a[0] = x*weight + CARRY.side*twist - .051*long - .063*single;
-    a[1] = y*weight + CARRY.rise*stride*landing + .009*breath + .016*long - .056*single;
-    a[2] = z*weight - .016*stride*landing - .036*long - .061*single + .033*brake;
-    a[3] = CARRY.nod*stride*landing + lower*long + .73*single + .16*brake - .016*breath;
-    a[4] = -CARRY.yaw*twist + (1.12-yaw)*long + (.48-yaw)*single;
-    a[5] = CARRY.roll*twist + .178*long + .2*single;
+    const coil = (f.stop + f.push*.71 + f.level*.45)*steady;
+    a[0] = x*weight + CARRY.side*twist - (.079-.046*behind)*long - .063*single;
+    a[1] = y*weight + CARRY.rise*stride*landing + .009*breath - (.054-.046*landing)*long - .056*single - .036*coil;
+    a[2] = z*weight - .016*stride*landing + .022*long - .061*single + .053*brake;
+    a[3] = CARRY.nod*stride*landing + lower*long + .73*single + .217*coil - .032*breath;
+    a[4] = -CARRY.yaw*twist + (1.14+.148*behind-yaw)*long + (.48-yaw)*single;
+    a[5] = CARRY.roll*twist + (.176+.079*behind)*long + .2*single + .093*coil;
     // Six components share the pose's start / stop crossfade. Shot
     // impulse and releases are independent of gait transitions.
     if (copy.thirdPerson) {
@@ -92,7 +97,7 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
       for (let c = 0; c < 6; c++) a[c+6] = a[c] = a[c+12] + (a[c]-a[c+12])*mix;
     }
     const free = f.free, shot = ease(age/.135);
-    const recoil = kick * (gun ? .87 - .35*f.brace : plate ? 1.21 : 1) * (weapon.kick && !offhand ? .28 : 1);
+    const recoil = kick * (gun ? 1.19 - .44*f.brace - .16*f.ads : plate ? 1.28 : 1.11) * (weapon.kick && !offhand ? .28 : 1);
     // Pull the dominant hand in as the shield shoulder passes it.
     const bash = plate ? drive : 0, sink = plate && motion.strikePhase != null
       ? ease(motion.strikePhase/.48) * (1-ease((motion.strikePhase-1.35)/.62)) : 0;
@@ -100,11 +105,11 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
     const returning = !offhand && !reload ? h.drawSupport*(1-h.drawSupport)*4 : 0;
     carryHold(weapon,h,
       a[0]*shot - .085*sink - .052*free + (left ? 0 : reach) - .036*returning,
-      a[1]*shot - .134*sink + (left ? 0 : lift) - .042*returning + .024*recoil - .095*free,
+      a[1]*shot - .134*sink + (left ? 0 : lift) - .042*returning + .032*recoil - .095*free,
       a[2]*shot - .11*bash - (left ? 0 : withdraw) - CARRY.recoil*recoil,
       a[3]*shot + .066*sink - CARRY.lift*recoil + .43*free - (left ? 0 : cant) + .31*returning,
       a[4]*shot - .112*bash - .32*free + (offhand ? .864 : -.767)*right - .21*returning - .024*recoil,
-      a[5]*shot - .101*bash - .438*right - .084*recoil - .136*returning);
+      a[5]*shot - .101*bash - .438*right - .109*recoil - .136*returning);
     if (f.gunStrike) strikeHold(weapon,h,f.gunStrike);
     if (offhand) {
       const ageL = gun?.offShot ?? Infinity, back = shotResponse(ageL), mix = ease(ageL/.135);

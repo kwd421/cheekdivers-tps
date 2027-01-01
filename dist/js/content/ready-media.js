@@ -14,6 +14,7 @@ import mill from "../../assets/ui-art/rr-mill.jpg";
 import relay from "../../assets/ui-art/rr-relay.jpg";
 import eldmart from "../../assets/ui-art/rr-eldmart.jpg";
 import press from "../../assets/ui-art/rr-press.jpg";
+import bigwood from "../../assets/ui-art/rr-bigwood.webp";
 import album from "../../assets/ui-art/rr-support.webp";
 
 // The two destinations are identified in the same order on the deck,
@@ -81,6 +82,7 @@ export const READY_MEDIA = packed("media", "ready", {
     eagleAirstrike: { frame: 6, tip: c => `신호기 좌우로 황크 ${c.run.count}발 투하` },
     eagleRockets: { frame: 7, tip: c => `반경 ${c.run.search}m에서 적을 찾아 ${c.run.per}발씩 ${c.run.volleys}연사` },
     truckDrop: { frame: 8, tip: () => "4인승 · 짐칸에서 기관총 직접 조작" },
+    bigwoodDrop: { image:bigwood, tip: () => "1인승 · 손바닥에 올라타고 직접 걷는 숲의 거인" },
     grandeurDrop: { frame: 9, tip: () => "4인승 · 조수석과 뒷좌석에서 창밖 사격" },
     candyPitcher: { frame: 11, tip: ({cover:{sentry:s}}) => `${s.range}m · ${s.round.grade.name} ${s.ammo}발 · 분당 ${60/s.interval}발 · 피해 ${s.round.damage}` },
     orbital118: { frame: 10, tip: c => `꽂히고 ${c.blasts.seconds}초 뒤 폭발 · 반경 ${c.blasts.blast.radius}m` },
@@ -102,6 +104,7 @@ export const READY_MEDIA = packed("media", "ready", {
     eagleRockets: { tone: "strike", path: "M12 2l1.5 4 5.5 3v1.5l-5.5-1.5-.5 3 2 1.5v1l-3-.7-3 .7v-1l2-1.5-.5-3L5 10.5V9l5.5-3zM9 17l-2 5M15 17l2 5" },
     // The armed truck: a truck with a gun on its back.
     truckDrop: { tone: "supply", path: "M2 17V11h10V7h5l3 4v6zM14 9v2h4M5 11V8h4l1-3M6 20a2 2 0 1 0 0-.1M17 20a2 2 0 1 0 0-.1" },
+    bigwoodDrop: { tone: "supply", path: "M6 9 5 5l4 2h6l4-2-1 4 3 3v6h-4l-1-4-1 7H9l-1-7-1 4H3v-6ZM9 10l1 1m5-1-1 1m-2-4V4l3-2" },
     grandeurDrop: { tone: "supply", path: "M2 16v-5l4-1 3-4h7l3 4 3 1v5h-2m-4 0H8m-4 0H2M6 10h13m-7-4v4M6 18a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 18a2 2 0 1 0 0-4 2 2 0 1 0 0 4" },
   },
 });

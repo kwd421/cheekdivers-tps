@@ -61,7 +61,7 @@ export const SHOULDER_GAME = {
       { id: "renewa", name: "흑뉴아", bodyFit: RENEWA_FIT }],
     // Loose guns round the fallen player, in metres from her feet.
     dropSlots: { primary: [-.7, -.35], sidearm: [.7, -.35], support: [0, .7] },
-    calls: ["cannaCannon", "sandbag", "carrotMortar", "sionSnipe", "sionFleet", "eagleStrafe", "eagleAirstrike", "eagleRockets", ...VEHICLE_CALLS, "orbital118", "candyPitcher"] },
+    calls: ["cannaCannon", "sandbag", "carrotMortar", "sionSnipe", "sionFleet", "eagleStrafe", "eagleAirstrike", "eagleRockets", ...VEHICLE_CALLS, "orbital118", "candyPitcher", "bigwoodDrop"] },
   rules: Object.freeze({
     wrappers: true, startHealth: 100, maxHealth: 100, enemyArmor: false,
     fixedHour: 12.5, bleedingEnabled: false, lootEnabled: false,
@@ -83,7 +83,7 @@ export const SHOULDER_GAME = {
     // and a round from the sky, no scope on the screen (view/combat/
     // sky-shot.js); the fleet its shadows alone, running in (fleet-run.js).
     callsInWorld: true,
-    supportCalls: ["resupply", "cannaCannon", "sandbag", "carrotMortar", "reinforce", ...VEHICLE_CALLS, "candyPitcher"],
+    supportCalls: ["resupply", "cannaCannon", "sandbag", "carrotMortar", "reinforce", ...VEHICLE_CALLS, "candyPitcher", "bigwoodDrop"],
     // Its calls over CALLS' rows (rules-of.js). Sion's snipe = Helldivers 2's
     // Orbital Railcannon Strike (user 2026-12-18; only here, the top-down
     // games keep theirs), its wiki page at patch 01.008.001

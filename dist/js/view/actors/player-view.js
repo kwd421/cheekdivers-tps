@@ -108,7 +108,7 @@ export class PlayerView {
     if (!this.angler?.group.visible) return;
     const p=this.player;
     this.angler.putAway(dt, !p || p.dead || p.vehicle || p.rolling || p.forced || p.extracted);
-    this.model.rig.torso.visible = true;
+    if (!this.angler.group.visible) this.model.rig.torso.visible = true;
   }
   pose(name, phase, motion) {
     // The delivery slot supplies this pose, including the cloth simulation.
@@ -131,7 +131,22 @@ export class PlayerView {
       this.model.setPose("idle",0,this.angler.pose(this.player.fishing));
       return;
     }
-    this.stopFishing();
+    if (this.angler?.group.visible) {
+      this.stopFishing();
+      const rising = this.angler.rise(!this.player || this.player.aiming || this.player.mounting || this.handwheel ||
+        motion?.action || motion?.walking || motion?.gunPose?.shot < .28 || name !== "idle" && name !== "ready");
+      this.model.rig.torso.visible = !rising;
+      if (rising) {
+        this.model.setPose("idle",0,rising);
+        return;
+      }
+    }
+    if (!this.player?.dead && (this.player?.mounting || this.player?.vehicle?.spec.rider?.palm)) return;
+    if (this.palmRide) {
+      if (this.palmRide.closed && !this.player.dead) this.root.visible = true;
+      this.model.rig.torso.visible = true;
+      this.palmRide = null;
+    }
     if (seat?.role === "gunner" || seat?.steering) return;
     if (this.packing) { this.model.rig.torso.visible=true; this.packing=false; }
     const crank = this.handwheel;

@@ -103,7 +103,7 @@ export function createChibiPose(kind, copy) {
   // The graph's parameters (the view's only input to it).
   const params = { fullClip: false, walk: false, roll: false, prone: false, crouch: false, run: 0.5 };
   const f = { duck: 0.5, prone: 0.5, fold: 0.5, walk: false, run: 0.5, flinch: 0.5, s: 0.5, c: 0.5, t: 0.5, stride: 0.5, loco: false,
-    gun: false, gunStrike: null, ads: 0.5, kick: 0.5, pitch: 0.5, brace: 0.5, lean: 0.5, bodyTurn: 0.5, followTurn: 0, dx: 0, dz: 0, fit: null,
+    gun: false, gunStrike: null, ads: 0.5, kick: 0.5, pitch: 0.5, squash: 0, level: 0, push: 0, brace: 0.5, lean: 0.5, bodyTurn: 0.5, followTurn: 0, dx: 0, dz: 0, fit: null,
     quiet: 0, reload: 0, tap: 0, pull: 0, rack: 0, exchange: 0, striking: false, footShare: 1, free: 0, stop: 0, beat: 0, rise: 0, bow: 0, pump: 0, lag: 0, bounce: 0, stepping: false, low: false, loose: 0.5, idle: false, turn: 0.5, swing: 0.5,
     swaying: false, swayPitch: 0.5, swayLean: 0.5, swayTwist: 0.5, swayNod: 0.5, swayTilt: 0.5 };
   const rollGoal = new Float64Array(6), head = new Float64Array(3), knee = new Float64Array(3);
@@ -217,7 +217,8 @@ export function createChibiPose(kind, copy) {
     const gun = !rollHands && heldWeapon && motion.gunPose;
     f.gun = Boolean(gunHold); f.ads = gun ? gun.ads : 0;
     const shoulder = copy.thirdPerson ? shotResponse(age - CARRY.shoulderLag) : kick;
-    f.kick = (gun?.kick || 0) + (.31 * kick + .69 * shoulder) * (gun ? .51 : 1.6) + (offhand ? shotResponse(gun?.offShot) : 0);
+    const leftKick = offhand ? shotResponse(gun?.offShot) : 0;
+    f.kick = (gun?.kick || 0) + (.24*kick+.76*shoulder)*(gun ? 1.16 : 1.65) + leftKick;
     f.followTurn = gun && !upper ? motion.followTurn || 0 : 0;
     const left = offhand && motion.hand === "L";
     const loading = (left ? offhand : heldWeapon)?.reloadPose, returning = loading?.returning || 0;
@@ -237,9 +238,28 @@ export function createChibiPose(kind, copy) {
     // shifts during a shot would move the camera and hit volumes apart.
     const quiet = onFoot && !walk && !upper && !action && !motion.handwheel && !loading?.active ? 1-aimNow : 0;
     f.quiet += (quiet-f.quiet) * (1-Math.exp(-step[0]*8));
+    if (copy.thirdPerson && !action && !motion.handwheel && (onFoot || f.low)) {
+      const free = (1-aimNow)*(1-brace)*(1-f.reload);
+      // A shot props the chin up, then the shoulder catches the load.
+      // The hand already kicks on the barrel clock. Keep ADS readable.
+      const firing = 1-.54*f.ads-.34*brace;
+      f.stretch += (.038*kick - .118*shoulder - .064*leftKick)*firing;
+      // NPCs send the actual impact spring. Do not run a second hit timer.
+      if (motion.hitFlex != null) f.stretch += motion.hitFlex;
+      else if (f.swaying || f.flinch) {
+        const impact = Math.abs(motion.swayNod || 0) + Math.abs(motion.swayTilt || 0)
+          + .48*(Math.abs(motion.swayPitch || 0) + Math.abs(motion.swayLean || 0));
+        f.stretch -= Math.min(.135, .39*impact+.098*f.flinch);
+      }
+      const catchStep = Math.abs(f.stop) * free;
+      const dip = (f.low ? 1 : -1)*f.level;
+      f.stretch += f.squash*(.2+.8*free) - .15*catchStep - .091*dip - .127*f.push*free;
+      if (!walk && !f.low) f.stretch += .0175*f.quiet*Math.sin(t*STANCE.breath-.71);
+      f.level = dip * (.42+.58*free);
+    } else f.push = f.level = 0;
     if (motion.handwheel) actions.operate(motion.handwheel, motion.parcel);
     procedural.body(pose, f);
-    if (f.stepping || f.low || (action && !walk)) footing.step(f,action,f.striking ? -1 : 1);
+    if (f.stepping || f.low || (action && !walk) || f.stop || f.level) footing.step(f,action,f.striking ? -1 : 1);
     profiler.lapDetail(S.ik);
     // The state's arm layer.
     if (rollHands) rollArms(motion, reach, plant);
@@ -255,7 +275,8 @@ export function createChibiPose(kind, copy) {
       fingers(curl, curl, true);
     } else fingers(offhand ? holds : holds * Math.max(f.exchange * .82, (gunHold?.support ?? 0) * (1 - f.free)), holds, offhand, heldWeapon?.hands, gun);
     profiler.exitDetail();
-    if (action && !f.gunStrike && action.length > 12) actions.hands(action,motion);
+    // A signal or thrown beacon only owns the free wrist, after gun IK.
+    if (action && !f.gunStrike && action.length >= 16) actions.hands(action,motion);
     else if (upper) {
       profiler.enterDetail(S.clip);
       row[0] = clamp(motion.clipTime || 0, 0, clip.duration);
@@ -391,7 +412,7 @@ export function createChibiPose(kind, copy) {
     arms.oppose(pose, grasp, true);
   }
   // lying: the frame's state is lying with the gun up (prone): not on its feet, so no footing.
-  return { get stretch() { return f.stretch; }, kind, pose, select, compute, fullBody, reachSide, footing, ride, grip, dive, signal: actions.signal, replant: arms.replant, source,
+  return { get stretch() { return f.stretch; }, kind, pose, select, compute, fullBody, reachSide, footing, ride, grip, dive, onPalm: actions.onPalm, signal: actions.signal, replant: arms.replant, source,
     emote: (seconds, slot) => procedural.emote(pose, seconds, slot, kind, arms, palm, grasp),
     get walking() { return params.walk; }, get lying() { return params.prone; }, get endedReuses() { return endedReuses; } };
 }

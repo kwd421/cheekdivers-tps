@@ -192,10 +192,18 @@ export function rigGait(group, spec, clips, nodes) {
   const mixer = steps.length ? new THREE.AnimationMixer(group) : null;
   steps.forEach((step, i) => { step.action = mixer.clipAction(step.clip).play().setEffectiveWeight(i ? 0 : 1); });
   const socket = (spec.rider && nodes.get(spec.rider.socket)) || null;
+  const palm = spec.rider?.palm && nodes.get(spec.rider.palm);
+  const passes = palm && ["Lift","Leap"].map(name => {
+    const action = mixer.clipAction(THREE.AnimationClip.findByName(clips, name));
+    action.paused = true;
+    action.clampWhenFinished = true;
+    return action.setLoop(THREE.LoopOnce, 1);
+  });
   const rest = socket && group.worldToLocal(socket.getWorldPosition(new THREE.Vector3()));
   return {
     restSeat: rest ? rest.toArray() : null,
-    mixer, steps,
+    mixer, steps, palm, passes,
+    feet: palm && [nodes.get("Ankle_R"),nodes.get("Ankle_L")],
     saddle: spec.saddle && { morph: spec.saddle.morph, nodes: spec.saddle.nodes.map((n) => nodes.get(n)).filter(Boolean), on: null },
     socket,
   };
@@ -203,8 +211,26 @@ export function rigGait(group, spec, clips, nodes) {
 
 // Once a frame: speed m/s along its nose (signed); ridden: someone on it;
 // spin m/s its feet go turning it (turning on the spot it steps too).
-export function poseGait(rig, speed, ridden, dt, spin = 0) {
-  const { mixer, steps, saddle } = rig.legs;
+export function poseGait(rig, speed, ridden, dt, spin = 0, tread) {
+  const { mixer, steps, saddle, passes } = rig.legs;
+  const transfer = passes && rig.group.userData.vehicleState?.transfer;
+  if (passes) {
+    const cue = transfer ? passes[transfer > 0 ? 0 : 1] : null;
+    if (rig.legs.cue !== cue) {
+      if (rig.legs.cue) {
+        rig.legs.cue.stop();
+        steps[0].action.setEffectiveWeight(1);
+      }
+      cue?.play();
+      rig.legs.cue = cue;
+    }
+    if (cue) {
+      for (const step of steps) step.action.setEffectiveWeight(0);
+      cue.time = Math.abs(transfer);
+      mixer.update(0);
+      return;
+    }
+  }
   if (mixer) {
     const pace = Math.max(Math.abs(speed), spin), current = steps.reduce((on, step) => ((step.from ?? 0) <= pace ? step : on), steps[0]);
     for (const step of steps) {
@@ -212,7 +238,18 @@ export function poseGait(rig, speed, ridden, dt, spin = 0) {
       step.action.setEffectiveWeight(weight + ((step === current ? 1 : 0) - weight) * Math.min(1, dt * BLEND));
       if (step.stride) step.action.timeScale = (speed < 0 && -speed >= spin ? -pace : pace) / step.stride;
     }
+    // Trigger on this copyʼs visible plant, including a pivot in place.
+    const stride = rig.legs.feet && steps[1].action;
+    const phase = stride && stride.time / steps[1].clip.duration;
     mixer.update(dt);
+    if (stride && tread && stride.getEffectiveWeight() > .39) {
+      const next = phase + dt*stride.timeScale/steps[1].clip.duration;
+      const now = Math.floor(next*2-.56);
+      if (Math.floor(phase*2-.56) !== now) {
+        const side = (next < phase ? now+1 : now) & 1;
+        tread(rig.legs.feet[side]);
+      }
+    }
   }
   if (saddle && saddle.on !== ridden) {
     saddle.on = ridden;

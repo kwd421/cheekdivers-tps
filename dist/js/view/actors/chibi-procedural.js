@@ -170,31 +170,43 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     turn[3] = -duck * N.headDuck + fold * N.headFold + flinch * N.headFlinch + (walk ? -N.headWalk : Math.sin(t * N.headNod) * N.headNodSize); about(pose, B.head, X);
     turn[3] = walk ? 0 : Math.sin(t * N.headTilt) * N.headTiltSize; about(pose, B.head, Z);
     if (f.stepping) {
-      const sway = (.94*c + .34*s) * f.loose, roll = .056*sway - .09*f.turn*f.loose;
-      pose.p[B.hips * 3] -= (.044-.016*run) * sway / SCALE;
+      const sway = (.89*c + .46*s)*f.loose, roll = (.09-.03*run)*sway - .11*f.turn*f.loose;
+      pose.p[B.hips * 3] -= (.057-.026*run) * sway / SCALE;
       turn[3] = roll; about(pose, B.hips, Z);
       turn[3] = -1.54*roll; about(pose, B.spine, Z);
       turn[3] = .42*roll; about(pose, B.neck, Z);
       turn[3] = (-.08*f.pump*f.swing + .14*f.turn)*f.loose; about(pose, B.neck, Y);
       turn[3] = (.125*run*Math.max(0,f.dz) + f.bow) * f.loose;
       about(pose, B.chest, X);
-      turn[3] = -.82*turn[3] - .067*run*f.loose; about(pose, B.neck, X);
+      turn[3] = -.69*turn[3] - (.063*run+.063*f.bounce)*f.loose; about(pose, B.neck, X);
+      // Bank into support. Catch the load in the ribs, let the chin
+      // trail through the push, and keep both off the sights.
+      const dash = run*f.loose*Math.max(0,f.dz);
+      const bank = dash*(.136*c+.061*s);
+      turn[3] = bank; about(pose, B.spine, Z);
+      turn[3] = dash*(.161+.79*f.bow); about(pose, B.chest, X);
+      turn[3] = (.143*s+.078*c)*dash-bank + .067*f.lag*f.loose; about(pose, B.neck, Z);
+      turn[3] = dash*(-.191+.008*f.bounce); about(pose, B.neck, X);
     }
     if (f.quiet > .002) {
       // Longer exhale, then a small shoulder reset. The head lags, so
       // neither the spine nor both shoulders bob as a single block.
       const beat = t*N.breath, change = Math.sin(.48*beat-.6)*f.quiet;
-      const lift = Math.sin(beat-.24*Math.sin(beat))*f.quiet;
-      turn[3] = .039*change; about(pose, B.spine, Z);
+      const lift = Math.sin(beat-.34*Math.sin(beat))*f.quiet;
+      turn[3] = .083*Math.sin(.48*beat-1.23)*f.quiet; about(pose, B.head, Z);
+      turn[3] = .067*change; about(pose, B.spine, Z);
       turn[3] = -.029*change; about(pose, B.neck, Z);
       turn[3] = .048*change; about(pose, B.chest, Y);
       turn[3] = -.025*change; about(pose, B.neck, Y);
       turn[3] = .019*lift; about(pose, B.spine, X);
-      turn[3] = -.033*Math.sin(beat-.52)*f.quiet; about(pose, B.neck, X);
+      turn[3] = -.064*Math.sin(beat-.83)*f.quiet; about(pose, B.neck, X);
     }
-    if (f.stop) {
-      turn[3] = .19*f.stop; about(pose, B.spine, X);
-      turn[3] = -.133*f.stop; about(pose, B.neck, X);
+    // Load into bent knees and let the chin finish the motion. Keep
+    // the feet under the planted pose, including the stop from a sprint.
+    if (f.stop || f.level || f.push) {
+      turn[3] = .267*f.stop+.11*f.level+.22*f.push*f.loose; about(pose, B.spine, X);
+      turn[3] = -.128*f.stop-.043*f.level-.145*f.push*f.loose; about(pose, B.neck, X);
+      turn[3] = .097*f.level-.078*f.stop; about(pose, B.neck, Z);
     }
     if (f.prone) {
       turn[3] = f.prone * PRONE_BODY.spine; about(pose, B.spine, X);
@@ -215,10 +227,11 @@ export function createChibiProcedural(ops, rig, look, player = null) {
       turn[3] = raise * AIM_NECK; about(pose, B.neck, X);
       turn[3] = -raise * (AIM_BEND + AIM_NECK); about(pose, B.head, X);
       if (f.kick) {
-        const punch = f.kick * SHOT_LEAN * (1-.46*f.brace);
+        const punch = f.kick * SHOT_LEAN * (1-.46*f.brace-.32*f.ads);
         turn[3] = -punch; about(pose, B.chest, X);
         turn[3] = .65*punch; about(pose, B.chest, Y);
-        turn[3] = .54*punch; about(pose, B.neck, X);
+        turn[3] = .33*punch; about(pose, B.neck, X);
+        turn[3] = -.41*punch; about(pose, B.head, Z);
       }
     }
     // A gun held side-on: the upper body turns off the aim at the waist (spine
@@ -348,7 +361,8 @@ export function createChibiProcedural(ops, rig, look, player = null) {
     // A long cuff needs room at the belt. Lower the trailing elbow
     // through the last part of the backswing, keeping the shoulder low.
     const clear = look.dress?.cuffFit?.trail && !f.gun && lead < 0 ? run*lead*lead : 0;
-    const pitch = ready - N.upperBack - run*N.upperRun + f.flinch*N.armFlinch + back + .19*clear;
+    const pitch = ready - N.upperBack - run*N.upperRun + f.flinch*N.armFlinch + back + .19*clear
+      + .16*(lead-late) - .19*f.push;
     const bend = N.bend + run*N.bendRun + late*(N.bendSwing + run*N.bendSwingRun);
     // Clear the belt on the way through, narrow towards the chest on
     // the forward stroke. The elbow pole is the upper arm's direction.

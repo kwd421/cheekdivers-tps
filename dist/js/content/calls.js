@@ -258,6 +258,11 @@ export const CALLS = Object.freeze({
     code: ["left", "down", "right", "down", "right", "down", "up"],
     run: { ...VEHICLE_DROP.run, vehicle: "porter2Turret" },
   },
+  bigwoodDrop: {
+    ...VEHICLE_DROP, label: "빅우드", symbol: "빅",
+    code: ["left", "down", "up", "up"],
+    run: { ...VEHICLE_DROP.run, vehicle: "bigwood", hang: 5.4, faceCaller:true },
+  },
   grandeurDrop: {
     ...VEHICLE_DROP, label: "각그랜저", symbol: "각",
     code: ["left", "down", "right", "up"],

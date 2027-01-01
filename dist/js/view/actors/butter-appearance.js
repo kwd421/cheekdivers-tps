@@ -141,7 +141,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
   // clip takes over) the last pose shown is eased into the new one over
   // BLEND_SECONDS (engine/anim/output-fade.js), so the throw or the roll does
   // not snap back to the stance.
-  let floor = null;
+  let floor = null, strideExit = false;
   // During the final push, the support plane rises with the actor from
   // inside the hole. Blend in the actual slope before starting the walk.
   const lip = (x, z) => {
@@ -165,6 +165,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
     if (options?.thirdPerson && last[3] && !heldWeapon && list)
       for (let i = 0; i < list.length; i++)
         if (!LOWER_BODY.includes(list[i].name)) fade.keepRotation(chibi.pose, i);
+    const previousRoll = last[2].rollPhase != null;
     last[0] = name; last[1] = phase; last[2] = motion; last[3] = heldWeapon; last[4] = offhand;
     if (!bones || disposed) return;
     // One presentation sample for the body, foot planting, cloth and face.
@@ -196,7 +197,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
       eyes?.(now, motion);
       return;
     }
-    const cue = animator?.sample(now);
+    const cue = motion.palm == null && animator?.sample(now);
     if (cue) {
       motion = copyPoseMotion(animated, motion);
       if (cue.recover) {
@@ -217,9 +218,13 @@ export function createChibiAppearance({ root, animator, context, options }, look
     }
     const pose = chibi.pose;
     const dancing = emoteFor.get(name);
-    if (motion.rider?.gun || motion.handwheel || dancing) heldWeapon = offhand = null;
+    if (motion.palm != null || motion.rider?.gun || motion.handwheel || dancing) heldWeapon = offhand = null;
     let idle, heldClip, standing = false;
-    if (chibi.select(name, motion, now)) heldClip = chibi.fullBody(motion, heldWeapon, now);
+    const full = chibi.select(name, motion, now);
+    if (motion.palm != null) {
+      chibi.onPalm(motion);
+      idle = "palm";
+    } else if (full) heldClip = chibi.fullBody(motion, heldWeapon, now);
     else {
       standing = !chibi.lying;
       poseRefresh(wrapper, true, false);
@@ -233,10 +238,13 @@ export function createChibiAppearance({ root, animator, context, options }, look
     // Holstering changes the arm layer even when the gait stays the
     // same. Fade from the grip to the free swing as well as into a draw.
     const draw = heldWeapon?.hold?.drawSupport < 1 ? heldWeapon : Boolean(options?.thirdPerson && !heldWeapon);
-    fade.source(clock, 0, key || draw, upper, dancing ? name : idle);
+    // Let the first running step carry the hips out of the tuck.
+    if (fade.source(clock, 0, key || draw, upper, dancing ? name : idle))
+      strideExit = previousRoll && chibi.walking;
     profiler.enterDetail(S.fade);
-    fade.apply(pose, clock, 0, motion.rollPhase != null ? .046 : BLEND_SECONDS);
-    const stretch = chibi.stretch;
+    fade.apply(pose, clock, 0, motion.rollPhase != null ? .046 : strideExit ? .074 : BLEND_SECONDS);
+    // Impacts, running and bracing may peak on the same frame.
+    const stretch = Math.max(.775,Math.min(1.235,chibi.stretch));
     if (stretch !== 1) {
       deformed = bones.get("Head");
       headRest.copy(deformed.scale);

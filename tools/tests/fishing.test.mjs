@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { fieldDeepWater, fieldWater } from "../../dist/js/content/maps/map-field-rules.js";
 import { WORLD_RECIPES } from "../../dist/js/content/maps/world-recipes.js";
 import { decodeValue, encodeValue, constant } from "../../dist/js/engine/world/recipes.js";
-import { CAST, FISH } from "../../dist/js/content/anim/fishing.js";
+import { CAST, FISH, FIGHT, PAIL } from "../../dist/js/content/anim/fishing.js";
+import { fishingPrompt } from "../../dist/js/rules/simulation/fishing.js";
 import { WorkerViewState } from "../../dist/js/rules/simulation/worker-state.js";
 import { dt, raid, types } from "./lib/field-raid.mjs";
 
@@ -41,11 +42,12 @@ test("shore interaction, false bite, strike, catch, recast, damage and release r
   input.keys.delete("KeyW");
   const f = player.fishing;
   assert.equal(f.level,-.25);
-  const until = test => { for(let i=0;i<600 && !test();i++) step(); assert.ok(test()); };
+  const until = test => { for(let i=0;i<12/dt && !test();i++) step(); assert.ok(test()); };
   until(()=>f.cast >= f.bite-CAST.nibble);
   interact();
   assert.ok(f.pull>=0 && !f.caught);
   until(()=>f.pull<0);
+  f.kind=0;
   until(()=>f.cast >= f.bite+.08);
   input.buttons.add(0);
   interact();
@@ -58,11 +60,52 @@ test("shore interaction, false bite, strike, catch, recast, damage and release r
   assert.equal(gun.instance.rounds,ammo);
   until(()=>f.pull<0);
   assert.ok(!f.caught && f.cast<.05);
+  for (const kind of [1,2]) {
+    f.kind=kind;
+    until(()=>f.cast >= f.bite+.08);
+    interact();
+    assert.ok(f.hook>=0 && !f.caught);
+    input.keys.add("KeyF");
+    until(()=>f.stress>0);
+    assert.ok(guest.fill().players[0].fishing.stress>0);
+    // The player can see when to lift the finger. Holding straight
+    // through the run loses the fish.
+    until(()=>f.pull>=0);
+    input.keys.delete("KeyF");
+    assert.ok(!f.caught);
+    until(()=>f.pull<0);
+    f.kind=kind;
+    until(()=>f.cast >= f.bite+.08);
+    interact();
+    let lettingGo=false, runs=0;
+    until(()=>{
+      if (f.pull>=0) return true;
+      const release=fishingPrompt(f).includes("떼기");
+      if (release && !lettingGo) runs++;
+      lettingGo=release;
+      if (release) input.keys.delete("KeyF"); else input.keys.add("KeyF");
+      return false;
+    });
+    input.keys.delete("KeyF");
+    assert.equal(runs,FIGHT[kind].runs.length);
+    assert.ok(f.caught && guest.fill().players[0].fishing.caught);
+    until(()=>f.pull<0);
+  }
   combat.vitals.health--;
   step();
   assert.equal(guest.fill().players[0].fishing,null);
+  // A little inlet around one chair leg. The rod can reach open water,
+  // but the original tackle position would put the case in the inlet.
+  const water = sim.query.space.waterAt, at = water.surfaceAt;
+  water.surfaceAt = (x,z,depth) => z > player.position.z+.12 && Math.abs(x-player.position.x)>.3
+    ? -.01 : at(x,z,depth);
   interact();
   assert.ok(player.fishing);
+  const site = PAIL.layouts[guest.fill().players[0].fishing.kit];
+  assert.equal(site,PAIL.layouts[player.fishing.kit]);
+  for (const [x,z] of [[site.x,site.z],[site.boxX,site.boxZ]]) {
+    assert.equal(water.surfaceAt(player.position.x+x,player.position.z+z),undefined);
+  }
   input.keys.add("KeyS");
   step();
   assert.ok(!player.fishing && !player.operating);
