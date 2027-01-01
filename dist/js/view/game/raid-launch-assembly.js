@@ -1,5 +1,6 @@
 import { DEPLOYABLE } from "../../content/campaign/definitions.js";
 import { gameFor } from "../../content/games/index.js";
+import { FIELD_FACTION } from "../../content/maps/mapgen/factions/index.js";
 import { createKitSession } from "../../rules/simulation/kit-session.js";
 import { creationSeal } from "../../engine/render/creation-seal.js";
 import { lockDuringGesture } from "../../engine/input/input.js";
@@ -35,7 +36,7 @@ export const raidLaunchMethods = {
     this.frames.resetTiming();
     const { signal } = preparation.controller;
     try {
-      const { faction, job } = coop ?? loadout ?? {};
+      const { job } = coop ?? loadout ?? {};
       // The sortie click (or key) locks the mouse now, while its gesture lasts:
       // Chrome's first lock shows its own notice, a ~28 ms frame and ~0.3 s at
       // half rate on a 144 Hz screen (7900 GRE, 2026-11-30); under the loading
@@ -51,8 +52,8 @@ export const raidLaunchMethods = {
       const setupStart = this.frameDiagnostics ? performance.now() : 0;
       // Reuse only an untouched preview; a played map must still be rebuilt.
       const reusedPreview = !coop && !this.traversal && this.map?.id === selected && !this.map.raidUsed &&
-        (!faction || this.map.faction === faction) && this.map.mission?.job === job;
-      await this.loadRaidMap(selected, preparation, reusedPreview, coop?.raid.seed, faction, job);
+        this.map.faction === FIELD_FACTION && this.map.mission?.job === job;
+      await this.loadRaidMap(selected, preparation, reusedPreview, coop?.raid.seed, FIELD_FACTION, job);
       if (this.preparingRaid !== preparation) return;
       const map = this.map;
       map.raidUsed = true;

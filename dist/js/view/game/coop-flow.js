@@ -20,7 +20,7 @@ export const coopFlowMethods = {
         ? { session: createCoopSession(raid.map, p.pick).snapshot() } : {}) : null;
       const { kit } = gameFor(raid.map);
       const host = kit && decodeLoadout(kit, raid.players[0].pick);
-      this.coopRaid = { room, raid, index, session, authority, players, faction: host?.faction, job: host?.job };
+      this.coopRaid = { room, raid, index, session, authority, players, job: host?.job };
       await this.beginRaid(raid.map, this.coopRaid);
       if (!this.coopRaid || this.coopRaid.room !== room) return;
       if (!this.traversal?.worker || this.traversal.session !== session) {

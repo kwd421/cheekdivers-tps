@@ -112,10 +112,7 @@
 .ready-room .rr-arrows kbd{min-width:28px;height:28px;background:#ffffff1f;color:#fff;font:700 16px/1 var(--ui-text)}
 .rr-picker dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;color:#ffffffb3}
 .rr-picker dd{margin:0;text-align:right;font:18px/1.2 var(--ui-title);color:#fff}
-.rr-briefing{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-content:start}
-.ready-room .rr-faction{height:150px;background:#131a20f2;box-shadow:inset 0 0 0 1px #ffffff1f;font:800 24px/1 var(--ui-text);color:#ffffff8c;transition:.15s}
-.ready-room .rr-faction:enabled:hover{color:#fff;box-shadow:inset 0 0 0 1px #ffffff80}
-.ready-room .rr-faction[aria-pressed=true]{color:var(--a);box-shadow:inset 0 0 0 2px var(--a),inset 0 -5px 0 var(--a)}
+.rr-briefing{display:grid}
 .rr-status{margin:0;font-size:18px;font-weight:700;color:var(--a);text-shadow:0 1px 4px #000}
 .rr-keys{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:flex-end;gap:28px;padding:0 max(3%,calc((100% - 1400px)/2));background:#06090cf2;color:#ffffffb3}
 .rr-keys span{display:flex;align-items:center;gap:6px}
@@ -179,7 +176,7 @@
 .deck[data-view=gear] .rr-players button{position:relative;min-width:86px;height:52px;font-size:24px;font-weight:850;text-shadow:inherit}
 .deck[data-view=gear] .rr-players button[aria-pressed=true],.deck[data-view=gear] .rr-players button:enabled:not([aria-pressed=true]):hover,
 .deck[data-view=gear] .rr-window:active .rr-spin,.deck[data-view=gear] .rr-spin:is(:hover,:focus-visible){color:var(--sun);background:none}
-.deck[data-view=gear] .rr-players button[aria-pressed=true]::after,.deck[data-view=briefing] .rr-faction[aria-pressed=true]::after{content:"";position:absolute;
+.deck[data-view=gear] .rr-players button[aria-pressed=true]::after{content:"";position:absolute;
   bottom:2px;left:9%;width:82%;height:4px;transform:skew(-32deg);background:var(--sun);box-shadow:0 2px 3px #19112566}
 
 
@@ -315,7 +312,7 @@
 .deck[data-view=gear] .rr-tray .moved{box-shadow:inset 0 -3px var(--deck-valid)}
 
 /* The map on the left identifies both sites. Keep the matching photos and steps together. */
-.deck[data-view=briefing] .rr-briefing{width:min(58%,960px);margin:auto 0 auto auto;grid-template-columns:max(194px,24%) 1fr 174px;
+.deck[data-view=briefing] .rr-briefing{width:min(58%,960px);margin:auto 0 auto auto;grid-template-columns:max(194px,24%) 1fr;
   grid-template-rows:64px minmax(0,1fr) 78px;gap:0 46px;max-height:745px;align-content:stretch;
   text-shadow:var(--rim);animation:rr-in .2s ease-out;padding-right:8px}
 .deck[data-view=briefing] .rr-jobs h2{grid-column:2/-1;grid-row:1;display:flex;gap:18px;align-items:center;
@@ -349,12 +346,7 @@
 .rr-plan li{padding-left:2px;word-break:keep-all}
 .rr-plan li+li{margin-top:8px}
 .rr-plan li::marker{color:var(--teal);font:18px/1 var(--ui-title)}
-.deck[data-view=briefing] .rr-factions{grid-column:2/-1;grid-row:3;display:flex;align-items:center;gap:10px}
-.deck[data-view=briefing] .rr-factions b{margin-right:8px;font-size:19px;color:#fff9efbf}
-.deck[data-view=briefing] .rr-faction{position:relative;height:52px;color:var(--milk);padding:0 12px;font:820 23px/1 var(--ui-text);
-  text-shadow:inherit;background:none;box-shadow:none}
-.deck[data-view=briefing] .rr-faction:is([aria-pressed=true],:enabled:hover){color:var(--sun);box-shadow:none}
-.deck[data-view=briefing] .rr-return{grid-column:3;grid-row:3;align-self:center;justify-self:end;gap:12px;width:146px;
+.deck[data-view=briefing] .rr-return{grid-column:2;grid-row:3;align-self:center;justify-self:end;gap:12px;width:146px;
   font-size:21px;font-weight:840;height:54px;text-shadow:inherit}
 .deck[data-view=briefing] .rr-return:is(:hover,:focus-visible){color:var(--sun)}
 @media(min-aspect-ratio:2/1){

@@ -56,7 +56,6 @@ export const SHOULDER_GAME = {
     items: { marshmallowBite: 2 }, callSlots: 4,
     missionCalls: ["reinforce", "resupply"],
     callNames: { sionSnipe: "시온 저격", sionFleet: "시온 함대" },
-    factions: [{ id: "machine", name: "기계" }, { id: "swarm", name: "벌레" }, { id: "psionic", name: "초능력" }],
     players: [{ id: "uros", name: "우로스" }, { id: "butter", name: "버터" },
       { id: "renewa", name: "흑뉴아", bodyFit: RENEWA_FIT }],
     // Loose guns round the fallen player, in metres from her feet.

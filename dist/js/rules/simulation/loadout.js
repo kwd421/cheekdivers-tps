@@ -1,19 +1,20 @@
 
 // What a player takes on a sortie of a game with its own kit (content/games):
 // { primary, sidearm, grenade, calls: up to kit.callSlots kinds or null,
-// faction, ready, optional player look }. The co-op room carries it as a short code
+// ready, job, optional player look }. The co-op room carries it as a short code
 // (server/signal/rooms.mjs `pick`): a digit for each item, one character
-// per call, then ready, faction and optionally the selected job. Only an alternate look adds its ID.
+// per call, then ready, a reserved zero and optionally the selected job.
+// Read the old faction digit (0–2) without changing the player's gear or job.
 // 9 is an empty call slot. Old saves have no suffix and use the first look.
 const SLOTS = ["primary", "sidearm", "grenade"];
 const listOf = { primary: "primaries", sidearm: "sidearms", grenade: "grenades" };
 const EMPTY = "9", CALL_KEYS = "012345678abcdefghijklmnopqrstuvwxyz";
-const CODE = /^\d{3}-[0-9a-z]{1,8}-[01]\d\d?(?:-[a-z][a-z0-9_]{0,23})?$/;
+const CODE = /^\d{3}-[0-9a-z]{1,8}-[01][0-2]\d?(?:-[a-z][a-z0-9_]{0,23})?$/;
 
 export const defaultLoadout = kit => ({
   primary: kit.primaries[0], sidearm: kit.sidearms[0], grenade: kit.grenades[0],
   calls: Array.from({ length: kit.callSlots }, (_, i) => kit.calls[i] ?? null),
-  faction: kit.factions[0].id, ready: false,
+  ready: false,
   ...(kit.jobs && { job: kit.jobs[0].id }),
   ...(kit.players && { player: kit.players[0].id }),
 });
@@ -25,7 +26,7 @@ export function encodeLoadout(kit, loadout) {
   const look = kit.players?.find(p => p.id === loadout.player);
   const extra = look && look !== kit.players[0] ? "-" + look.id : "";
   const job = loadout.job && kit.jobs ? kit.jobs.findIndex(j => j.id === loadout.job) : "";
-  return `${gear}-${calls}-${Number(loadout.ready)}${kit.factions.findIndex(f => f.id === loadout.faction)}${job}${extra}`;
+  return `${gear}-${calls}-${Number(loadout.ready)}0${job}${extra}`;
 }
 // null: not a code this kit can read (another version's, or made up).
 export function decodeLoadout(kit, code) {
@@ -46,9 +47,9 @@ export function decodeLoadout(kit, code) {
   }
   if (picked.length !== kit.callSlots) return null;
   loadout.calls = [...picked].map(key => key === EMPTY ? null : kit.calls[CALL_KEYS.indexOf(key)]);
-  const set = loadout.calls.filter(Boolean), faction = kit.factions[tail[1]];
-  if (loadout.calls.includes(undefined) || new Set(set).size !== set.length || !faction) return null;
-  return { ...loadout, faction: faction.id, ready: tail[0] === "1" };
+  const set = loadout.calls.filter(Boolean);
+  if (loadout.calls.includes(undefined) || new Set(set).size !== set.length) return null;
+  return { ...loadout, ready: tail[0] === "1" };
 }
 // A call is taken once: picked again it moves to the new slot.
 export function withCall(loadout, index, kind) {

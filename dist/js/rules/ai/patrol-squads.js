@@ -53,7 +53,7 @@ export function roomFor(waves, count) {
   let remaining=activeLimit-(count ?? seats)-(base.departing ?? 0);
   for (const drop of base.drops) remaining-=drop.loads
     ? drop.loads.slice(drop.index).reduce((n,load)=>n+load.length,0)
-    : seats;
+    : seats + (drop.heavy ? 1 : 0);
   if (remaining<0) return false;
   for (const e of base.ai.enemies) {
     if (!e.alive) continue;

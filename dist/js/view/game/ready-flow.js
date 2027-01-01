@@ -30,7 +30,6 @@ export class ReadyRoom {
         uiSound(sound, tab === "walk" ? .072 : .144);
       },
       pick: (slot, kind) => this.change(slot.startsWith("call") ? withCall(this.loadout, Number(slot.slice(4)), kind) : { ...this.loadout, [slot]: kind }),
-      faction: faction => this.change({ ...this.loadout, faction }),
       ready: () => this.change({ ...this.loadout, ready: !this.loadout.ready }),
       invite: () => this.open(""), join: code => this.open(code), match: () => this.open("", true), leave: () => this.leave(),
     } });
@@ -42,7 +41,7 @@ export class ReadyRoom {
       const previous = this.loadout;
       if (loadout.ready !== previous.ready) {
         if (this.room) uiSound("readyLatch", loadout.ready ? .173 : .09);
-      } else if (loadout.job !== previous.job || loadout.faction !== previous.faction)
+      } else if (loadout.job !== previous.job)
         uiSound("chart", .127);
       else if (encodeLoadout(this.game.kit, loadout) !== encodeLoadout(this.game.kit, previous))
         uiSound("fitGear", .135);

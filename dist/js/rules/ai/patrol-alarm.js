@@ -111,12 +111,31 @@ function flights(waves, { at, target, exit }) {
   return path;
 }
 
+// Reserve at the flare, not the player. Once released, even a descending
+// unit is already in enemies. Recheck live positions if a tank drove up.
+function canSendHeavy(waves, drop) {
+  const { reinforcement: { heavy }, heavies: { limit, radius } } = waves.config;
+  let count = 0;
+  for (const enemy of waves.ai.enemies) {
+    if (!enemy.alive || enemy.profile.unit !== heavy.profile.unit) continue;
+    if (++count >= limit || groundDistance(drop.at, enemy.position) <= radius) return false;
+  }
+  // At release the other reservations have already respected this one.
+  if (drop.heavy) return true;
+  for (const other of waves.drops) {
+    if (!other.heavy) continue;
+    if (++count >= limit || groundDistance(drop.at, other.at) <= radius) return false;
+  }
+  return true;
+}
+
 // A reservation covers *both* loads until all their actors have faded.
 // A saturated pool can delay an approach but never shows an empty flight.
 export function scheduleDrop(waves, drop, capacity, first = true) {
-  const { formation, height, pool, ships, delay } = waves.config.reinforcement;
+  const { formation, height, pool, ships, delay, heavy } = waves.config.reinforcement;
   const event = { ...drop.at, duration: first && !drop.exit ? delay : 0 };
   if (formation && height > 0 && pool && ships > 0) {
+    if (first && heavy && canSendHeavy(waves, drop)) drop.heavy = heavy;
     drop.queued = waves.arrivals.length + waves.inbound >= capacity;
     if (!drop.queued) {
       waves.inbound++;
@@ -143,6 +162,12 @@ export function advanceDrop(waves, drop, dt, capacity) {
     waves.inbound--;
     drop.loads = dropLoads(waves.config.reinforcement);
     drop.index = 0;
+    if (drop.heavy && canSendHeavy(waves, drop)) {
+      const first = drop.loads[0];
+      first.unshift(drop.heavy);
+      if (!roomFor(waves, 0)) first.pop();
+    }
+    drop.heavy = null;
   }
   while (drop.remaining <= 1e-9) {
     const at = drop.flights[drop.index];

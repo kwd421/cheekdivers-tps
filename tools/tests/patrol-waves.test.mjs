@@ -1,4 +1,5 @@
-import { patrolWaves } from "./lib/field-raid.mjs";
+import { SHOULDER } from "./lib/tps-unit.mjs";
+import { at, patrolWaves, raid } from "./lib/field-raid.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WorldQueryRules } from "../../dist/js/rules/game/world-query-rules.js";
@@ -45,4 +46,64 @@ test("flare arrivals remember the reported position across the delay without bor
     assert.ok(arrival.actors.every(actor => !actor.attackIntent && !actor.canSee));
   }
   assert.ok(arrival.actors.some(actor => actor.combatSearching));
+});
+
+const target = (x, z) => ({ x, y: SHOT_HEIGHT, z });
+test("tank limits count both portals once, reserve before arrival and release destroyed armour", async t => {
+  const sim = await raid(t, { id: SHOULDER, waves: true });
+  const waves = sim.ai.patrolWaves;
+  const call = x => waves.drop(target(x, 30), target(0, 0), sim.player);
+  const tick = seconds => sim.context.run(() => waves.updateDrops(seconds));
+  const tanks = drop => drop.arrival.actors.filter(e => e.profile.unit === "carrier");
+  const first = call(-80);
+  tick(1);
+  const edge = call(-30), distant = call(40), third = call(110);
+  tick(4);
+  const [landing] = tanks(first);
+  assert.ok(landing.arrival);
+  landing.alive = false; // The other calls were already made while this tank was inbound.
+  tick(3);
+  assert.deepEqual([first, edge, distant, third].map(d => tanks(d).length), [1, 0, 1, 0]);
+  assert.equal(edge.arrival.actors.length, 6, "a blocked tank does not cancel infantry");
+  const replacement = call(-80);
+  for (const actor of edge.arrival.actors) actor.alive = false;
+  tick(7);
+  assert.equal(tanks(replacement).length, 1);
+  assert.equal(sim.ai.enemies.filter(e => e.alive && e.profile.unit === "carrier").length, 2);
+});
+
+test("a garrison tank counts from the call site at 50 m, including a tank that rolls in before release", async t => {
+  const sim = await raid(t, { id: SHOULDER, waves: true });
+  const waves = sim.ai.patrolWaves, tank = at(sim, waves.config.reinforcement.heavy, 0, 20);
+  const call = x => waves.drop(target(x, 20), target(0, 0), sim.player);
+  const land = drop => {
+    sim.context.run(() => waves.updateDrops(7));
+    return drop.arrival.actors.filter(e => e.profile.unit === "carrier").length;
+  };
+  assert.equal(land(call(50)), 0);
+  const moving = call(-70);
+  tank.position.x = -50;
+  assert.equal(land(moving), 0);
+  tank.position.x = 0;
+  assert.equal(land(call(-50.01)), 1, "the player is close to the tank, the flare is not");
+  assert.equal(land(call(105)), 0, "two alive on the map");
+});
+
+test("a descending tank blocks a nearby flare and the tank respects the last available seats", async t => {
+  const sim = await raid(t, { id: SHOULDER, waves: true });
+  const waves = sim.ai.patrolWaves, { ships, count, delay } = waves.config.reinforcement;
+  const seats = ships * count;
+  waves.config = { ...waves.config, activeLimit: seats };
+  const tick = seconds => sim.context.run(() => waves.updateDrops(seconds));
+  const first = waves.drop(target(0, 40), target(0, 0), sim.player);
+  tick(delay);
+  const tank = first.arrival.actors.find(e => e.profile.unit === "carrier");
+  assert.ok(tank.arrival);
+  waves.config = { ...waves.config, activeLimit: 2 * seats + 1 };
+  const second = waves.drop(target(0, 10), target(0, 0), sim.player);
+  tank.alive = false; // The incoming tank already prevented a second reservation.
+  tick(7);
+  assert.equal(first.arrival.actors.length, seats);
+  assert.equal(second.arrival.actors.length, seats);
+  assert.ok(second.arrival.actors.every(e => e.profile.unit !== "carrier"));
 });

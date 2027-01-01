@@ -34,6 +34,7 @@ export function spawnReserves(waves, extra=0) {
   const { oppositeCrossings: air, barracks } = waves;
   const sets = [[patrolReserve(waves), crossingSlots(waves)+extra],
     [dropReserve(waves.reinforcement), dropSlots(waves)]];
+  if (waves.reinforcement?.heavy) sets.push([[waves.reinforcement.heavy], waves.heavies.limit + extra]);
   if (air) sets.push([air.members, crossingSlots(air.limit ? air : waves)+extra]);
   if (barracks?.members) sets.push([barracks.members,(barracks.houses ?? 1)*(barracks.waves ?? 2)]);
   return sets;

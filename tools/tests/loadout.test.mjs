@@ -20,12 +20,21 @@ import { aimAt } from "./lib/field-raid.mjs";
 const { kit } = SHOULDER_GAME;
 const deckInput = () => Object.assign(new InputState(), { active: true });
 test("a loadout goes through the room's pick and back", () => {
-  const loadout = { ...defaultLoadout(kit), primary: "shotgun", sidearm: "tt33", grenade: "fire-grenade", calls: ["sionFleet", null, "sandbag", "cannaCannon"], faction: "swarm", ready: true };
+  const loadout = { ...defaultLoadout(kit), primary: "shotgun", sidearm: "tt33", grenade: "fire-grenade", calls: ["sionFleet", null, "sandbag", "cannaCannon"], ready: true };
   const code = encodeLoadout(kit, loadout);
   assert.match(code, /^[a-zA-Z0-9_-]{1,40}$/); // what server/signal/rooms.mjs takes
   assert.deepEqual(decodeLoadout(kit, code), loadout);
   for (const bad of ["pistol", "900-0123-00", "000-012-00", "000-0023-00", "000-0123-09", "000-812z-00", null])
     assert.equal(decodeLoadout(kit, bad), null, String(bad));
+});
+test("retired enemy choices keep gear, calls, character and job but never change a sortie", () => {
+  const expected = decodeLoadout(kit, "211-4910-001-butter");
+  assert.equal(expected.job, "mill");
+  for (const saved of ["211-4910-011-butter", "211-4910-021-butter"]) {
+    const pick = decodeLoadout(kit, saved);
+    assert.deepEqual(pick, expected);
+    assert.equal(encodeLoadout(kit, pick), "211-4910-001-butter");
+  }
 });
 test("a call is taken once", () => {
   const loadout = defaultLoadout(kit), moved = withCall(loadout, 0, loadout.calls[2]);

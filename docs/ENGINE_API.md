@@ -1833,9 +1833,12 @@ mate as reached for this pass. It can approach the same point next circuit.
 `enemyRules.stateMarks: false` drops the "?"/"!" over heads. A game rule `enemyChanges`
 (content/games) is laid over every map's `enemyRules`, and `patrolChanges` over its
 `patrolWaves` except its `oppositeCrossings` (`content/games/rule-changes.js`, read by `rulesOf`): records merge key by key,
-a list is replaced whole, `undefined` takes a key away. `patrolChanges.heavies: "garrison"` keeps the map's
-`heavy: true` squads in the site roster only, leaving the authored reinforcement pool unchanged (shoulder game).
-The optional `"drop"` policy also adds these squads to `reinforcement.pool`. `enemyChanges.everyUnit` goes over every row that names a unit, `enemyChanges.units: { <unit id>: changes }`
+a list is replaced whole, `undefined` takes a key away. `patrolChanges.heavies` removes `heavy: true` squads from
+walking patrols. A policy of `"garrison"` keeps them at sites and `"drop"` adds them to the random reinforcement pool.
+TPS uses `{ limit: 2, radius: 50 }`. The first heavy member supplies `reinforcement.heavy` outside the infantry rolls.
+At most one per call can join the first flight. Count live units and pending calls across the map and within
+the horizontal radius of the signal, including its boundary. Recheck live units at release. The extra unit
+takes an infantry seat if the active limit would otherwise be exceeded. `enemyChanges.everyUnit` goes over every row that names a unit, `enemyChanges.units: { <unit id>: changes }`
 goes over that unit's profile in every site guard, squad and drop row, and over a placed enemy's own
 profile (`mapEnemyProfile`, `changedUnit`: a third-person site's squad member); the id is the profile's `unit`,
 which `fieldCombat` writes from the faction's `roles` (the air drones have none). The shoulder game's
@@ -4017,7 +4020,7 @@ to outlive the batch.
 
 주요 임무가 있는 시뮬레이션은 `onExit(index,session,report)`로 좌석 순서의 `members[{result,count}]`, 임무 순서의 `objectives[{id,done}]`, 경과 시간 `seconds`를 보낸다. `count`는 각 전투 시스템의 `creditKill`이 집계한다. 방장은 먼저 탈출한 대원에게도 나머지 대원의 종료 때 기존 순차 채널로 결산을 갱신한다. 작전 중인 대원의 화면은 전환하지 않는다. `ui/game/sortie-report.js`는 현장 종료와 개인 갑판 복귀를 구분한다.
 
-`kit.jobs`가 있으면 출격 장비 코드에서 준비·진영 다음 한 자리가 임무 번호다. 예전 두 자리 저장값도 읽는다. 방장이 고른 본거지 임무의 `partner`가 외곽 임무다. 방장의 선택과 시드로 `map.mission`과 `map.mission.second`를 함께 만들고, 각각의 `origin`과 `branch`를 사용한다. `fieldWorks(mission)`의 순서가 작업 지점 키 `work:<순번>:<비트>`와 `mission.update.jobs[]`의 순서다. 분대는 두 현장을 동시에 진행할 수 있고 두 곳의 마무리 연출까지 끝나야 귀환이 열린다. 플레이어마다 진행 중인 상호작용은 독립이고, 작업장의 `workMask`, `turn`, `progress`는 권한을 가진 시뮬레이션에서 한 번 갱신하여 `mission.update.jobs[]`의 각 레코드로 전달한다. `map.worksites`는 현장별 첫 블록 종류를 키로 삼는다. 작업장의 움직이는 부분은 `workLive` 아래 두고 `workUpdate(clock, mask, turn, progress, motion)`에서 화면에 반영한다. 동상은 각 장치의 진행도와 손잡이 조작자 ID를 보낸다. 발전소는 `breakable` 물막이 파괴 후 수로가 차면 바늘 위치를 `rpm`으로 전송하고 동기 구간의 조작을 방장이 확정한다. 게스트는 움직이는 값만 프레임마다 보간하며 작업 완료와 담당자 변경은 즉시 적용한다.
+`kit.jobs`가 있으면 출격 장비 코드에서 준비 여부와 예약 숫자 0 다음 한 자리가 임무 번호다. 예전 진영 숫자 0~2는 읽고 무시하며, 임무 번호가 없는 저장값도 읽는다. TPS는 `FIELD_FACTION`으로 출격한다. 방장이 고른 본거지 임무의 `partner`가 외곽 임무다. 방장의 선택과 시드로 `map.mission`과 `map.mission.second`를 함께 만들고, 각각의 `origin`과 `branch`를 사용한다. `fieldWorks(mission)`의 순서가 작업 지점 키 `work:<순번>:<비트>`와 `mission.update.jobs[]`의 순서다. 분대는 두 현장을 동시에 진행할 수 있고 두 곳의 마무리 연출까지 끝나야 귀환이 열린다. 플레이어마다 진행 중인 상호작용은 독립이고, 작업장의 `workMask`, `turn`, `progress`는 권한을 가진 시뮬레이션에서 한 번 갱신하여 `mission.update.jobs[]`의 각 레코드로 전달한다. `map.worksites`는 현장별 첫 블록 종류를 키로 삼는다. 작업장의 움직이는 부분은 `workLive` 아래 두고 `workUpdate(clock, mask, turn, progress, motion)`에서 화면에 반영한다. 동상은 각 장치의 진행도와 손잡이 조작자 ID를 보낸다. 발전소는 `breakable` 물막이 파괴 후 수로가 차면 바늘 위치를 `rpm`으로 전송하고 동기 구간의 조작을 방장이 확정한다. 게스트는 움직이는 값만 프레임마다 보간하며 작업 완료와 담당자 변경은 즉시 적용한다.
 
 현장 작업은 `content/campaign/field-jobs.js`의 `work.points`에 둔다. E로 잡은 동안 WASD를 장치의 절대 위치로 바꿔 기존 포인터 두 축에 보내며 호스트의 `moveTool`이 누적 회전, 왕복, 정렬과 당김을 판정한다. `mission.update.jobs[i].tool`은 본인이 잡은 지점의 비트다. 작업 지점은 시야가 트인 10m 안에서 `CombatFeedback`의 흰 원을 쓰고, 바로 앞에서는 E 안내로 바뀐다. `site.branch`는 두 작업장의 최소 거리(m)이며 원격 지점은 `mission.branch`의 좌표와 방향을 쓴다.
 

@@ -79,7 +79,7 @@ export function readyRoom({ game, stage, act }) {
     }
     $(".rr-code").insertBefore(mine.root.querySelector(".rr-invite"), $(".rr-match"));
     mine.root.querySelector(".rr-console").insertAdjacentHTML("afterbegin", `<button class="rr-route" data-tab="briefing">
-      <span class="rr-heading"><b></b><em></em></span><span class="rr-pair"></span></button>
+      <span class="rr-heading"><b>작전 목표</b><em>작전대로  ›</em></span><span class="rr-pair"></span></button>
       <div class="rr-boarding"><strong></strong><span></span></div>`);
     picker.insertAdjacentHTML("afterbegin", '<div class="rr-pick-head"><strong></strong><button class="rr-apply">선택 <kbd>Enter</kbd></button><button class="rr-cancel">닫기 <kbd>Esc</kbd></button></div>');
     $(".rr-back").onclick = () => back();
@@ -138,7 +138,6 @@ export function readyRoom({ game, stage, act }) {
     briefing.classList.add("rr-jobs");
     briefing.innerHTML = `<h2>${deck} 작전서 <span></span></h2>
       <div class="rr-options"></div><div class="rr-plan"></div>
-      <div class="rr-factions"><b>적 진영</b></div>
       <button class="rr-return" data-tab="gear">장비로 돌아가기 <kbd>Esc</kbd></button>`;
     const options = $(".rr-options");
     for (const job of kit.jobs) {
@@ -255,14 +254,6 @@ export function readyRoom({ game, stage, act }) {
     code.onfocus=clearKeys;
   }
 
-  const factions = kit.factions.map(({ id, name }) => {
-    const b = document.createElement("button");
-    b.className = "rr-faction";
-    b.textContent = name;
-    b.onclick = () => act.faction(id);
-    ($(".rr-factions") ?? briefing).append(b);
-    return [b, id];
-  });
   function openPicker(slot, restoreFocus = true) {
     if (!state || state.players[state.me].loadout.ready) return;
     const previous = picking;
@@ -286,7 +277,6 @@ export function readyRoom({ game, stage, act }) {
   function render() {
     if (!state) return;
     const { players, me, host, code: room, status } = state, mine = players[me].loadout;
-    const faction = kit.factions.find(f => f.id === players[0].loadout?.faction) ?? kit.factions[0];
     if (jobs.length) {
       const pick = players[0].loadout?.job ?? kit.jobs[0].id;
       if (pick !== currentJob) {
@@ -296,15 +286,13 @@ export function readyRoom({ game, stage, act }) {
           ${photo(j)}<strong>${seal(index)}${j.name}</strong></span>`).join("");
         $(".rr-plan").innerHTML = pair.map(orderSheet).join("");
       }
-      setText($(".rr-heading b"), tab==="launch" ? faction.name+"  ·  두 임무 완수" : "적 진영 · " + faction.name);
-      setText($(".rr-heading em"), "작전대로  ›");
       setText($(".rr-briefing h2 span"), !host ? "방장이 선택합니다" : mine.ready ? "준비 취소 후 변경" : "두 현장 완수 · 순서 자유");
       for (const b of jobs) {
         b.disabled = !host || mine.ready;
         b.setAttribute("aria-pressed", String(b.dataset.job === pick));
       }
     }
-    setText($(".rr-title p"), deck ? players.length + " / " + SEATS : faction.name);
+    setText($(".rr-title p"), players.length + " / " + SEATS);
     if (deck) {
       setText($("h1"), tab==="launch" ? "출격 준비" : stationName(tab) ?? deck);
       const ready = players.filter(p => p.loadout?.ready && p.connected).length;
@@ -373,10 +361,6 @@ export function readyRoom({ game, stage, act }) {
     for (const [b, id] of looks) {
       b.disabled = mine.ready || Boolean(picking);
       b.setAttribute("aria-pressed", String(id === mine.player));
-    }
-    for (const [b, id] of factions) {
-      b.disabled = !host || mine.ready;
-      b.setAttribute("aria-pressed", String(id === faction.id));
     }
   }
   function switchTab(next, restoreFocus = true) {

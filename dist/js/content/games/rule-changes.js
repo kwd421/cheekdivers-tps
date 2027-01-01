@@ -10,8 +10,8 @@
 //                  rules but for patrolChanges' `oppositeCrossings`: its
 //                  keys over theirs (a game's drones from as far as its patrols),
 //                  their members by `units` as everywhere;
-//                  `heavies`: keep heavy squads at their sites ("garrison")
-//                  or also allow them in the reinforcement pool ("drop")
+//                  `heavies`: sites only ("garrison"), random pool ("drop")
+//                  or one per call, subject to { limit, radius }.
 // Records are merged key by key, a list is replaced whole, and `undefined`
 // takes a key away.
 
@@ -31,8 +31,11 @@ const each = (list, change) => list && Object.freeze(list.map(change));
 // Sites have already taken their armour from the map's full roster.
 function assignHeavies(waves) {
   const { squads, reinforcement, heavies } = waves;
-  if (!heavies || !squads?.some(squad => squad.heavy)) return waves;
+  const heavy = heavies && squads?.find(squad => squad.heavy)?.members[0];
+  if (!heavy) return waves;
   const patrols = squads.filter(squad => !squad.heavy);
+  if (heavies.limit && reinforcement?.pool)
+    return { ...waves, squads: patrols, reinforcement: { ...reinforcement, heavy } };
   if (heavies === "garrison") return { ...waves, squads: patrols };
   if (heavies !== "drop" || !reinforcement?.pool) return waves;
   return { ...waves, squads: patrols, reinforcement: { ...reinforcement,
@@ -72,6 +75,7 @@ export function withChanges(rules) {
       ...(members && { members: each(members, member) }),
       ...(squads && { squads: each(squads, squad => Object.freeze({ ...squad, members: each(squad.members, member) })) }),
       ...(reinforcement && { reinforcement: Object.freeze({ ...reinforcement,
+        ...(reinforcement.heavy && { heavy: member(reinforcement.heavy) }),
         ...(reinforcement.pool && { pool: each(reinforcement.pool, member) }),
         ...(reinforcement.members && { members: each(reinforcement.members, member) }) }) }) });
   }

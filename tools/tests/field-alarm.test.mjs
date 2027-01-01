@@ -231,7 +231,7 @@ test("placed guards and patrols share a single flare with incoming squads, never
   const far = target(40, 0), alarm = waves.alarm;
   assert.equal(alarm.canRaise(other, far), false);
   sim.context.run(() => waves.updateDrops(7));
-  assert.ok(waves.arrivals[0].actors.length);
+  assert.equal(waves.arrivals[0].actors.filter(e => e.profile.unit === "carrier").length, 1);
   sim.context.run(() => alarm.update(60));
   assert.ok(alarm.canRaise(other, far));
   assert.equal(waves.canSignal(first), false, "still at the alarm point");

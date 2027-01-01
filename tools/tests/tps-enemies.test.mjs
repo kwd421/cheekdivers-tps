@@ -229,6 +229,7 @@ test("a flare brings two timed loads to reachable points, with one shared reserv
   assert.equal(w.drops.length, 0);
   assert.equal(load.pending, false);
   assert.equal(load.actors.length, n + d.loads[1].length);
+  assert.equal(load.actors.filter(a => a.profile.unit === "carrier").length, 1);
   assert.notEqual(load.actors[n].route.group, load.actors[0].route.group);
   assert.ok(load.actors.slice(n).every(a => a.position.x > 6 && a.answeredAlarm));
   assert.equal(sim.ai.bodySeparation.budgets, budget);
@@ -399,7 +400,7 @@ test("on a slope its blows land, and its stomp does not reach her on a ledge", a
   assert.ok(vitals.health < full, `clawer ${enemy.state} ${Math.hypot(enemy.position.x, enemy.position.z).toFixed(1)} m off`);
 });
 
-test("third-person tanks guard sites only, with no patrol or reinforcement slots; top-down tanks still patrol", () => {
+test("TPS reserves R41 armour per call, outside the walking patrols and random infantry rolls", () => {
   const tank = rows => rows.filter(row => row.profile.unit === "carrier").length;
   const combat = JSON.parse(JSON.stringify(fieldCombat(FIELD_FACTIONS.machine)));
   const ours = rulesOf({ id: SHOULDER, ...combat }).patrolWaves, shared = rulesOf({ id: "fixture", ...combat }).patrolWaves;
@@ -407,6 +408,7 @@ test("third-person tanks guard sites only, with no patrol or reinforcement slots
   assert.equal(tank(shared.reinforcement.pool), 0);
   assert.equal(tank(ours.squads.flatMap(s => s.members)), 0);
   assert.equal(tank(ours.reinforcement.pool), 0);
+  assert.equal(ours.reinforcement.heavy.profile.appearance, "r41");
 });
 
 test("a tank's glow once begun ends in its shell, though she runs out of its range", async t => {
