@@ -20,7 +20,13 @@ import { CALLS } from "../../content/calls.js";
 
 const GRAVITY = 9.81;
 // s a dropped vehicle falls: from `hang` m under the plane to the ground.
-export const dropSeconds = (plane, run) => Math.sqrt(2 * (plane.height - run.hang) / GRAVITY);
+export const dropSeconds = (plane, run) => run.descent?.seconds ?? Math.sqrt(2 * (plane.height - run.hang) / GRAVITY);
+// The suit is already falling at the top of the visible flight. Specify
+// the height and travel time, then solve for the initial downward speed.
+export function descentHeight({ height, seconds }, age) {
+  const left = Math.max(0, seconds - age);
+  return left * (height / seconds + .5 * GRAVITY * Math.min(seconds, age));
+}
 
 // Position and optional YXZ attitude in radians, nose +Z. Integrate a
 // smooth change in sideways speed at either end of the straight firing
@@ -111,7 +117,7 @@ function hoverAt(plane, t) {
 function firstLanding({ plane, run }) {
   if (run.pattern === "line") return plane.over + run.from / plane.speed;
   if (run.pattern === "carpet") return plane.over - (run.count - 1) / 2 * run.spacing / plane.speed;
-  if (run.pattern === "drop") return plane.over + run.hold + dropSeconds(plane, run);
+  if (run.pattern === "drop") return (plane ? plane.over + run.hold : 0) + dropSeconds(plane, run);
   return plane.over - run.range / plane.speed + Math.hypot(run.range, plane.height) / run.speed;
 }
 // Blasts the flyover calls among `kinds` can have going at once (all called
@@ -148,7 +154,7 @@ function reachesSurface(combat, c, shell) {
 }
 
 export const FLYOVER = {
-  length: call => gone(call),
+  length: call => call.plane ? gone(call) : firstLanding(call),
   firstHit: call => firstLanding(call),
   fleet: false,
   // thrown: where the beacon was thrown from (none: where she stands now);
@@ -158,7 +164,7 @@ export const FLYOVER = {
     let x = at.x - from.x, z = at.z - from.z;
     const d = Math.hypot(x, z);
     if (d > 1e-3) { x /= d; z /= d; } else { x = 0; z = 1; }
-    if (call.plane.course === "across") {
+    if (call.plane?.course === "across") {
       const side = simulationRandom() < 0.5 ? 1 : -1;
       [x, z] = [z * side, -x * side];
     }
@@ -189,7 +195,7 @@ export const FLYOVER = {
     }
     else if (run.pattern === "drop") {
       // Let go `hold` s into its stop over the beacon; it falls onto it.
-      const launch = plane.over + run.hold;
+      const launch = plane ? plane.over + run.hold : 0;
       add(0, 0, launch + dropSeconds(plane, run), launch, "vehicle");
     }
     else {
@@ -237,7 +243,10 @@ export const FLYOVER = {
           sourceId: combat.player.eventActor ?? "player", from: planeAt(c, shell.launch, launchAt), normal: { x: 0, y: 1, z: 0 } });
     }
     c.scanned = c.age;
-    if (c.vehicle) carryVehicle(support, c, c.shells[0], planeAt(c, Math.min(c.age, c.shells[0].launch), launchAt));
+    if (c.vehicle) {
+      const shell = c.shells[0];
+      carryVehicle(support, c, shell, run.descent ? shell.at : planeAt(c, Math.min(c.age, shell.launch), launchAt));
+    }
     // Its rounds heard as one gun run (run.gun: cue "<call>:gun") as the first leaves the plane.
     if (run.gun && !c.gunHeard && c.age >= c.shells[0].launch) {
       c.gunHeard = true;
@@ -245,9 +254,10 @@ export const FLYOVER = {
     }
     // The cannon line reaches the beacon ahead of the aircraft. Put the
     // pass's loudest moment over the beacon, after the gun has spun up.
-    const { over, path } = c.call.plane;
+    const { over, path } = c.call.plane ?? run.descent;
     const lag = run.gun && path?.pass ? (path.trail ?? 0) / path.pass : 0;
-    if (!c.passed && c.age >= over + lag - PASS_LEAD) {
+    const pass = run.descent ? run.descent.seconds - run.descent.wakeSeconds : over + lag - PASS_LEAD;
+    if (!c.passed && c.age >= pass) {
       c.passed = true;
       combat.ai.audio.cue?.(`${c.kind}:pass`, { at: c.at });
     }
@@ -270,13 +280,15 @@ function carryVehicle(support, c, shell, at) {
     Object.assign(v, { x: shell.at.x, y: shell.at.y, z: shell.at.z, carried: false });
     // The tyres absorb part of the approach speed. Keep enough for
     // a visible stroke without bottoming the springs on a higher drop.
-    const speed = GRAVITY * (shell.time - shell.launch) * (v.collider.up?.y ?? 1);
+    const speed = (run.descent ? run.descent.height / shell.time + .5 * GRAVITY * shell.time
+      : GRAVITY * (shell.time - shell.launch)) * (v.collider.up?.y ?? 1);
     v.collider.impactSpeed = Math.min(4, speed * .4);
     v.impact = v.collider.impactSpeed * .08;
     if (v.spec.sentry) readySentry(v, v.spec.sentry, support.combat.player);
   } else {
     const fall = Math.max(0, c.age - shell.launch);
-    Object.assign(v, { x: at.x, y: Math.max(shell.at.y, at.y - run.hang - 0.5 * GRAVITY * fall * fall), z: at.z });
+    const y = run.descent ? at.y + descentHeight(run.descent, fall) : at.y - run.hang - .5 * GRAVITY * fall * fall;
+    Object.assign(v, { x: at.x, y: Math.max(shell.at.y, y), z: at.z });
   }
   world.poseVehicle(v);
 }

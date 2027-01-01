@@ -1,7 +1,7 @@
 import { driveVehicle, coastVehicle, tickVehicle, vehicleHp, occupiedSeat, personalGunSeat, vehicleSeatPoint, aimingIntoCab } from "./vehicle-drive.js";
 import { seatName } from "./interaction-target.js";
 import { rulesOf } from "../../content/games/rules-of.js";
-import { readMoveCommand } from "./move-command.js";
+import { readMoveCommand, facesSight } from "./move-command.js";
 import { contentText } from "../../content/pack.js";
 import { stepStamina } from "../simulation/player-stamina.js";
 import { Vec3 } from "../../engine/lib/math/vec3.js";
@@ -50,14 +50,15 @@ export const vehicleRuntimeMethods = {
     const { input, player } = this, v = this.driving;
     player.sprinting = false;
     stepStamina(player, dt, false, player.loadWeight, player.carryLimit);
-    const command = readMoveCommand(input);
+    const yaw = input.camera?.yaw ?? v.yaw - Math.PI;
+    const command = readMoveCommand(input, this.driveInput ||= {}, v.spec.walker ? yaw : 0);
     command.handbrake = input.isDown("Space");
     const horn = !v.spec.walker && input.isDown("KeyT") && !v.broken;
     if (v.spec.walker) {
-      command.yaw = input.camera?.yaw;
-      command.firing = input.buttons.has(0) || input.buttons.has(2);
-      if (command.x || command.z || command.firing) this.combat.emoteAt = null;
-      if (this.combat.emoteAt != null) command.face = this.combat.emoteYaw;
+      const heading = command.x || command.z ? Math.atan2(command.x, command.z) : null;
+      const aim = facesSight(player, heading);
+      if (heading != null || aim) this.combat.emoteAt = null;
+      command.face = aim ? yaw + Math.PI : this.combat.emoteAt != null ? this.combat.emoteYaw : heading;
     }
     for (const code of SEATED_KEYS) input.consume(code);
     if (!v.spec.walker) input.cancelButtons?.();

@@ -102,7 +102,7 @@ export const SHOULDER_GAME = {
       resupply: { restock: { grenade: { max: 4, add: 2 } } },
       // Allow a pursuing squad room to advance during the fall and walk-out.
       reinforce: { castSeconds: APOSTLE_DIVE.descentSeconds, lifetime: 4, reinforce: APOSTLE_DIVE,
-        impact: { heave: true, sound: "diveImpact", soundLevel: 1.17 } },
+        impact: { heave: true, sound: "diveImpact", soundLevel: 1.53 } },
       sionSnipe: { target: { pick: "largest", search: 30 }, hit: { damage: 10000, armorPiercing: true, tier: 6 },
         splash: { radius: 2.5 }, cooldown: 180 },
     }),

@@ -178,7 +178,7 @@ export function fishingLine(group, parts) {
     const dip = !wet || f.flee ? 0 : smooth(0,.12,last)*(1-up-pull);
     const fight = f.hook>=0;
     const swim = fight ? smooth(0,.23,t-f.hook)*(1-run-pull) : 0;
-    const heat = Math.max(cue.warning*.79,Math.min(1,f.stress)*swim);
+    const heat = f.wind*swim;
     const extend = smooth(.67,.96,f.age);
     line.bend(rod,cue.bend+.092*tap+.19*dip,extend);
 
@@ -193,7 +193,7 @@ export function fishingLine(group, parts) {
     const bob = .021*sin(6*t) + .013*cos(4.4*t);
     const sideways = .04*sin(3*t)*smooth(0,.6,t-f.splash)*(1-run)+v*.19*sin(20*t)+.268*cue.strain;
     const away = d-.068*dip-run*.172+v*.075*cos(19*t) +
-      swim*(.044*cos(11*t)-.225*f.spin/FIGHT[f.kind].turns);
+      swim*(.055*cos(11*t)-.135*f.wind-.55*f.spin/FIGHT[f.kind].turns);
     end.set(s*away+c*sideways, y+bob-.088*tap-dip*.29+.22*swim, c*away-s*sideways);
 
     // A cruising silhouette turns, noses the bait, or bolts. Keep the
@@ -260,7 +260,7 @@ export function fishingLine(group, parts) {
       const swing = .125*sin((reel-.95)*8.6)*Math.exp(-Math.max(0,reel-.95)*1.87);
       from.set(.102+swing+.276*smooth(1.01,1.28,reel),
         1.01+sin(5*reel)*.044+.194*smooth(1.03,1.23,reel)-.134*smooth(1.64,2.53,reel),
-        1.03+.064*cos(reel*5)+.53*swing);
+        1.102+.064*cos(reel*5)+.53*swing);
       end.lerp(from,up);
       end.y += 3.36*up*(1-up);
       end.x += .49*up*(1-up);
@@ -312,8 +312,11 @@ export function fishingLine(group, parts) {
       wave(pail.position.x,pail.position.y+PAIL.rim,pail.position.z,reel-CAST.toss-.367,.57,true);
       return;
     }
-    if (swim>.05 && cue.run>=0 && cue.run<1.02) {
-      wave(end.x,y,end.z,cue.run% .355,.32+.28*Math.abs(cue.strain));
+    // The same spray follows the two ends of the tug. Let a fish's
+    // surge take priority, then pick up the angler's latest stroke.
+    const surge = cue.run>=0 && cue.run<1.02;
+    if (swim>.05 && reel<0 && (surge || f.lastTap>=0)) {
+      wave(end.x,y,end.z,surge ? cue.run% .355 : t-f.lastTap,surge ? .32+.28*Math.abs(cue.strain) : .31);
       return;
     }
     const jumping = reel>CAST.breach && f.caught;

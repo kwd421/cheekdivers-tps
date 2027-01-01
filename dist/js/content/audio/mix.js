@@ -49,10 +49,7 @@ export const LEVEL = { shot: 0.2, step: 1.3, door: 3.8, mech: 0.3, shout: 0.44, 
 // Shout and grab by offline render: a shout up close a little under a near
 // enemy shot (about -32 dB), a grab about -45 dB, over footsteps. // door x1.6 (user, 2026-11-02)
 // Recorded shots and handling against the synth they replace (gun-sounds.js):
-// about half as loud as a hit (user, 2026-10-28; shots near -20 dB, hits
-// near -14 dB, measured offline). Shots: open to GUN_TOP Hz, their boom
-// thinned below GUN_BOTTOM Hz; their harshness is softened in the files
-// (3 kHz dip, attack compressed: assets/guns/LICENSE.txt), as the cut-off
-// top and bottom only muffled them (user, 2026-10-28). Handling sounds stay
-// cut above MECH_TOP Hz.
+// Direct attacks are edited around -24 to -20 dBFS over 60 ms before
+// distance, gear and room gain. Keep upper-mid harshness out of the source
+// instead of muffling the listener's whole mix.
 export const GUN_SHOT_LEVEL = 2.5, GUN_MECH_LEVEL = 1.6, GUN_TOP = 7000, GUN_BOTTOM = 120, MECH_TOP = 2800;

@@ -122,7 +122,7 @@ export class SupportDeliveriesView {
         // missed phases on catch-up instead of playing them together.
         const previous = slot.dropLeft ?? Infinity, left = slot.dropLeft = descent * slot.call.castSeconds;
         if (slot.dive && delivery.mine) {
-          const { emergeAt, holdSeconds } = slot.call.reinforce, ready = emergeAt + holdSeconds;
+          const ready = slot.call.reinforce.emergeAt;
           if (left > 0 && this.audio?.running?.()) {
             diving = true;
             if (!this.wind?.playing) this.wind = SFX.loop(this.audio, "diveWind", this.audio.voiceOptions(.235));

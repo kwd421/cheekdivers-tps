@@ -33,7 +33,7 @@ await writeFile("dist/THIRD_PARTY_LICENSES.txt", "Three.js\n\n" + threeLicense +
   "\n\n" + flashLicense + "\n\n\n" + pixelfxLicense);
 // Styles are authored per area in dist/css and joined in cascade order into
 // dist/style.css (generated; edit the parts).
-const CSS_PARTS = ["base", "ui-kit", "dialog", "pause", "hud", "loadout", "ready-room", "boarding", "sortie-report", "coop"];
+const CSS_PARTS = ["base", "ui-kit", "dialog", "pause", "hud", "fishing", "loadout", "ready-room", "boarding", "sortie-report", "coop"];
 const fingerprint = text => createHash("sha256").update(text).digest("hex").slice(0, 16);
 const cssParts = await Promise.all(CSS_PARTS.map((name) => readText(`dist/css/${name}.css`)));
 cssParts[0] = cssParts[0].replace("fonts.css", "fonts.css?v=" + fingerprint(await readText("dist/fonts.css")));

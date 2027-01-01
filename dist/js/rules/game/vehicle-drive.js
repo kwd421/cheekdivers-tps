@@ -221,25 +221,22 @@ function arcadeSteer(v, input, arcade, dt) {
   return v.steer + (lock - v.steer) * response;
 }
 
-// Support pads on a dynamic body. Command velocity in camera space with
+// Support pads on a dynamic body. Use the same world-space input as the player with
 // bounded traction, leaving slope, airtime, impacts and walls to Jolt.
 const steps = { holdYaw: true, tyres: { rear: .04, front: .04, longitudinal: .04 }, yawRate: 0 };
 const traction = { x: 0, y: 0, z: 0 };
 function walk(v, command, dt) {
   const { body, spec } = v, { walker } = spec;
-  const { x, z, firing } = command, yaw = command.yaw ?? v.yaw - Math.PI;
+  const { x, z, face } = command;
   const stopping = v.broken || v.righting || v.starting > 0;
   const move = !stopping && !!(x || z);
-  const turn = angleDelta(v.yaw, command.face ?? yaw + Math.PI);
-  steps.yawRate = !stopping && (move || firing || v.pendingShot || v.hold > 0 || command.face != null)
-    ? clamp(turn*11 - pose.yawRate*.12, -walker.turn, walker.turn) : 0;
+  steps.yawRate = !stopping && face != null
+    ? clamp(angleDelta(v.yaw,face)*10 - pose.yawRate*.115, -walker.turn, walker.turn) : 0;
   if (Math.abs(steps.yawRate) < .003 && Math.abs(pose.yawRate) < .003) steps.yawRate = 0;
   body.system.drive(body, move || steps.yawRate ? steps : parked);
   if (stopping || !pose.contacts) return 0;
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  const n = (Math.hypot(x,z) || 1)/(1 - (1-walker.readySpeed)*v.draw);
-  const side = walker.side*x/n, ahead = (z > 0 ? spec.reverse : spec.speed)*z/n;
-  const dx = side*c + ahead*s - pose.vx, dz = ahead*c - side*s - pose.vz;
+  const speed = spec.speed * (1 - (1-walker.readySpeed)*v.draw) / (Math.hypot(x,z) || 1);
+  const dx = x*speed - pose.vx, dz = z*speed - pose.vz;
   const gain = Math.min(1, dt*(move ? spec.accel : spec.brake)/Math.max(.001,Math.hypot(dx,dz)));
   if (move || Math.hypot(pose.vx,pose.vz) > .07) {
     traction.x = dx*gain*spec.mass;

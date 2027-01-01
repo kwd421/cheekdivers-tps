@@ -3,10 +3,13 @@
   background:linear-gradient(110deg,#091720db,#0c151fc2 60%,#12222eac);border-radius:5px;color:#fff}
 .loadout-top{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3px 12px}
 .loadout-vehicle:not([hidden]){display:flex;justify-content:space-between;align-items:center;min-width:218px;font:16px/1.4 var(--ui-title);color:#a8e6f5}
-.loadout-vehicle.armed:not([hidden]){flex-direction:column;align-items:start;gap:3px;white-space:nowrap}
 .loadout-vehicle b{color:#fff;font:20px/1 var(--ui-title)}
 .loadout-vehicle.low b{color:#ff818a}
-.loadout-hud.mounted .loadout-top{display:none}
+.loadout-hud.mounted:not(.in-suit) .loadout-top,.in-suit .loadout-item,.in-suit .loadout-card:not(.suit-rounds){display:none}
+.loadout-hud.in-suit .suit-rounds{visibility:visible;filter:none;--teeth:15;--grade-ink:var(--deck-butter)}
+.suit-rounds img{object-fit:contain;filter:drop-shadow(0 0 1px var(--deck-paper)) drop-shadow(0 3px 1px var(--deck-ink))}
+.suit-rounds .slot-art img{width:100%;height:100%;transform:rotate(-12deg)}
+.weapon-hud .suit-rounds .slot-ammo small{font-size:19px;color:var(--deck-paper);text-shadow:0 2px 2px var(--deck-ink)}
 /* Keep only the reinforcement or spectator notice while controls are unavailable. */
 .loadout-hud.down>:not(.vitals-hud),.loadout-hud.down .vitals-hud>:not(.call-cooldowns),
 .loadout-hud.down .call-cooldowns>:not(.call-label){display:none}
@@ -230,7 +233,7 @@
 /* Spare magazines and individual shells carry different silhouettes. */
 .flight-loadout .loadout-deck{position:fixed;inset:auto 23px 17px auto;width:301px;height:110px;pointer-events:none}
 .flight-loadout.charted .loadout-deck{display:none}
-.flight-loadout:not(.charted,.mounted,.down):after{content:"";position:fixed;z-index:-1;pointer-events:none;right:0;bottom:0;width:365px;height:137px;
+.flight-loadout:not(.charted,.mounted:not(.in-suit),.down):after{content:"";position:fixed;z-index:-1;pointer-events:none;right:0;bottom:0;width:365px;height:137px;
   background:radial-gradient(ellipse farthest-side at bottom right,#2b2235ed,#2b223580 68%,transparent)}
 .flight-loadout .loadout-card{padding:20px 8px 23px 5px;gap:7px}
 .flight-loadout .loadout-card .slot-art{width:135px;height:61px}

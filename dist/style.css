@@ -837,16 +837,6 @@ label.option-row{grid-template-columns:96px 1fr 34px}
 
 .weapon-hud .ammo-menu [hidden],.weapon-hud [data-grenade-slot] .slot-art[hidden]{display:none}
 
-.reel-gauge:not([hidden]){position:absolute;left:50%;bottom:calc(9% + 39px);transform:translateX(-50%);
-  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px;
-  width:clamp(175px,21vw,286px);padding:7px 14px 8px 12px;color:#fff7da;text-shadow:0 1px #201718;
-  font-size:14px;font-weight:800;line-height:1.13;background:rgba(29,32,46,.89);border-radius:13px 6px}
-.reel-gauge i{overflow:hidden;border-radius:2px;background:#554f55;box-shadow:0 0 0 2px #181821;height:10px}
-.reel-gauge b{display:block;height:100%;transform-origin:left;background:linear-gradient(#b5fff1 34%,#66d9c2 35%)}
-.reel-gauge i:last-child{height:7px;background:linear-gradient(90deg,#554f55 68%,#853f39 68%)}
-.reel-gauge i:last-child b{background:#ffd174}
-.reel-gauge.taut i:last-child b{background:#ff6652}
-.reel-gauge.taut span:last-of-type{color:#ff9c89}
 .interaction-prompt [hidden]{display:none}
 .interaction-prompt.seated{top:auto;bottom:9%;width:max-content;max-width:94%}
 .interaction-prompt.seated .prompt-pill{height:auto;min-height:28px;padding:5px 12px;white-space:normal;text-align:center;line-height:1.3}
@@ -1074,15 +1064,55 @@ body:has(.flight-loadout.down) .mission-flight .mission-keys{display:none}
   background: #ffd670; border-radius: .1em;
 }
 
+/* The bobber always points to the same instant as the input judge. */
+.reel-gauge{
+  --line:#332435;position:absolute;left:50%;bottom:calc(9% + 51px);transform:translateX(-50%);
+  width:clamp(212px,25vw,335px);max-width:72vw;color:#fffaf0;text-align:center;
+  font:800 clamp(23px,2.52vw,37px)/1 var(--ui-title);pointer-events:none
+}
+.reel-gauge strong{
+  display:block;position:relative;bottom:19px;font:inherit;paint-order:stroke fill;
+  -webkit-text-stroke:.18em var(--line);text-shadow:0 .119em var(--line);
+  animation:bite-rise .36s ease-out both
+}
+.reel-gauge.now strong{color:#ffdf63;animation:bite-set .18s ease-out}
+.reel-gauge.wind strong{animation:none;bottom:11px;font-size:.79em;font-variant-numeric:tabular-nums}
+.reel-gauge div{
+  position:relative;height:clamp(17px,2.1vh,25px);box-sizing:content-box;
+  background:linear-gradient(to right,#3b4b5c var(--start),#ffda52 var(--start) var(--end),#3b4b5c var(--end));
+  border:3px solid var(--line);border-radius:7px;box-shadow:0 2px var(--line),inset 0 3px #ffffff36;
+}
+.reel-gauge.now div{box-shadow:0 0 0 2px #ffe58c,0 3px var(--line),inset 0 3px #fff6}
+.reel-gauge i{position:absolute;inset:-8px 0;pointer-events:none}
+.reel-gauge i::before,.reel-gauge i::after{
+  content:"";position:absolute;left:0;transform:translateX(-50%);background:white;
+  border:2px solid var(--line);border-radius:5px;width:4px;height:100%
+}
+.reel-gauge i::after{
+  height:18px;width:14px;top:-5px;border-radius:60% 60% 51% 51%;
+  background:linear-gradient(#ff5a42 43%,#762935 43% 51%,#fff9e9 51%);
+  box-shadow:inset 3px 1px #ffffff6b
+}
+.reel-gauge :is(b,small),.reel-gauge.wind i{display:none}
+.reel-gauge.wind div{background:#314054;height:15px}
+.reel-gauge.wind :is(b,small){display:block;transform-origin:left;border-radius:4px}
+.reel-gauge.wind b{height:100%;box-shadow:inset 0 4px #fff6;background:#70f2d7;border-right:5px solid #fffad8}
+.reel-gauge.wind small{height:4px;margin:8px 3px 0;background:#ffdd78;box-shadow:0 0 0 2px var(--line)}
+@keyframes bite-rise{0%{transform:scale(.74) translateY(15px)}34%{transform:scale(1.23) rotate(-7deg)}72%{transform:scale(.96) rotate(2deg)}100%{transform:rotate(-3deg)}}
+@keyframes bite-set{0%{transform:scale(1.24)}65%{transform:scale(.94)}}
+
 /* Keep the quick items below the weapon so the panel clears the firing shoulder. */
 .loadout-hud{left:20px;bottom:20px;transform:none;display:flex;flex-direction:column;gap:8px;padding:6px 12px 10px;
   background:linear-gradient(110deg,#091720db,#0c151fc2 60%,#12222eac);border-radius:5px;color:#fff}
 .loadout-top{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3px 12px}
 .loadout-vehicle:not([hidden]){display:flex;justify-content:space-between;align-items:center;min-width:218px;font:16px/1.4 var(--ui-title);color:#a8e6f5}
-.loadout-vehicle.armed:not([hidden]){flex-direction:column;align-items:start;gap:3px;white-space:nowrap}
 .loadout-vehicle b{color:#fff;font:20px/1 var(--ui-title)}
 .loadout-vehicle.low b{color:#ff818a}
-.loadout-hud.mounted .loadout-top{display:none}
+.loadout-hud.mounted:not(.in-suit) .loadout-top,.in-suit .loadout-item,.in-suit .loadout-card:not(.suit-rounds){display:none}
+.loadout-hud.in-suit .suit-rounds{visibility:visible;filter:none;--teeth:15;--grade-ink:var(--deck-butter)}
+.suit-rounds img{object-fit:contain;filter:drop-shadow(0 0 1px var(--deck-paper)) drop-shadow(0 3px 1px var(--deck-ink))}
+.suit-rounds .slot-art img{width:100%;height:100%;transform:rotate(-12deg)}
+.weapon-hud .suit-rounds .slot-ammo small{font-size:19px;color:var(--deck-paper);text-shadow:0 2px 2px var(--deck-ink)}
 /* Keep only the reinforcement or spectator notice while controls are unavailable. */
 .loadout-hud.down>:not(.vitals-hud),.loadout-hud.down .vitals-hud>:not(.call-cooldowns),
 .loadout-hud.down .call-cooldowns>:not(.call-label){display:none}
@@ -1306,7 +1336,7 @@ body:has(.flight-loadout.down) .mission-flight .mission-keys{display:none}
 /* Spare magazines and individual shells carry different silhouettes. */
 .flight-loadout .loadout-deck{position:fixed;inset:auto 23px 17px auto;width:301px;height:110px;pointer-events:none}
 .flight-loadout.charted .loadout-deck{display:none}
-.flight-loadout:not(.charted,.mounted,.down):after{content:"";position:fixed;z-index:-1;pointer-events:none;right:0;bottom:0;width:365px;height:137px;
+.flight-loadout:not(.charted,.mounted:not(.in-suit),.down):after{content:"";position:fixed;z-index:-1;pointer-events:none;right:0;bottom:0;width:365px;height:137px;
   background:radial-gradient(ellipse farthest-side at bottom right,#2b2235ed,#2b223580 68%,transparent)}
 .flight-loadout .loadout-card{padding:20px 8px 23px 5px;gap:7px}
 .flight-loadout .loadout-card .slot-art{width:135px;height:61px}

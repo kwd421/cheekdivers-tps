@@ -202,3 +202,35 @@ rotary.mp3         1-8, 3-42, 5-72, 8-9, 8-11, 8-176, 8-187
 8-201   Tovusound - Edward – Foleyart Collection Add-On Extended Footsteps/015_Foley_Footsteps_Asphalt_Boot_Walk_Fast_Run_Jog_Close.wav
 8-202   Tovusound - Edward – Foleyart Collection Add-On Extended Footsteps/169_Foley_Footsteps_Grass_Sneaker_Walk_Fast_Run_Jog_Close.wav
 8-204   Tovusound - Edward – Foleyart Collection Add-On Extended Footsteps/289_Foley_Footsteps_Rocks_Sneaker_Jump_Land_On_Two_Feet_Close.wav
+
+downrush.mp3 — seat separation, air, soil, recovery and two drop weights
+Edited from field-actions.mp3 (OpenAI Sound credits above) and these effects
+from the Sonniss GDC 2017 Game Audio Bundle. Layered, timed, pitched and mixed
+for in-game use. https://sonniss.com/gameaudiogdc/
+Licence https://sonniss.com/gdc-bundle-license/
+1-50    Articulated Sounds - Ice Skating/ICE Skater cloth move 10.wav
+1-70    Bluezone Corporation - Cinematic Trailer Sound Effects/Bluezone-BC0226-whoosh-impact-012.wav
+1-94    Bluezone Corporation - War Zone (Designed Explosions)/Bluezone-BC0214-explosion-whooshe-003.wav
+1-109   Byron Abadía - 365 SFX/068_Cable_Whoosh.wav
+3-91    Double Trouble Audio - Tanks and Jet/TAJ - Tank Battle Cannon Fire [XY Stereo]-001.wav
+3-98    Double Trouble Audio - Tools and Wood/Wooden Tearing 09.wav
+3-103   Double Trouble Audio - Wood Impacts and Debris/Rustles - Pile, Debris 22.wav
+3-125   Eiravaein Sound - Gravitas/Gravitas,bridge,stomp,average,arched,wood,metal,lightiron,gully,stream,forest,strong,rattle,hum,XY.wav
+3-133   Eiravaein Sound - Latchlocker/Latchlocker,steel,lever,small,close,release,squeak,snap,ring.wav
+4-93    Glitchedtones - Whooshes & Transitions/Whoosh Transition 066.wav
+4-129   Hzandbits - Money/Money,Coins,Hand,Count,x4.wav
+5-92    Mechanical Wave - Rock,Brick and Dirt - Part 02/Crumbling Rock Slide_RBDII 07.wav
+5-93    Mechanical Wave - Rock,Brick and Dirt - Part 02/Hit Rock into Gravel_RBDII 06.wav
+5-94    Mechanical Wave - Rock,Brick and Dirt - Part 02/Multiple Rock Hit Dirt_RBDII 07.wav
+5-95    Mechanical Wave - Rock,Brick and Dirt - Part 02/Rock Hit and Bounce Dirt_RBDII 06.wav
+5-103   Mindful Audio - Elements - Ice/thick ice hits impacts debris bright 03.wav
+6-4     Nikkö Barrera-Amaya - Vegetable Madness/BREAK_Spatula_Cabbage_3.wav
+6-20    Pole Position - Car Debris, Impacts & Crashes/mercedes_benz_dropped_1m_on_concrete_ls-5_2.wav
+6-21    Pole Position - Car Debris, Impacts & Crashes/peugeot_106_dropped_10m_on_metal_plates_zaxcom_191_1_S.wav
+8-25    SoundBits - Just Impacts - Extension II/Metal_Hit_Crash_199.wav
+8-26    SoundBits - Just Impacts - Extension II/Metal_Jolt_Rattle_Scrape_52.wav
+8-27    SoundBits - Just Impacts - Extension II/Misc_Hits_118.wav
+8-29    SoundBits - Open & Close/Cap_BeerBottle_02_01.wav
+8-51    SoundBits - Whooshes & Impacts 2/Whooshes_059.wav
+8-52    SoundBits - Whooshes & Impacts 2/Whooshes_135.wav
+8-181   The Soundcatcher - Antique Mills/ANTIQUE_MILL_BELL_RING_01.wav

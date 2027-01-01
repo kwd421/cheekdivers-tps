@@ -257,16 +257,6 @@
 
 .weapon-hud .ammo-menu [hidden],.weapon-hud [data-grenade-slot] .slot-art[hidden]{display:none}
 
-.reel-gauge:not([hidden]){position:absolute;left:50%;bottom:calc(9% + 39px);transform:translateX(-50%);
-  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px;
-  width:clamp(175px,21vw,286px);padding:7px 14px 8px 12px;color:#fff7da;text-shadow:0 1px #201718;
-  font-size:14px;font-weight:800;line-height:1.13;background:rgba(29,32,46,.89);border-radius:13px 6px}
-.reel-gauge i{overflow:hidden;border-radius:2px;background:#554f55;box-shadow:0 0 0 2px #181821;height:10px}
-.reel-gauge b{display:block;height:100%;transform-origin:left;background:linear-gradient(#b5fff1 34%,#66d9c2 35%)}
-.reel-gauge i:last-child{height:7px;background:linear-gradient(90deg,#554f55 68%,#853f39 68%)}
-.reel-gauge i:last-child b{background:#ffd174}
-.reel-gauge.taut i:last-child b{background:#ff6652}
-.reel-gauge.taut span:last-of-type{color:#ff9c89}
 .interaction-prompt [hidden]{display:none}
 .interaction-prompt.seated{top:auto;bottom:9%;width:max-content;max-width:94%}
 .interaction-prompt.seated .prompt-pill{height:auto;min-height:28px;padding:5px 12px;white-space:normal;text-align:center;line-height:1.3}

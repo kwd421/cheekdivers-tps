@@ -7,6 +7,7 @@ import { gameFor } from "../../content/games/index.js";
 import { CallScope } from "../../ui/combat/call-scope.js";
 import { CanvasLayers } from "../../engine/ui/canvas-layers.js";
 import { SkyShots } from "./sky-shot.js";
+import { descentHeight } from "../../rules/combat/flyover-cast.js";
 import { FlyoverView } from "./flyover-view.js";
 import { OrbitalDrop } from "./orbital-drop.js";
 import { ParticleBatch } from "../../engine/particles.js";
@@ -93,7 +94,7 @@ const glowTransform = new THREE.Object3D(), streakEye = new THREE.Vector3();
 const streakTransform = new THREE.Object3D();
 const streamUnscale = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0), lean = new THREE.Vector3();
-const headPoint = {};
+const headPoint = {}, falling = new THREE.Vector3();
 const cylinder = (r) => new THREE.CylinderGeometry(r, r, SHAFT.height, 12, 1, true).translate(0, SHAFT.height / 2, 0);
 // Beacon shafts. The incoming laser volley shares its own batch below.
 function shaftMaterials() {
@@ -344,6 +345,14 @@ export class SupportCallsView {
       for (const shell of c.shells ?? EMPTY) this.charged.delete(shell);
     }
     for (const c of casts) {
+      const descent = c.call.run?.descent;
+      if (descent) {
+        if (c.age < descent.seconds) {
+          falling.copy(c.at).y += descentHeight(descent, c.age);
+          this.deliveries.transit?.fall(falling, c.age / descent.seconds, descent.wake);
+        }
+        continue;
+      }
       if (c.call.orbital) {
         this.orbitals.get(c.kind)?.[c.owner ?? 0]?.update(c, this.render.camera.position,
           this.combat.grenades.view.fx.particles, this.slipstream, this.combat.ai.audioView, this.ventGlow);

@@ -1,4 +1,22 @@
-Gun sounds (dist/assets/guns/*.mp3)
+Field arms (dist/assets/guns/field-arms.mp3)
+Original single shots, bolt, magazine and cloth combined, pitched, filtered,
+levelled and cut for 5 weapons (3 reports per weapon and acoustic space).
+Individual recordings are not distributed in the game.
+Source single shots and handling from the F8 sets below. Additional effects:
+Sonniss GDC 2017 Game Audio Bundle — https://sonniss.com/gameaudiogdc/
+Licensed for synchronised use. https://sonniss.com/gdc-bundle-license/
+1-50    Articulated Sounds - Ice Skating/ICE Skater cloth move 10.wav
+3-91    Double Trouble Audio - Tanks and Jet/TAJ - Tank Battle Cannon Fire [XY Stereo]-001.wav
+3-92    Double Trouble Audio - Tanks and Jet/TAJ - Tank Battle Machine Guns (7.62 & 50 cal), Walkie Talkie Chatter [XY Stereo].wav
+4-8     Fascinated Sound - Scene Shop Tool Box/Impact Nail Gun 01 Single Shot Compressed Air and Action.wav
+4-42    Gamemaster Audio -  Gun Sound Pack/gun_revolver_pistol_shot_04.wav
+4-43    Gamemaster Audio -  Gun Sound Pack/gun_rifle_sniper_shot_01.wav
+4-44    Gamemaster Audio -  Gun Sound Pack/gun_semi_auto_rifle_cock_02.wav
+4-45    Gamemaster Audio -  Gun Sound Pack/gun_submachine_auto_shot_00_automatic_preview_01.wav
+6-63    Pole Position - The Warfare Library/warfare_t1b_cannon_firing_forest_distant_MKH8060_2.wav
+8-124   SoundMorph - MECHANISM/Mechanism - AssaultRifle_PickUp_004.wav
+
+Gun source recordings and dry fire
 
 From "Snake's Authentic Gun Sounds" and "Snake's SECOND Authentic Gun
 Sounds" by Snake / F8 Studios, https://f8studios.itch.io/snakes-authentic-gun-sounds

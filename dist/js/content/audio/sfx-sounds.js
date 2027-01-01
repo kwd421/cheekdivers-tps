@@ -4,6 +4,7 @@ import foley from "../../../assets/sfx/body-foley.mp3";
 import fieldAir from "../../../assets/sfx/field-air.mp3";
 import bankAir from "../../../assets/sfx/bank-air.mp3";
 import orchard from "../../../assets/sfx/orchard.mp3";
+import downrush from "../../../assets/sfx/downrush.mp3";
 import lakeside from "../../../assets/sfx/lakeside.mp3";
 import deckAir from "../../../assets/sfx/deck-air.mp3";
 import battlecry from "../../../assets/sfx/enemy-battlecry.mp3";
@@ -65,6 +66,7 @@ import orbitalLand from "../../../assets/sfx/orbital-118-land.mp3";
 // each region on preload, including its short attack and release margins.
 const region = url => (offset, duration, loop = false) => ({ url, sampleRate: 32000, offset, duration, loop });
 const boot = region(locomotion), tool = region(workbench), cabin = region(deckAir);
+const fall = region(downrush);
 const shore = region(lakeside), field = region(fieldMotion), body = region(foley), bank = region(bankAir);
 const steps = (slot, count = 6, width = 1) => Array.from({ length: count }, (_, i) =>
   boot((slot + width * i) * .4, width * .4));
@@ -139,6 +141,9 @@ export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
   heelTap: [shore(18.649, 0.572)],
   bankFlop: [shore(19.264, 1.066)],
   springBack: [shore(20.373, 0.517)],
+  biteBell: [shore(20.933, .651)],
+  hookNow: [shore(21.627, .221)],
+  haul: [shore(21.891, .588)],
   // The beds include 120 ms of matching handles for sample-bank's wrap.
   fieldAir: [{ url:fieldAir, sampleRate:32000, loop:true }],
   creek: [bank(0, 13.449, true)],
@@ -193,12 +198,16 @@ export const SFX = { ...FIELD_CLIPS, battlecry: [battlecry], grab: [grab],
   slingSeat: [{url:actions,offset:8.9,duration:.888}],
   tyreScrub: [{url:actions,offset:9.8,duration:2.094}],
   ricochet: [5.6,6.2].map(offset=>({url:actions,offset,duration:.57})),
-  diveKick: [{url:actions,offset:24,duration:.95}],
-  diveWind: [{url:actions,offset:15.2,duration:3.25}],
-  diveRush: [{url:actions,offset:18.5,duration:.88}],
-  diveImpact: [{url:actions,offset:19.4,duration:2.2}],
-  divePop: [{url:actions,offset:21.65,duration:1.21}],
-  diveReady: [{url:actions,offset:22.9,duration:.98}],
+  diveKick: [fall(0.0, 0.906)],
+  diveWind: [fall(0.95, 3.87)],
+  diveRush: [fall(4.864, 0.862)],
+  diveImpact: [fall(5.77, 2.018)],
+  divePop: [fall(7.832, 1.077)],
+  diveReady: [fall(8.953, 1.028)],
+  podRush: [fall(10.025, 0.394)],
+  podLand: [fall(10.463, 1.502)],
+  woodAir: [fall(12.009, 1.665)],
+  woodLand: [fall(13.718, 2.362)],
   workShower: [{url:rotary,offset:30.4,duration:11.93}],
   workSpindle: [{url:rotary,offset:44,duration:4.54}],
   workTeeth: [{url:rotary,offset:48.6,duration:3.96}],
@@ -244,7 +253,6 @@ export const SFX_VARIANTS = {
     [["thrust", 1.21], ["throw", .54, 1.63, .061]],
   ],
   // Air compression leads the impact. The latch hits several frames after the sub hit.
-  diveRush: [[["diveRush", .79, 1.83, 0, .19, .026], ["throw", .56, 1.35, .077]]],
   // A housing buckles, then the loose pieces scatter. Reuse the same
   // short mechanical impact budget as doors and equipment landings.
   applianceCrash: [[["applianceCrash", .7, 1.58], ["clink", .32, 1.23, .045], ["shelfCrash", .8, 1.8, 0, .4]],
@@ -296,6 +304,7 @@ export const SFX_LIMITS = {
   slingSeat: { voices: 1, gap: .23, fade: .045 },
   swipe: { spatialOnly: true, voices: 2, gap: .12, fade: .035 },
   applianceCrash: { spatialOnly: true, voices: 2, gap: .1, fade: .04, promote: 1.6 },
+  woodLand: { spatialOnly: true, voices: 2, gap: .085, fade: .04, promote: 1.5 },
   diveImpact: { spatialOnly: true, voices: 2, gap: .085, fade: .04, promote: 1.5 },
   bodyThud: { spatialOnly: true, voices: 2, gap: .1, fade: .04, promote: 1.6 },
   // Separate starters still follow each vehicle, including simultaneous starts.

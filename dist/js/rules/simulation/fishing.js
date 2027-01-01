@@ -1,4 +1,4 @@
-import { PAIL, CAST, FISH, FIGHT, RUN, fishRun, fishRushAge } from "../../content/anim/fishing.js";
+import { PAIL, CAST, FISH, FIGHT, STRIKE, canHook, biting, timeLeft, fishRun, fishRushAge } from "../../content/anim/fishing.js";
 import { clamp, angleDelta } from "../../engine/lib/math/scalar.js";
 import { random } from "./context.js";
 import { playerSound } from "./audio-events.js";
@@ -80,7 +80,7 @@ function selectWater(mode, f) {
 function prepare(f) {
   f.cast = -.001;
   f.hook = f.pull = -1;
-  f.wound = f.stress = f.wind = f.spin = 0;
+  f.wound = f.wind = f.spin = 0;
   f.lastTap = -1;
   f.caught = f.flee = false;
   f.kind = Math.floor(random()*FISH.length);
@@ -106,25 +106,30 @@ function approach(f, first) {
   f.bite = f.arrive + inspect + f.nips*f.gap;
 }
 
+function snap(f, sound) {
+  if (f.hook<0) f.hook = f.cast;
+  f.pull = f.cast;
+  sound("fish:snap");
+}
+
 function reel(f, pressed, dt, sound) {
-  const { drag, turns } = FIGHT[f.kind];
-  const age = f.cast-f.hook, rush = fishRushAge(f,fishRun(f));
-  const resisting = rush>=0 && rush<RUN.pull;
-  if (resisting && rush<dt) sound("fish:run", f.d-.19);
-  f.stress = Math.max(0,f.stress-dt*RUN.recover);
-  if (pressed && age>.14 && f.cast-f.lastTap>=RUN.cadence) {
+  const { turns } = FIGHT[f.kind];
+  const rush = fishRushAge(f,fishRun(f));
+  if (rush>=0 && rush<dt) sound("fish:run", f.d-.19);
+  if (pressed && f.wound<turns) {
     f.lastTap = f.cast;
-    f.stress += resisting ? .59 : drag;
-    if (!resisting) f.wound++;
-    if (f.stress<1) sound(resisting ? "fish:drag" : "fish:wind");
+    f.wound++;
+    sound(f.wound===turns ? "fish:haul" : "fish:wind");
   }
-  f.wind = Math.max(0,1-(f.cast-f.lastTap)/.22);
-  f.spin += (f.wound-f.spin)*(1-Math.exp(-18*dt));
-  if (f.stress>=1 || age>=RUN.timeout || f.spin>turns-.1) {
-    f.pull = f.cast;
-    f.caught = f.stress<1 && f.wound>=turns;
-    if (!f.caught) sound("fish:snap");
-  }
+  const since = f.cast-f.lastTap;
+  f.wind = Math.max(0,1-since/.186);
+  f.spin += (f.wound-f.spin)*(1-Math.exp(-23*dt));
+  if (f.wound>=turns) {
+    if (since>.145) {
+      f.caught = true;
+      f.pull = f.cast;
+    }
+  } else if (!timeLeft(f)) snap(f,sound);
 }
 
 const walking = input => input.isDown("KeyW","KeyA","KeyS","KeyD","ArrowLeft","ArrowRight","ArrowUp","ArrowDown");
@@ -236,28 +241,31 @@ export function tickFishing(mode, dt) {
   if (crossed(t,f.splash)) sound("fish:plop",f.d);
   if (t < f.splash) return;
   for (let i=1; i<=f.nips; i++) if (crossed(t,f.bite-i*f.gap)) sound("fish:tap",f.d);
-  if (f.flee && !pull) {
+  if (f.flee) {
     if (t>=f.bite+.87) approach(f,false);
     return;
   }
-  if (!f.flee && crossed(t,f.bite)) sound("fish:splash",f.d);
-  if (pull && !f.flee && t>=f.bite && t<f.bite+CAST.window) {
+  if (t<f.bite) return;
+  if (crossed(t,f.bite)) {
+    sound("fish:splash",f.d);
+    sound("fish:bite");
+  }
+  // Allow time to read the prompt. Incidental taps during the nibble
+  // and the first bounce of the sign don't count as a failed strike.
+  const age = t-f.bite;
+  if (crossed(age,STRIKE.start)) sound("fish:mark");
+  if (pull && canHook(age)) {
     f.hook = t;
     sound("fish:reel");
-  } else if (pull || t>=f.bite+CAST.window) {
-    f.pull = t;
-    sound("fish:slip");
-  }
+  } else if ((pull && age>=STRIKE.ready) || age>=STRIKE.duration) snap(f,sound);
 }
 
 export function fishingPrompt(f) {
   if (f.cast<0) return f.age<.64 ? "" : "마우스 조준 · 좌클릭 / {interact} 던지기";
-  if (f.pull<0 && f.hook>=0) {
-    const rush = fishRushAge(f,fishRun(f));
-    return rush>=-RUN.warn && rush<RUN.pull || f.stress>.76
-      ? "잠깐 힘 빼기" : "좌클릭 / {interact} 연타";
+  if (f.pull<0) {
+    if (f.hook>=0) return "좌클릭 / {interact} 연타!";
+    return biting(f) ? "노란 칸에서 좌클릭 / {interact}" : "";
   }
-  if (f.pull<0) return f.cast<f.splash ? "" : "좌클릭 / {interact} 챔질";
-  if (!f.caught) return f.hook>=0 ? "" : "앗, 놓쳤다!";
+  if (!f.caught) return f.cast-f.pull<1.38 ? "앗, 줄이 끊어졌다!" : "";
   return f.cast-f.pull>=CAST.show ? FISH[f.kind]+"!" : "";
 }

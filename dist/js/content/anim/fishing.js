@@ -1,6 +1,6 @@
 // The cast has a fixed release pose. Flight time varies with the selected
 // distance, and the splash, sight of the float and plop share f.splash.
-export const CAST = { open:1.04, release:.415, near:2.42, far:8.8, window:.92,
+export const CAST = { open:1.04, release:.415, near:2.42, far:8.8,
   breach:.51, show:1.02, toss:2.57, recast:3.37, retry:1.28, impact:.139, seat:.241, pole:.65, recover:2.234, right:2.59 };
 // Bucket and open case, in metres beside the chair. Shift the case
 // behind the seat first, so the catch still lands in front of the lens.
@@ -11,15 +11,20 @@ export const PAIL = { rim:.284, layouts:[
   { x:.677, z:-.655, boxX:.53, boxZ:-1.153 },
 ] };
 export const FISH = ["금붕어", "블루길", "무지개송어"];
-// A turn is one physical pump, released between taps. The same run clock
-// drives the shoulder, shadow, line colour, sound, HUD and the host.
+// Wait for the bite, strike once, then wind as fast as you like.
+// Start and end of the band are seconds on the same clock as the cursor.
+export const STRIKE = { start:.55, end:1.29, duration:1.64, ready:.3 };
 export const FIGHT = [
-  { turns:4,  runs:[],            drag:.125 },
-  { turns:7,  runs:[1.13],        drag:.157 },
-  { turns:10, runs:[.96, 2.98], drag:.184 },
+  { turns:8,  seconds:5, runs:[.83] },
+  { turns:10, seconds:5.6, runs:[.72,2.74] },
+  { turns:12, seconds:6, runs:[.66,2.33,4.15] },
 ];
-export const RUN = { warn:.33, pull:.77, timeout:11, recover:.45, cadence:.115 };
+export const RUN = { warn:.24, pull:.46 };
+export const canHook = age => age>=STRIKE.start && age<=STRIKE.end;
+export const biting = f => f.cast>=f.bite && !f.flee && f.pull<0 && f.hook<0;
+export const timeLeft = f => Math.max(0,1-(f.cast-f.hook)/FIGHT[f.kind].seconds);
 
+// A surge animates the line and angler. It never penalises a press.
 export function fishRun(f) {
   if (f.hook < 0) return -1;
   const list = FIGHT[f.kind].runs;

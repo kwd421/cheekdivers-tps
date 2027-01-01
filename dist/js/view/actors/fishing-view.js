@@ -243,13 +243,15 @@ export function createFishingView(root, floor) {
     const bite = f.flee ? 0 : smooth(f.bite,f.bite+.13,u)*(1-smooth(0,.1,Math.max(reel,f.hook>=0 ? u-f.hook : -1)));
     const hooked = f.hook>=0;
     const age = hooked ? u-f.hook : -1;
-    const brace = smooth(.206,.374,age)*(1-smooth(0,slipped?.052:.245,reel));
+    const brace = smooth(.101,.257,age)*(1-smooth(0,slipped?.052:.245,reel));
     const runIndex = fishRun(f), surge = fishRushAge(f,runIndex);
     const warn = smooth(-RUN.warn,-.03,surge)*(1-smooth(RUN.pull-.1,RUN.pull+.036,surge));
     const loadLine = smooth(-.074,.117,surge)*(1-smooth(RUN.pull-.19,RUN.pull+.235,surge));
     const side = runIndex===1 ? -f.direction : f.direction;
     const sprint = side*loadLine;
-    const crank = f.spin*Math.PI*1.49, winding = f.wind*brace;
+    const crank = f.spin*Math.PI*1.49;
+    const pump = u-f.lastTap;
+    const winding = (pulse(pump,0,.055,.22)-.21*pulse(pump,.15,.225,.32))*brace;
     parts.winch.rotation.x = crank;
     const offhand = grip.grips[0];
     offhand[0] = .111*brace;
@@ -311,16 +313,16 @@ export function createFishingView(root, floor) {
     grip.seated = seated;
     grip.lap = lerp(seatY+.133,ground,loose)*seated;
     grip.hop = hop+seated*seatY;
-    grip.kick = slipped ? kick : foot*waiting + .061*peck + .122*pull + .21*yank - .135*tug + .146*present - .067*pailLook;
+    grip.kick = slipped ? kick : foot*waiting + .061*peck + .122*pull + .152*winding + .21*yank - .135*tug + .146*present - .067*pailLook;
     grip.reach = smooth(.442,.739,t)*(1-loose);
     grip.clench = grip.reach;
-    grip.stretch = squash*lerp(stretch,1-.118*heave+.063*winding,brace)-.083*bite+.034*peck;
-    grip.lean = bow+lerp(lean,-.165+.493*heave-.13*winding+.038*Math.sin(crank),brace)*grip.reach
+    grip.stretch = squash*lerp(stretch,1-.118*heave+.108*winding,brace)-.083*bite+.034*peck;
+    grip.lean = bow+lerp(lean,-.165+.493*heave-.239*winding+.038*Math.sin(crank),brace)*grip.reach
       +.026*breath+.185*bite-.133*waiting+.088*listening+.095*peck;
-    grip.nod = lerp(nod,-.12+.185*tug,brace)+.033*Math.sin(t*2.53-.74)+chin*waiting-.111*listening+.103*peck;
+    grip.nod = lerp(nod,-.12+.185*tug-.128*winding,brace)+.033*Math.sin(t*2.53-.74)+chin*waiting-.111*listening+.103*peck;
     const target = f.turn*(1-smooth(.026,.522,reel))*smooth(.36,.83,t);
     grip.turn = .72*target+.82*present+.96*pailLook+(.614+.58*sway)*waiting+.198*listening+.2*failed-.28*sprint*brace;
-    grip.bend = lerp(bend,.82+.591*heave+.148*winding*Math.cos(crank)+.112*f.stress,brace);
+    grip.bend = lerp(bend,.82+.591*heave+.262*f.wind-.119*winding,brace);
     grip.run = surge;
     grip.strain = sprint*brace;
     grip.warning = warn*brace;
@@ -333,7 +335,7 @@ export function createFishingView(root, floor) {
     motion.gasp = Math.max(slipped ? Math.max(pulse(reel,0,.078,.231),pulse(reel,.737,.912,1.06),.46*motion.spiral) : 0,bite,.59*pull,.68*heave,.9*yank,.67*pulse(reel,.12,.282,.613)*Number(!f.caught));
     // One shared transform for the pole and both grips. Counter the
     // fish sideways, then aim the loose end towards the pail.
-    const angle = lerp(pitch,.87-.437*heave+.218*winding+.075*Math.cos(crank),brace);
+    const angle = lerp(pitch,.87-.437*heave+.351*winding+.051*Math.cos(crank),brace);
     const sweep = pulse(u,0,.302,.534)+pull+yank;
     const lift = smooth(.55,1.22,angle);
     pole.rotation.set(-angle+.17*lift+.18*bite-.94*rise*waiting+.089*peck,

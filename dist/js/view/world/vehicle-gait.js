@@ -215,7 +215,7 @@ export function rigGait(group, spec, clips, nodes) {
 function rigWalker(mixer, spec, clips, nodes, steps) {
   const find = name => THREE.AnimationClip.findByName(clips, name);
   const actions = {};
-  for (const name of ["Side","Draw","March","Traverse", ...spec.gestures.map(g => g.clip)]) {
+  for (const name of ["Side","Draw","March","Traverse","Touchdown", ...spec.gestures.map(g => g.clip)]) {
     const action = actions[name] = mixer.clipAction(find(name)).setLoop(THREE.LoopOnce,1);
     action.paused = action.clampWhenFinished = true;
   }
@@ -230,10 +230,14 @@ function poseWalker(rig, speed, spin, dt, tread) {
   const { walker:w, steps, mixer, feet } = rig.legs;
   const { actions:a } = w, v = rig.group.userData.vehicleState;
   const pose = v?.displayPose ?? v, draw = v?.draw || 0;
-  const gesture = a[v?.gesture], t = v?.gestureTime ?? 0;
+  // Hold the airborne key until this client's actual foot contact.
+  if (pose?.carried) w.landing = 0;
+  else if (w.landing!=null && (w.landing+=dt)>=a.Touchdown.getClip().duration) w.landing = null;
+  const arriving = w.landing!=null;
+  const gesture = arriving ? a.Touchdown : a[v?.gesture], t = w.landing ?? v?.gestureTime ?? 0;
   if (w.gesture && w.gesture !== gesture) w.gesture.stop();
   w.gesture = gesture;
-  const amount = gesture ? THREE.MathUtils.smoothstep(Math.min(t, gesture.getClip().duration-t), 0, .12) : 0;
+  const amount = gesture ? THREE.MathUtils.smoothstep(Math.min(arriving ? 1 : t, gesture.getClip().duration-t), 0, .12) : 0;
   if (gesture) {
     gesture.play().setEffectiveWeight(amount);
     gesture.time = t;
@@ -287,6 +291,7 @@ export function poseGait(rig, speed, ridden, dt, spin = 0, tread) {
       if (cue && walker) {
         for (const action of Object.values(walker.actions)) action.stop();
         walker.kick.stop();
+        walker.landing = null;
         walker.phase = walker.across = 0;
       }
       cue?.play();

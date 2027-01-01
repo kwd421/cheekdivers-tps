@@ -197,7 +197,7 @@ export const VEHICLES = {
     w: 3.72, d: 2.12, height: 3.86, cameraHeight: 4.90, drivable: true, mass: 2550,
     wheels: [1, -1].flatMap(side => [.69, -.69].map(z => ({ at: [side * .85, .31, z], radius:.31 }))),
     speed: 4.15, reverse: 3, accel: 17, brake: 21, handbrake: 0,
-    walker: { turn: 4.7, side: 3.4, readySpeed: .8, sideStride: 1.34, shoulder: 2.47, back: 6.1,
+    walker: { turn: 5.15, readySpeed: .8, sideStride: 1.34, shoulder: 2.47, back: 6.1,
       gestures: [
         { id:"emoteLaugh", clip:"Grin", label:"히죽", seconds:3.6 },
         { id:"emoteSalute", clip:"Systems", label:"관절 점검", seconds:94/30 },

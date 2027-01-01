@@ -11,6 +11,15 @@ export function readMoveCommand(input, command = {}, yaw = 0) {
   return command;
 }
 
+// On foot and in a suit, turn toward travel until an action needs the sights.
+// A tap can be entirely inside one simulation tick.
+export function facesSight(player, heading, atWindow = false) {
+  const { input } = player;
+  return !(player.sprinting && heading !== null) && !!(atWindow || player.aiming ||
+    input.buttons?.has(0) || input.buttons?.has(2) || input.clicks?.length || input.singleFire ||
+    player.combat?.facesAim || player.vehicle?.pendingShot);
+}
+
 // Read the trigger before the weapon, roll or interaction consumes it. Stopping
 // clears the latch immediately, including a key-up followed by Shift still held.
 export function breaksSprint(input) {

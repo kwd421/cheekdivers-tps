@@ -1,4 +1,4 @@
-import { FIGHT } from "../../content/anim/fishing.js";
+import { FIGHT, STRIKE, canHook, biting, timeLeft } from "../../content/anim/fishing.js";
 import { EmoteWheel } from "./emote-wheel.js";
 import { BubblePool } from "../story/speech-bubble.js";
 import { setText, preparePrompt, setPrompt } from "../../engine/ui/core/dom.js";
@@ -27,20 +27,38 @@ function fieldHelp() {
     </section>`;
 }
 
-// Use the same replicated state as the bent rod. Only create a meter
-// once the player sets a hook. Keep it below the float on a low camera.
+// The red-and-white float travels across the timing band once. After
+// the strike the same track counts turns and the thin line counts down.
 function lineMeter(hud) {
   const el = document.createElement("div");
   el.className = "reel-gauge";
-  el.innerHTML = '<span>감기</span><i><b></b></i><span>장력</span><i><b></b></i>';
-  const [reeled, strain] = el.querySelectorAll("b");
+  el.innerHTML = '<strong></strong><div><b></b><i></i></div><small></small>';
+  const [title, track, timer] = el.children, [fill, bobber] = track.children;
+  const at = t => 100*t/STRIKE.duration+"%";
+  track.style.setProperty("--start",at(STRIKE.start));
+  track.style.setProperty("--end",at(STRIKE.end));
   hud.append(el);
   return f => {
     el.hidden = !f;
     if (!f) return;
-    reeled.style.transform = "scaleX("+Math.min(1,f.spin/FIGHT[f.kind].turns)+")";
-    strain.style.transform = "scaleX("+Math.min(1,f.stress)+")";
-    el.classList.toggle("taut",f.stress>.68);
+    const age = f.cast-f.bite, winding = f.hook>=0;
+    el.classList.toggle("wind",winding);
+    el.classList.toggle("now",!winding && canHook(age));
+    if (winding) {
+      const count = FIGHT[f.kind].turns;
+      const label = f.wound===count ? "잡았다!" : f.wound+" / "+count;
+      if (title.textContent!==label) title.textContent = label;
+      const hit = f.wind;
+      title.style.transform = "scale("+(1+.22*hit)+") rotate("+((f.wound%2 ? 1 : -1)*5*hit)+"deg)";
+      track.style.transform = "scaleY("+(1+.36*hit)+")";
+      fill.style.transform = "scaleX("+Math.min(1,f.spin/count)+")";
+      timer.style.transform = "scaleX("+timeLeft(f)+")";
+    } else {
+      const label = canHook(age) ? "지금!" : age<STRIKE.start ? "물었다!" : "앗!";
+      if (title.textContent!==label) title.textContent = label;
+      bobber.style.transform = "translateX("+at(age)+")";
+      title.style.transform = track.style.transform = "";
+    }
   };
 }
 
@@ -138,7 +156,7 @@ export const traversalUiMethods = {
         // A guest's key binding can differ from the host's.
         const key = local.includes("{interact}") ? actionKey("interact") : "";
         const f = this.player?.fishing;
-        if (f && f.hook>=0 && f.pull<0) {
+        if (f && f.pull<0 && (f.hook>=0 || biting(f))) {
           (meter ||= lineMeter(this.hud))(f);
           fishing = true;
         } else if (fishing) {

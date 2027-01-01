@@ -1,4 +1,6 @@
 import { setText, setStyle, setHidden } from "../../engine/ui/core/dom.js";
+import apple from "../../../assets/ui-art/apple-round.png";
+import appleGun from "../../../assets/ui-art/apple-gun.png";
 import { READY_MEDIA } from "../../content/ready-media.js";
 import { compatibleAmmo } from "../../rules/combat/ammunition.js";
 import { groundDistance } from "../../engine/areas.js";
@@ -57,6 +59,11 @@ export const loadoutHudMethods = {
       }
       this.cards.push({ el, slot, art, icons: ammo >= 0 ? prepareIcons(Object.keys(WEAPONS)) : new Map(), icon: null });
     }
+    const deck = this.hud.querySelector(".loadout-deck");
+    deck.insertAdjacentHTML("beforeend", '<div class="loadout-card suit-rounds">' +
+      `<span class="slot-art"><img src="${appleGun}" alt=""></span><span class="slot-ammo"><b></b><small></small>` +
+      `<img class="field-round" alt="" src="${apple}"><span class="rounds-left"><i></i></span></span></div>`);
+    this.suitRounds = deck.lastElementChild;
     const [grenade, careRow] = this.hud.querySelectorAll(".loadout-item");
     grenade.onclick = () => this.commands.holdRandom();
     this.stock = [[grenade, GRENADE_KINDS], [careRow, [care]]].map(([el, kinds]) => ({ el, kinds,
@@ -141,8 +148,19 @@ export const loadoutHudMethods = {
     const seat = player.mounting ? v.spec.seats[0] : occupiedSeat(player);
     const hp = seat && (v.hullHp ?? Math.max(0, Math.ceil(vehicleHp(v))));
     const weapon = seat && v.spec.walker && v.spec.sentry;
-    const speed = weapon ? v.shellsLeft : seat?.role === "driver" ? Math.round(v.speed * 3.6) : null;
-    if (seat === this.lastSeat && hp === this.lastHullHp && speed === this.lastSpeed) return;
+    const speed = seat?.role === "driver" && !weapon ? Math.round(v.speed * 3.6) : null;
+    const shells = weapon ? v.shellsLeft : null;
+    if (seat === this.lastSeat && hp === this.lastHullHp && speed === this.lastSpeed && shells === this.lastShells) return;
+    this.lastShells = shells;
+    this.hud.classList.toggle("in-suit", !!weapon);
+    if (weapon) {
+      const card = this.suitRounds, rounds = card.querySelector("b");
+      card.dataset.grade = weapon.label;
+      setText(rounds, String(shells));
+      rounds.classList.toggle("low", shells <= weapon.ammo * LOW);
+      setText(card.querySelector("small"), "/" + weapon.ammo);
+      setStyle(card.querySelector("i"), "width", (100 * shells / weapon.ammo) + "%");
+    }
     this.lastSeat = seat;
     this.lastHullHp = hp;
     this.lastSpeed = speed;
@@ -150,9 +168,8 @@ export const loadoutHudMethods = {
     el.hidden = hp == null;
     this.hud.classList.toggle("mounted", !el.hidden && !personalGunSeat(player));
     if (el.hidden) return;
-    el.classList.toggle("armed", !!weapon);
     const max = v.spec.hp;
-    setText(el.firstElementChild, weapon ? `${weapon.label} ${speed} / ${weapon.ammo}` : speed == null ? (seat.role === "gunner" ? "포탑" : "차량") :
+    setText(el.firstElementChild, weapon ? seat.label : speed == null ? (seat.role === "gunner" ? "포탑" : "차량") :
       `${speed < 0 ? "R " : ""}${Math.abs(speed)} km/h`);
     setText(el.lastElementChild, `내구도 ${hp} / ${max}`);
     el.classList.toggle("low", hp <= max * LOW);

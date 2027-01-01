@@ -6,7 +6,7 @@ import { Navigation } from "../../engine/game/navigation.js";
 import { angleDelta } from "../../engine/lib/math/scalar.js";
 import { initStamina, selectSprint, stepStamina, movementSpeed, recoverStamina, paceStep, limitPace } from "../simulation/player-stamina.js";
 import { InputBuffer } from "../../engine/game/input-buffer.js";
-import { readMoveCommand, sprintIntent, breaksSprint } from "../game/move-command.js";
+import { readMoveCommand, sprintIntent, breaksSprint, facesSight } from "../game/move-command.js";
 import { aimingIntoCab, canUsePersonalGun, occupiedSeat, personalGunSeat } from "../game/vehicle-drive.js";
 import { TEAM } from "../simulation/team.js";
 import { forcedPush } from "../simulation/knock.js";
@@ -388,15 +388,13 @@ export class PlayerController {
           if (aimingIntoCab(this)) forward = yaw + side * Math.PI / 2;
           else if (side * Math.sin(forward - yaw) < 0 && Math.cos(forward - yaw) > 0) forward = yaw;
         }
-        // A click within one step leaves no held button: clicks and singleFire fire too.
-        const engaged = Boolean(atWindow || this.aiming || input.buttons?.has(0) || input.buttons?.has(2) ||
-          input.clicks?.length || input.singleFire || this.combat?.facesAim);
+        const engaged = facesSight(this, heading, atWindow);
         // Engaging turns her at once: the shot of this very step leaves a
         // muzzle that already points the camera's way (eased, it would start
         // beside her and could meet the wall she was facing).
         if (engaged && !this.facingCamera && !this.sprinting) this.character.aim(forward);
-        this.facingCamera = engaged && !(this.sprinting && heading !== null); // A sprint's end with fire held snaps too.
-        desired = engaged && !(this.sprinting && heading !== null) ? forward : heading ?? desired;
+        this.facingCamera = engaged; // A sprint's end with fire held snaps too.
+        desired = engaged ? forward : heading ?? desired;
         this.viewYaw = (this.viewYaw ?? this.yaw) + angleDelta(this.viewYaw ?? this.yaw, forward) * (1 - Math.exp(-dt * 18));
         this.character.aim(this.yaw + angleDelta(this.yaw, desired) * (1 - Math.exp(-dt * 18)));
         return;

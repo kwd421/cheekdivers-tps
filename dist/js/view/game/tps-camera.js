@@ -311,6 +311,7 @@ export class TpsCamera {
     const focus = this.fall.active || this.ride && !this.work.mount ? 0 : this.work.value;
     this.yaw += focus * this.work.yaw;
     this.pitch += focus * this.work.pitch;
+    if (this.work.shore!=null) this.pitch = Math.min(1.31,Math.max(-1.22,this.pitch));
     const n = this.n, a = this.zoom.value, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const ride = this.riding, seated = ride.mix, foot = 1 - seated;
     const show = this.fall.active || this.ride ? 0 : this.gesture.value * (1-a);
@@ -349,7 +350,7 @@ export class TpsCamera {
     // The player's field of view (settings), ADS narrowing it by the rig's ratio.
     const wide = settings.general.tpsFov ?? n.fov, camera = render.camera;
     const adsFov = gunner ? n.vehicle.gunnerAdsFov : n.adsFov;
-    const shore = this.work.shore ? focus * Math.max(0, Math.min(10, 87 - wide)) : 0;
+    const shore = this.work.shore!=null ? focus * Math.max(0, Math.min(3, 87 - wide)) : 0;
     const fov = seated * (wide + ride.fov) + foot * (wide * (1 + (adsFov / n.fov - 1) * a) + shore);
     if (camera.isPerspectiveCamera && (camera.fov !== fov || camera.near !== NEAR)) {
       camera.fov = fov; camera.near = NEAR; camera.updateProjectionMatrix();

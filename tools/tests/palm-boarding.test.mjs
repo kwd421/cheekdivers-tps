@@ -63,14 +63,14 @@ test("losing the mount during a lift or inside the cabin never traps the rider",
   }
 });
 
-test("the pilot strafes, turns to the camera and fires the same magazine that spectators see", async t => {
+test("the pilot turns toward travel, then faces the sights and fires the magazine that spectators see", async t => {
   const { v, guest, step, winner:{ combat, input }, slot } = await palm(t);
   step(180);
   input.camera = { yaw:v.yaw-Math.PI, elevation:0 };
   const x = v.x;
   input.keys.add("KeyD");
   step(52);
-  assert.ok(v.x-x > 2.2 && Math.cos(v.yaw) < -.99);
+  assert.ok(v.x-x > 2.2 && Math.sin(v.yaw) > .99);
   input.keys.clear();
   step(18);
   input.pressed.add("emoteBird");
@@ -94,6 +94,7 @@ test("the pilot strafes, turns to the camera and fires the same magazine that sp
   step(64);
   assert.ok(Math.abs(v.speed/speed-.8) < .04);
   const remote = guest.fill().world.vehicles[slot];
+  assert.ok(Math.cos(v.yaw) < -.99);
   assert.equal(remote.draw,1);
   assert.equal(remote.shellsLeft, v.shellsLeft);
   assert.equal(v.shellsLeft,294);

@@ -252,16 +252,18 @@ export const CALLS = Object.freeze({
       direct: { damage: 600, tier: 7, reach: 1.2 },
       blast: { radius: 5, innerRadius: 1.6, innerDamage: 300, damage: 300, falloff: "linear", tier: 4, muffin: true, sound: "muffin" } },
   },
-  // Only the armed truck carries a sentry (rules/combat/support-sentries.js).
+  // Cargo slings for road vehicles. The suit descends vertically over the beacon.
   truckDrop: {
     ...VEHICLE_DROP, label: "무장 트럭", symbol: "트",
     code: ["left", "down", "right", "down", "right", "down", "up"],
     run: { ...VEHICLE_DROP.run, vehicle: "porter2Turret" },
   },
   bigwoodDrop: {
-    ...VEHICLE_DROP, label: "빅우드", symbol: "빅",
+    ...VEHICLE_DROP, plane:null, label: "빅우드", symbol: "빅",
     code: ["left", "down", "up", "up"],
-    run: { ...VEHICLE_DROP.run, vehicle: "bigwood", hang: 5.4, faceCaller:true },
+    run: { pattern:"drop", vehicle:"bigwood", faceCaller:true,
+      descent: { height:72, seconds:2.25, wake:2.19, wakeSeconds:1.62 },
+      blast: { ...VEHICLE_DROP.run.blast, heave:true, sound:"woodLand", soundLevel:1.22 } },
   },
   grandeurDrop: {
     ...VEHICLE_DROP, label: "각그랜저", symbol: "각",

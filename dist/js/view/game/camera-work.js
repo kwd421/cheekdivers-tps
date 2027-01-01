@@ -1,5 +1,7 @@
+import { actorFrame } from "./actor-snapshot.js";
+import { CAST, PAIL } from "../../content/anim/fishing.js";
 import { vehicleSeatPoint } from "../../rules/game/vehicle-drive.js";
-import { angleDelta, smoothDamp, smooth } from "../../engine/lib/math/scalar.js";
+import { angleDelta, lerp, smoothDamp, smooth } from "../../engine/lib/math/scalar.js";
 import { settings } from "../../rules/settings/settings.js";
 
 const DEG = Math.PI / 180;
@@ -57,18 +59,32 @@ export function frameWork(camera, player, tool, render, input, dt) {
     camera.yaw = (work.mount.displayPose ?? work.mount).yaw + Math.PI;
     camera.pitch += work.pitch;
     work.yaw = work.pitch = 0;
-  } else if (fish) {
+  } else if (fish && fish.cast>=0) {
     work.mount = null;
-    work.shore = true;
-    // Follow the recoil, keeping the chair in frame. Never turn or
-    // pitch the lens for a cast, strike or catch.
-    const t = fish.hook>=0 && fish.pull>=0 && !fish.caught ? fish.cast-fish.pull : -1;
-    const follow = smooth(.012,.259,t)*(1-smooth(1.922,2.465,t));
-    work.yaw = work.pitch = 0;
-    work.rise = -.66*follow;
-    work.dx = -2.02*follow*Math.sin(fish.yaw);
-    work.dz = -2.02*follow*Math.cos(fish.yaw);
-    work.back = .56+.837*follow;
+    // Only take a bearing at release. Mouse deltas remain additive as
+    // the lens swings round the bank and throughout the fight.
+    const dir = fish.yaw+fish.turn;
+    if (!work.casting) {
+      work.bearing = angleDelta(camera.yaw,dir+1.382);
+      work.elevation = camera.pitch;
+    }
+    const reel = fish.pull>=0 ? fish.cast-fish.pull : -1;
+    const over = reel>=0 && !fish.caught;
+    const follow = over ? smooth(.012,.26,reel)*(1-smooth(1.922,2.465,reel)) : 0;
+    const close = fish.caught ? smooth(CAST.breach,1.25,reel)*(1-smooth(2.107,CAST.recast,reel)) : 0;
+    const arc = fish.caught ? smooth(2.153,CAST.toss,reel)*(1-smooth(2.98,CAST.recast,reel)) : 0;
+    const fall = Math.max(0,actorFrame(player).position.y-fish.level);
+    const bank = Math.max(0,-PAIL.layouts[fish.kit].boxZ);
+    const frame = Math.max(1.582+.63*fall+.16*bank,(fish.d*.5+1.091+.49*bank)/(render.camera?.aspect || 16/9));
+    const height = lerp(frame,1.089,close)+.2*arc;
+    const fov = settings.general.tpsFov ?? camera.n.fov;
+    work.back = height/Math.tan(fov*DEG/2)-camera.n.distance;
+    const tuck = Math.max(close,arc,follow);
+    work.shore = dir;
+    work.yaw = work.bearing+angleDelta(dir,fish.yaw)*tuck-.32*close;
+    work.pitch = .194+.052*fall+.03*close-work.elevation;
+    work.center = lerp(.503*fish.d-.217*bank,.274,tuck)-1.814*follow;
+    work.rise = lerp(.468-.54*fall,.725,tuck)+.124*arc-.434*follow;
   } else if (tool) {
     work.shore = work.mount = null;
     tool.move(input,dt);
@@ -77,10 +93,11 @@ export function frameWork(camera, player, tool, render, input, dt) {
     work.pitch = tool.pitch * DEG - camera.pitch;
   }
   if (!mount) work.exitSide = 0;
-  const focus = mount ? 1-smooth(1.36,mount.spec.rider.leap-.04,-mount.transfer) : fish ? smooth(.63,1.03,fish.age) : tool ? 1 : 0;
-  const folding = work.shore && !fish && !player.dead && !player.rolling && !player.aiming;
-  if (dt > 0) smoothDamp(work, focus, mount ? .18 : leaving ? .24 : fish ? .29 : folding ? .228 : .135, dt);
-  if (!fish && work.value < .002) work.shore = null;
+  work.casting = !!fish && fish.cast>=0;
+  const focus = mount ? 1-smooth(1.36,mount.spec.rider.leap-.04,-mount.transfer) : fish ? smooth(.03,.345,fish.cast) : tool ? 1 : 0;
+  const folding = work.shore!=null && !work.casting && !player.dead && !player.rolling && !player.aiming;
+  if (dt > 0) smoothDamp(work, focus, mount ? .18 : leaving ? .24 : work.casting ? .265 : folding ? .228 : .135, dt);
+  if (!work.casting && work.value < .002) work.shore = null;
   if (leaving && work.value < .002) work.mount = null;
   return !!mount;
 }
@@ -92,13 +109,11 @@ export function placeWork(camera, focus) {
     camera.hand.x += (v.x+Math.sin(v.yaw)*work.center-camera.hand.x)*focus;
     camera.hand.z += (v.z+Math.cos(v.yaw)*work.center-camera.hand.z)*focus;
     camera.hand.y += (v.y+work.rise-camera.hand.y)*focus;
-  } else {
-    if (work.shore) {
-      camera.hand.x += work.dx*focus;
-      camera.hand.z += work.dz*focus;
-    }
-    camera.hand.y += work.rise * focus;
-  }
+  } else if (work.shore!=null && focus) {
+    camera.hand.x += (camera.anchor.x+Math.sin(work.shore)*work.center-camera.hand.x)*focus;
+    camera.hand.z += (camera.anchor.z+Math.cos(work.shore)*work.center-camera.hand.z)*focus;
+    camera.hand.y += (camera.anchor.y-camera.n.pivot+work.rise-camera.hand.y)*focus;
+  } else camera.hand.y += work.rise * focus;
 }
 
 // The seat on the drawn vehicle. A gunner orbits the gun but the camera
