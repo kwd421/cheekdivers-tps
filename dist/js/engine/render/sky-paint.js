@@ -84,12 +84,12 @@ float cloudDensity( vec2 xz ) {
 // density where the ray meets the layer (over the shadow's very place) and
 // once more a rim towards the sun; each cut at the shadow's level, its edge
 // one pixel wide (fwidth: crisp at any range). Faded out from 0.4 of reach.
-export function cloudSky(styles) {
+export function cloudSky(styles, { declarations = "", resolve = "" } = {}) {
   return `${DENSITY}
 ${styles}
 uniform vec2 skySunset;
 uniform vec3 cloudSkyLight, cloudSkyShade, cloudSkySun;
-float cloudCut( float n ) {
+${declarations}float cloudCut( float n ) {
   float w = max( fwidth( n ), 1e-4 );
   return smoothstep( cloudShadowShape.z - w, cloudShadowShape.z + w, n );
 }
@@ -97,7 +97,7 @@ float cloudCut( float n ) {
 // before the atmospheric fade. The ordinary dome still takes the RGB result.
 vec3 skyClouds( vec3 sky, vec3 dir, out float cover ) {
   cover = 0.;
-  if ( cloudShadowShape.x < 0.5 || dir.y < 0.01 ) return sky;
+  ${resolve}if ( cloudShadowShape.x < 0.5 || dir.y < 0.01 ) return sky;
   // Keep the overhead shadow projection. Near the horizon, curve the
   // layer down gently: a cloud's round top no longer stretches into a line.
   float bend = cloudSkyLayer.w;
@@ -221,11 +221,11 @@ export const SUN_LIGHT = `  float facing = max( dot( dir, fogSunDir ), 0.0 );
 
 // Colour records are plain linear {r,g,b}. Decode authored hex once,
 // using the target's own sRGB conversion, before the first frame.
-export function paperSwatches(decode) {
-  const { r, g, b } = decode(PAPER.tint);
+export function paperSwatches(decode, palette = PAPER) {
+  const { r, g, b } = decode(palette.tint);
   return {
-    day: decode(PAPER.zenith), night: decode(PAPER.night), evening: decode(PAPER.evening),
-    horizon: decode(PAPER.horizon), mist: decode(PAPER.mist), sunset: decode(PAPER.sunset),
+    day: decode(palette.zenith), night: decode(palette.night), evening: decode(palette.evening),
+    horizon: decode(palette.horizon), mist: decode(palette.mist), sunset: decode(palette.sunset),
     tint: [r, g, b],
   };
 }
@@ -237,18 +237,18 @@ function lerpColor(out, color, t) {
 }
 
 // Start from this frame's untinted map colours. Both are caller-owned.
-export function paintAir(air, halo, colors, daylight, dusk) {
-  lerpColor(air.zenith, colors.day, PAPER.zenithMix);
+export function paintAir(air, halo, colors, daylight, dusk, palette = PAPER) {
+  lerpColor(air.zenith, colors.day, palette.zenithMix);
   lerpColor(air.zenith, colors.night, 1 - daylight);
-  lerpColor(air.zenith, colors.evening, PAPER.eveningMix * dusk);
-  lerpColor(air.horizon, colors.horizon, PAPER.horizonMix);
+  lerpColor(air.zenith, colors.evening, palette.eveningMix * dusk);
+  lerpColor(air.horizon, colors.horizon, palette.horizonMix);
   lerpColor(air.horizon, colors.mist, 1 - daylight);
   lerpColor(air.horizon, colors.sunset, dusk);
-  halo[0] = air.glow[0] * (PAPER.glow[0] + PAPER.glow[1] * daylight + PAPER.glow[2] * dusk);
+  halo[0] = air.glow[0] * (palette.glow[0] + palette.glow[1] * daylight + palette.glow[2] * dusk);
   air.glow = halo;
   air.tint = colors.tint;
-  air.haze = PAPER.haze * daylight;
-  air.rise *= PAPER.rise;
+  air.haze = palette.haze * daylight;
+  air.rise *= palette.rise;
 }
 
 export function cloudOcclusion(xz) {

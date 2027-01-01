@@ -66,7 +66,7 @@ export const GENERAL_SLIDERS = {
   tpsBlastStrength: { label: "폭발 흔들림", fieldOnly: true, min: 0, max: 100, step: 5, show: v => v + "%" },
   tpsFov: { label: "3인칭 시야각", min: 40, max: 80, step: 1, show: (v) => `${v}°` },
 };
-export const SCENE_STYLES = [["classic", "기본"], ["gouache", "과슈"], ["anime", "애니메 리얼리즘"]];
+export const SCENE_STYLES = [["classic", "기본"], ["gouache", "과슈"], ["sunbreak", "비 갠 하늘"], ["anime", "애니메 리얼리즘"]];
 export const defaults = () => ({
   bodySizes: {},
   general: { cameraShake: true, motionSicknessRelief: false, physicsJiggle: true, thirdPerson: false,

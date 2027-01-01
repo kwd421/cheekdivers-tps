@@ -937,15 +937,17 @@ white core) from a light fixed up-left of the camera. Ground layers
 The graphics setting `graphics.sceneStyle` is independent of the quality
 preset. New profiles start in `"gouache"`. Loading older settings maps
 `graphics.animeRealism` false to `"classic"` and true to `"anime"`.
-`applyGraphicsSettings()` updates the shared `gouache` and `animeRealism`
-uniforms from `engine/core/scene-look.js`. Both are false in classic mode.
+`applyGraphicsSettings()` updates the shared `gouache`, `sunbreak` and
+`animeRealism` flags from `engine/core/scene-look.js`. All are false in
+classic mode. The painted path (`gouache`) is active in both `"gouache"` and
+`"sunbreak"`. The additional `sunbreak` flag selects the latter's lighting.
 Reuse the uniform objects in scene material hooks so a switch reaches the
 current meshes, their shadow casters, the rig and the sky together.
 For the field palette, blades and painted shore only, set
 `material.userData.fieldStyle` and include `PAINT_STYLE` or `REALISM_STYLE`
 where the uniform is declared. `setFieldStyle(material, painted)` selects
-a prelinked `REED_PAINT` variant in gouache. Style changes restore the
-shared uniforms for the other looks. Warm both programs under the current
+the prelinked `REED_PAINT` variant for both painted styles. Selecting
+either of the other looks restores the shared uniforms. Warm both programs under the current
 lights, including after enabling or disabling shadows in the options menu.
 
 Gouache uses the same world-space colours and sunlight for the meadow
@@ -962,6 +964,21 @@ and filled leaf centres. Only the near colour pass shifts the leaf UVs with
 `shaderTime`. Keep the shadow cutout stationary for the cached sun view.
 See the
 [field comparisons](level-design/tps-field-reference.md#과슈로-그린-들판-2026-12-31).
+
+The web style `"sunbreak"` (비 갠 하늘) adds a world-space light fan,
+cloud crests and wet soil in existing draws. `engine/render/sunbreak.js`
+contains the lighting and palette without importing Three. Pass the same
+palette to `paperSwatches` and `paintAir`. Decode hex colours from sRGB once.
+All shader arithmetic uses linear RGB. Use metres, positive Y up and XZ
+on the ground. The unit view ray points away from the eye, the sun vector
+towards the light. `skySunset.x` is daylight from zero to one. Use the same
+cloud density texture, repeat addressing, wind offsets and threshold for
+the sky and the mirror. `cloudSky(styles, CLEARING)` returns full coverage
+for the new sky because the mirror stores its difference from the clear sky
+even in gaps between clouds. `riverPaint(RAIN_WATER)` changes the colour
+and reflection weight before foam. `RAIN_GROUND` uses the soil mask, slope,
+contact and existing noise. Its shallow pools reflect a gradient and solar
+highlight. The river alone has the bank profile and moving cloud detail.
 
 The [paint exporter](porting/paint.md) reads the same atmosphere
 (`engine/render/sky-paint.js`), ground lighting and display transforms
@@ -3315,7 +3332,7 @@ steps the shared water once per tick. The final strip releases the field's
 bank profile, reflection targets, presentation pass and spectrum. Each strip
 owns its own shore texture.
 
-With a baked shore, `gouache` uses [painted water](level-design/water-paint.md).
+With a baked shore, both `gouache` and `sunbreak` use [painted water](level-design/water-paint.md).
 The field collects tree, stone and bridge positions in a `RiverLandscape` and
 calls `banks.bake(terrain.geometry)` once. Its profile stores heights and
 clearances. Rays from the surface find nearby silhouettes, with colour from

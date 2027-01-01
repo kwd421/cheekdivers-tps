@@ -6,7 +6,7 @@ import { RIG_LOOK } from "../../engine/render/actors/rig-look.js";
 import { DynamicResolution } from "../../engine/core/dynamic-resolution.js";
 import { settings, screenResolution, resolutionHeight } from "../../rules/settings/settings.js";
 import { onSettingsChange } from "../../engine/core/settings.js";
-import { animeRealism, gouache, setFieldStyle } from "../../engine/core/scene-look.js";
+import { animeRealism, gouache, sunbreak, setFieldStyle } from "../../engine/core/scene-look.js";
 import { SHADOW_SIZES } from "../../content/settings/settings.js";
 import { RenderSystem as Renderer } from "../../engine/core/renderer.js";
 import { GrassBend } from "../../engine/render/grass-bend.js";
@@ -107,8 +107,11 @@ export class RenderSystem extends Renderer {
   }
   applyGraphicsSettings() {
     this.applyWorldLook();
-    const anime = settings.graphics.sceneStyle === "anime", painted = settings.graphics.sceneStyle === "gouache";
-    if (animeRealism.value !== anime || gouache.value !== painted) {
+    const style = settings.graphics.sceneStyle;
+    const anime = style === "anime", clearing = style === "sunbreak";
+    const painted = style === "gouache" || clearing;
+    if (animeRealism.value !== anime || gouache.value !== painted || sunbreak.value !== clearing) {
+      sunbreak.value = clearing;
       animeRealism.value = anime;
       gouache.value = painted;
       this.revision++;

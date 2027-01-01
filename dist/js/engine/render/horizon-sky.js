@@ -2,13 +2,15 @@ import * as THREE from "three";
 import { CLOUD_SKY_GLSL, cloudShadowUniforms, cloudSkyUniforms } from "./cloud-shadow.js";
 import { SKY_COLOUR, fogSkyUniforms, setFogSky } from "../core/fog.js";
 import { paperSwatches, paintAir, SUN_DISC, SUN_LIGHT } from "./sky-paint.js";
-import { animeRealism, gouache } from "../core/scene-look.js";
+import { AFTER_RAIN } from "./sunbreak.js";
+import { animeRealism, gouache, sunbreak } from "../core/scene-look.js";
 
 // Pale air near the horizon, a denser blue above it. Mix with the
 // authored weather before sharing these colours with the world fog.
 // The December 22 sun sheet has #6ac3ea high above #b1ebeb. Keep the
 // more cobalt upper sky of the field, with cyan air below it.
 const HORIZON = new THREE.Color("#c1f2f5"), BLUE = new THREE.Color("#27a4eb");
+const CLEAR = paperSwatches(hex => new THREE.Color(hex), AFTER_RAIN);
 const PAPER = paperSwatches(hex => new THREE.Color(hex));
 const DUSK = new THREE.Color("#6d7993"), HONEY = new THREE.Color("#ffdc8c");
 const NIGHT = new THREE.Color("#001e66"), NIGHT_AIR = new THREE.Color("#012e91");
@@ -92,7 +94,8 @@ export class HorizonSky {
       this.air.rise *= 1.04;
     } else if (gouache.value) {
       this.air.horizon = this.horizon.copy(this.air.horizon);
-      paintAir(this.air, this.halo, PAPER, daylight, dusk);
+      if (sunbreak.value) paintAir(this.air, this.halo, CLEAR, daylight, dusk, AFTER_RAIN);
+      else paintAir(this.air, this.halo, PAPER, daylight, dusk);
     }
     if (this.sun) {
       cloudSkyUniforms.cloudSkySun.value.subVectors(this.sun.position, this.sun.target.position);

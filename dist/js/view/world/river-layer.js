@@ -2,9 +2,11 @@ import * as THREE from "three";
 import { fogSkyUniforms, SKY_COLOUR } from "../../engine/core/fog.js";
 import { CLOUD_SKY_GLSL } from "../../engine/render/cloud-shadow.js";
 import { SUN_EXPOSURE } from "../../engine/render/sun-shadow.js";
-import { RIVER_PAINT } from "./river-paint.js";
+import { RAIN_WATER } from "../../engine/render/sunbreak.js";
+import { riverPaint } from "./river-paint.js";
 import { BANK, captureLayer, surfaceDetail } from "./river-passes.js";
 
+const RIVER_PAINT = riverPaint(RAIN_WATER);
 export const RIVER_SURFACE = /* glsl */ `
 ${SUN_EXPOSURE}
 ${CLOUD_SKY_GLSL}

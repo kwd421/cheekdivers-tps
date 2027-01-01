@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { gouache } from "../../engine/core/scene-look.js";
+import { cloudSkyUniforms } from "../../engine/render/cloud-shadow.js";
+import { gouache, sunbreak } from "../../engine/core/scene-look.js";
 import { FIELD_SURFACES, MEADOW_LIGHT } from "./field-surfaces.js";
 import { groundTint, woodGrain, barkFacing, barkPaint, trunkShade, stonePaint } from "./gouache.js";
 import { MARK_SIZE, drawMarks } from "./field-marks.js";
@@ -142,6 +143,8 @@ function fieldBlend(ground, width, depth, tiles) {
     });
     if (tiles.palette) {
       if (cover) Object.assign(shader.uniforms, cover);
+      shader.uniforms.sunbreak = sunbreak;
+      shader.uniforms.skySunset = cloudSkyUniforms.skySunset;
       shader.uniforms.gouache = gouache;
       shader.uniforms.turfSheet = { value: surfaceTexture("field_relief").texture };
       for (const name of ["Meadow", "Sunlight", "Stone", "Earth", "Grit"]) {
@@ -186,6 +189,12 @@ function fieldBlend(ground, width, depth, tiles) {
             float fresnel = 1. - saturate(dot(normal,geometryViewDir));
             float lit = smoothstep(.04,.23,luminance(reflectedLight.directDiffuse));
             outgoingLight += fieldGloss * (.17*fresnel*fresnel + .63*streak*streak*lit);
+          }
+        #endif
+        #if defined(USE_FOG) && defined(FIELD_PALETTE) && NUM_DIR_LIGHTS > 0
+          if (sunbreak && wetSoil.x > .001 && fogSky.x > .5) {
+            vec3 bounce = reflect(normalize(vEarth-cameraPosition),normalize(vTerrain.xyz));
+            outgoingLight = rainLight(outgoingLight,reedlineSky(bounce),bounce,fogSunDir,fogSunGlow,toonSunVisibility);
           }
         #endif
         #include <opaque_fragment>

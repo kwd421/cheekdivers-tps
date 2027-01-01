@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { WET_LIGHT } from "../render/sunbreak.js";
 import { LINEAR_LUMA, lookTint, skyLift } from "../render/surface-light.js";
 import { allowInstanceShader, supportsInstanceShader } from "../render/instance-shader.js";
 import { MIST_CYCLE_SECONDS, mistDensityTexture } from "./mist-density.js";
@@ -11,7 +12,9 @@ const MIST_ALONG = 78, MIST_ACROSS = 48; // repeat distances in world metres
 // Shared across the scene's lighting, rig and sky. Keep one live value
 // through material cloning, batching and warmup, including a paused frame.
 export const animeRealism = { value: false };
+// Sunbreak shares the painted geometry, ink and water simulation.
 export const gouache = { value: false };
+export const sunbreak = { value: false };
 
 // The river, grass and ground can each fill the screen. Specialize their
 // painted path so neither FFT reads nor relief shading have to stay live
@@ -155,17 +158,7 @@ export class SceneLook {
     this.clearAir = look?.haze?.opacity === 0 && !look.haze.edge;
     if (!look) return;
     const u = this.uniforms;
-    // An optional gentle curve in linear light. Its shoulder rolls off
-    // toward white and the tint of the indirect sky opens just the shadows.
-    const curve = look.light;
-    if (curve) {
-      const { r, g, b } = new THREE.Color(curve.sky);
-      u.sceneLookCurve.value.set(r * curve.lift, g * curve.lift, b * curve.lift, curve.contrast);
-    } else u.sceneLookCurve.value.set(0, 0, 0, 0);
-    const tintStrength = look.strength * (1 - look.saturation);
-    const mid = u.sceneLookMid.value.copy(chroma(look.midtones, tintStrength));
-    u.sceneLookShadows.value.copy(chroma(look.shadows, tintStrength)).sub(mid);
-    u.sceneLookHighlights.value.copy(chroma(look.highlights, tintStrength)).sub(mid);
+    this.grade(this.clearAir && sunbreak.value);
     const { color, wind, light = 1, opacity = 0.4, coverage = 0 } = look.haze;
     if (!this.clearAir && wind) {
       const [x, z] = wind;
@@ -180,11 +173,27 @@ export class SceneLook {
       u.sceneLookPhase.value.y = opacity;
       this.drift = speed / MIST_ALONG;
     } else u.sceneLookHaze.value.copy(chroma(color, 1));
-    u.sceneLookSaturation.value = look.saturation;
     if (root) {
       looks.set(root, this);
       this.apply(root);
     }
+  }
+  grade(wet) {
+    const u = this.uniforms, look = this.look;
+    this.wet = wet;
+    // An optional gentle curve in linear light. Its shoulder rolls off
+    // toward white and the tint of the indirect sky opens just the shadows.
+    const curve = look.light;
+    if (curve) {
+      const { r, g, b } = new THREE.Color(curve.sky);
+      u.sceneLookCurve.value.set(r * curve.lift, g * curve.lift, b * curve.lift, wet ? WET_LIGHT.contrast : curve.contrast);
+    } else u.sceneLookCurve.value.set(0, 0, 0, 0);
+    const tintStrength = look.strength * (1 - look.saturation);
+    const tint = wet ? WET_LIGHT : look;
+    const mid = u.sceneLookMid.value.copy(chroma(tint.midtones, wet ? tint.mid : tintStrength));
+    u.sceneLookShadows.value.copy(chroma(tint.shadows, wet ? tint.shade : tintStrength)).sub(mid);
+    u.sceneLookHighlights.value.copy(chroma(tint.highlights, wet ? tint.light : tintStrength)).sub(mid);
+    u.sceneLookSaturation.value = tint.saturation;
   }
   material(source) {
     if (!source?.fog) return source;
@@ -241,7 +250,10 @@ export class SceneLook {
     const u = this.uniforms, { wind, opacity = 0.4 } = this.look.haze;
     const view = camera.matrixWorldInverse.elements;
     u.sceneLookActive.value = true;
-    if (this.clearAir) return;
+    if (this.clearAir) {
+      if (sunbreak.value !== this.wet) this.grade(sunbreak.value);
+      return;
+    }
     if (wind) {
       const { x, y, z, w } = this.mistAxes, drift = (this.seconds * this.drift) % 1;
       mistAxis(u.sceneLookMistU.value, view, camera.position, x, y, drift);

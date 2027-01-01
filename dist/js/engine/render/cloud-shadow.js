@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { PAINT_STYLE, REALISM_STYLE } from "../core/scene-look.js";
+import { CLEARING } from "./sunbreak.js";
+import { PAINT_STYLE, REALISM_STYLE, sunbreak } from "../core/scene-look.js";
 import { cloudField, levelFor } from "./cloud-field.js";
 import { cloudSlide } from "./cloud-noise.js";
 import { CLOUD_SHADOW_DEFAULTS, DENSITY, cloudSky, cloudOcclusion } from "./sky-paint.js";
@@ -29,6 +30,7 @@ export const cloudShadowUniforms = {
 // The drawn clouds' own: x: height m, y: rim m, z: reach m, w: bend; the lit and the
 // shaded colour; the sun's direction (the sky sets it from the scene's sun).
 export const cloudSkyUniforms = {
+  sunbreak,
   skySunset: { value: new THREE.Vector2(1, 0) }, // daylight and moon, shared with the sky in the water
   cloudSkyLayer: { value: new THREE.Vector4(160, 8, 1000, 0) },
   cloudSkyLight: { value: new THREE.Color(1, 1, 1) },
@@ -36,7 +38,7 @@ export const cloudSkyUniforms = {
   cloudSkySun: { value: new THREE.Vector3(0, 1, 0) },
 };
 
-export const CLOUD_SKY_GLSL = cloudSky(REALISM_STYLE + PAINT_STYLE);
+export const CLOUD_SKY_GLSL = cloudSky(REALISM_STYLE + PAINT_STYLE, CLEARING);
 
 const PARS = `${DENSITY}
 varying vec2 vCloudShadowXZ;

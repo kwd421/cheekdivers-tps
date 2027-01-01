@@ -1,3 +1,4 @@
+import { RAIN_GROUND } from "../../engine/render/sunbreak.js";
 import { PAINT_STYLE } from "../../engine/core/scene-look.js";
 import { MEADOW_PAINT, PAINTED_TURF, meadowLight } from "./gouache.js";
 import { screenedBed, FIELD_PREP, FIELD_STONE, FIELD_TRACK } from "./ground-wash.js";
@@ -30,6 +31,7 @@ uniform sampler2D groundMask, tileRock, tileBank, tileYard, tileTrail, groundNoi
 uniform vec2 inverseField;
 float fieldGloss = 0.;
 #ifdef FIELD_PALETTE
+${RAIN_GROUND}
 ${PAINT_STYLE}
 float grassAmount = 0.;
 ${MEADOW_PAINT}
@@ -66,6 +68,10 @@ ${FIELD_PREP}
   // Skip the four original tile reads when that palette is active.
   #ifdef FIELD_PALETTE
   if (gouache) {
+    if (sunbreak) {
+      float hollow = local.x + .48*wide.y + .42*broken.x + .14*stroke.y;
+      wetSoil = rainMask(zones,slope.y,foot,hollow);
+    }
     ${PAINTED_TURF}
   } else if (!animeRealism)
   #endif

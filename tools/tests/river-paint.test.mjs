@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { gouache } from "../../dist/js/engine/core/scene-look.js";
+import { gouache, sunbreak } from "../../dist/js/engine/core/scene-look.js";
 import { cloudSkyUniforms } from "../../dist/js/engine/render/cloud-shadow.js";
 import { shaderSeconds, skipShaderTime } from "../../dist/js/engine/render/shader-basics.js";
 import { bakeShoreHeights } from "../../dist/js/engine/render/water/shore-heights.js";
@@ -168,7 +168,7 @@ function compile(water) {
 }
 
 test("paint and the mill share a warm spectrum, step once and release the bank with the last strip", () => {
-  const start = shaderSeconds(), original = gouache.value;
+  const start = shaderSeconds(), original = gouache.value, clearing = sunbreak.value;
   const land = landscape(), waves = createRiverWaves(land, () => 0);
   const shore = bakeShoreHeights(() => -1, [-1, 1, -1, 1]);
   const river = createRiverWater({ width: 10, shore, waves, deep: 1.3 });
@@ -192,6 +192,9 @@ test("paint and the mill share a warm spectrum, step once and release the bank w
     assert.ok(!plain.fragmentShader.includes("vec4 paintRiver("));
     assert.equal(u.uSlopeA, plain.uniforms.uSlopeA);
     assert.equal(u.skySunset, cloudSkyUniforms.skySunset);
+    assert.equal(u.sunbreak, sunbreak);
+    assert.equal(waves.reflection.material.uniforms.sunbreak, u.sunbreak);
+    assert.equal(waves.reflection.layers.get(river.material).surface.uniforms.sunbreak, u.sunbreak);
     assert.equal(waves.reflection.material.uniforms.riverLand, land.uniforms.riverLand);
     assert.equal(u.riverLand, undefined);
     assert.equal(u.gouache, gouache);
@@ -206,8 +209,11 @@ test("paint and the mill share a warm spectrum, step once and release the bank w
     sheet.onBeforeRender(renderer);
     animateMap(map, .2, group);
     actor.root.position.y = -.42;
+    sunbreak.value = true;
     sheet.onBeforeRender(renderer);
     animateMap(map, .2, group);
+    assert.equal(key, river.material.customProgramCacheKey());
+    sunbreak.value = false;
     assert.equal(renders, warm, "the painted surface ran without a second FFT");
     assert.equal(u.riverWakeCount.value, 1);
     assert.equal(u.riverWakes.value[0].z, 0, "one shared step");
@@ -240,6 +246,7 @@ test("paint and the mill share a warm spectrum, step once and release the bank w
   } finally {
     skipShaderTime(start - shaderSeconds());
     gouache.value = original;
+    sunbreak.value = clearing;
     river.material.dispose(); fall.material.dispose();
   }
 });

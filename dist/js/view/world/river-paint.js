@@ -3,7 +3,8 @@ import { STREAM, CONTACT_CAPACITY, WAKE_CAPACITY } from "../../content/look/pain
 
 // The slope at the waterline and the bank silhouettes are in world metres.
 // The only animated coordinates are the current, capillary ripples and sky.
-export const RIVER_PAINT = /* glsl */ `
+export function riverPaint(reflectedLight = "") {
+  return /* glsl */ `
 ${SHADER_BASICS}
 uniform sampler2D riverBrush;
 uniform vec3 riverBed;
@@ -192,7 +193,7 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
     float flicker = smoothstep(.0,.19,sweep.r + shortWave.x * .54);
     water += ${glslValue(STREAM.caustic)} * lace * flicker * sun * day * (1. - channelDeep);
   }
-  vec3 color = mix(water,mirrored * ${glslValue(STREAM.mirror)},reflection);
+${reflectedLight}  vec3 color = mix(water,mirrored * ${glslValue(STREAM.mirror)},reflection);
   float alpha = riverOpacity(depth,across);
 
   // A few short, bright strokes on a broad quiet pool, strongest on the
@@ -230,3 +231,6 @@ vec4 paintRiver(vec3 p, float depth, float grade, float stripShore, float footpr
   return vec4(color,alpha);
 }
 `;
+}
+
+export const RIVER_PAINT = riverPaint();
