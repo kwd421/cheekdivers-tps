@@ -139,9 +139,9 @@ export function frameDriver(rig, v, dt, camera, previous) {
   const r = rig.n.vehicle, spec = v.spec, length = spec.d, ride = rig.riding;
   if (spec.walker) {
     const aim = rig.zoom.value;
-    ride.want = spec.walker.back - .86*aim;
+    ride.want = spec.walker.back;
     ride.pitch = .17;
-    ride.fov = 4 - 11*aim;
+    ride.fov = 4 - 8*aim;
     const shoulder = spec.walker.shoulder * rig.side * (1 - rig.gesture.value);
     smoothDamp(rig.bend, shoulder, r.turnEase, dt);
     if (ride.tilt && previous < 1) rig.pitch += (ride.pitch - rig.pitch) * (ride.mix - previous) / (1 - previous);

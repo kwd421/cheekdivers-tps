@@ -182,6 +182,24 @@ test("the inventory decodes only pickup and reuses it across drags", async t => 
   assert.equal(audio.sfx, SFX);
 });
 
+test("fading the end of an impact keeps its attack and the shared recording intact", async t => {
+  const samples = Float32Array.of(0, 1, 1, 1, 1, 1, 0);
+  const recording = { sampleRate: 10, length: samples.length, numberOfChannels: 1, getChannelData: () => samples };
+  t.mock.method(globalThis, "fetch", async () => ({ arrayBuffer: async () => new ArrayBuffer(0) }));
+  const bank = createSampleBank({ contact: [{url:"sheet", offset:.1, duration:.5, fadeOut:.2}] });
+  let result;
+  const audio = { running: () => true, playSample: clip => { result = clip.getChannelData(0); },
+    context: { currentTime: 0, sampleRate: 10, decodeAudioData: async () => recording,
+      createBuffer: (_, length) => {
+        const data = new Float32Array(length);
+        return { copyToChannel: s => data.set(s), getChannelData: () => data };
+      } } };
+  await bank.preload(audio);
+  bank.play(audio, "contact");
+  assert.deepEqual([...result], [1,1,1,.5,0]);
+  assert.deepEqual([...samples], [0,1,1,1,1,1,0]);
+});
+
 test("a mono underlay preserves recording length and channels on one voice", async t => {
   const channels = [Float32Array.of(.5, -.75, .12), Float32Array.of(.25, 1, .8)];
   let made = 0, played = 0;

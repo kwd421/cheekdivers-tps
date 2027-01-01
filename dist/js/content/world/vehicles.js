@@ -194,8 +194,8 @@ export const VEHICLES = {
   // Palm (Wrist_L), seat (Pilot) and gate are part of one rig. The wheel
   // contacts are under its planted feet, as for the other walking mount.
   bigwood: {
-    w: 3.72, d: 2.12, height: 3.86, cameraHeight: 4.90, drivable: true, speed: 4.15,
-    walker: { radius: 1.05, pace: { up: 17, down: 21 }, turn: 5.15, readySpeed: .8, sideStride: 1.34, shoulder: 2.47, back: 6.1,
+    w: 3.72, d: 2.12, height: 3.86, cameraHeight: 4.48, drivable: true, speed: 4.15,
+    walker: { radius: 1.05, pace: { up: 17, down: 21 }, turn: 5.15, readySpeed: .8, sideStride: 1.34, shoulder: 1.88, back: 7.9,
       gestures: [
         { id:"emoteLaugh", clip:"Grin", label:"히죽", seconds:3.6 },
         { id:"emoteSalute", clip:"Systems", label:"관절 점검", seconds:94/30 },

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Group } from "three";
+import { InputState } from "../../dist/js/engine/game/input-state.js";
 import { loadPhysics } from "../../dist/js/engine/physics.js";
 import { createSimulation } from "../../dist/js/rules/simulation/create-simulation.js";
 import { WorkerViewState } from "../../dist/js/rules/simulation/worker-state.js";
@@ -19,6 +20,39 @@ import { vehicleWorld } from "./lib/vehicle-world.mjs";
 globalThis.innerWidth = 1920;
 globalThis.innerHeight = 1080;
 const DEG = Math.PI / 180;
+
+test("an aiming walker keeps its distance and clears its crown through a shoulder change and a trunk", () => {
+  const spec = VEHICLES.bigwood, v = { x: 0, y: 0, z: 0, yaw: Math.PI, speed: 0, spec };
+  const player = { vehicle: v, vehicleSeat: 0 }, input = new InputState();
+  const render = { yaw: 0, camera: {}, target: { copy() {} }, updateCamera() {} };
+  const tree = { kind: "tree", shape: "round", w: .85, x: -10, z: 3, minY: 0, maxY: 6 };
+  const query = { nearby(x,z,r,out) { out.add(tree); } };
+  const rig = new TpsCamera(render, { query });
+  function draw(zoom, frames) {
+    for (let i = 0; i < frames; i++) {
+      rig.update(1/60, render, player, input);
+      rig.updateZoom(render, input, zoom);
+      assert.ok(rig.hand.y > spec.height, "the reticle clears the top of the suit");
+      assert.ok(Math.abs(rig.reach - spec.walker.back) < .001);
+    }
+  }
+  draw(0, 90);
+  const before = rig.eye.clone(), wide = rig.fov;
+  draw(1, 70);
+  assert.ok(rig.fov < wide && before.distanceTo(rig.eye) < .01);
+  // A quick tap can land entirely between two camera frames.
+  input.keyDown(rig.n.shoulderKey);
+  input.keyUp(rig.n.shoulderKey);
+  draw(1, 90);
+  assert.ok(rig.eye.x * before.x < 0);
+  const shoulder = rig.eye.x;
+  for (let i = 0; i <= 90; i++) {
+    tree.x = shoulder - 3 + i/30;
+    draw(1, 1);
+    assert.ok(rig.hand.x - tree.x > tree.w/2, "pass the tree on the clear side");
+  }
+  assert.ok(rig.eye.x > shoulder);
+});
 
 test("the pitching machine stops an aiming ray but never shortens the shoulder arm", () => {
   const dynamic = [];

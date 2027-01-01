@@ -209,6 +209,7 @@ export function overSeat(camera, s, c, ce, dt) {
     hand.y = y - Math.sin(camera.pitch) * reach;
   }
   eye.set(x, y, z);
+  camera.mode?.visibility?.walkerFocus?.set(hand.x, hand.y, hand.z, camera.ride?.spec.walker ? riding.mix : 0);
 }
 
 // A clear flat face takes priority over a misleading corner normal.
@@ -328,8 +329,68 @@ function liftFall(camera, c, s, want, dt) {
   return Math.min(want, (move + room) / cosine);
 }
 
+// A tall suit can keep its full arm by sliding the sight along the shoulder
+// rail. Stay on the same side of a passing trunk until it clears the lens.
+function fitWalker(camera, c, s, ce, want, dt) {
+  const { anchor, hand, query, contacts, n, riding } = camera, { walker, height } = camera.ride.spec;
+  const lean = (hand.x - anchor.x) * c - (hand.z - anchor.z) * s;
+  const last = camera.offset ?? lean;
+  let side = lean;
+  if (query?.nearby && (dt || camera.offset == null)) {
+    const arm = ce * want;
+    contacts.clear();
+    query.nearby(anchor.x, anchor.z, arm + walker.shoulder + 2, contacts);
+    let left = -walker.shoulder, right = walker.shoulder;
+    for (let i = 0; i < contacts.count; ++i) {
+      const tree = contacts.items[i];
+      if (tree.disabled || tree.kind !== "tree" || tree.cameraPass) continue;
+      const x = tree.x - anchor.x, z = tree.z - anchor.z, back = x * s + z * c;
+      const across = x * c - z * s, radius = tree.w * .5 + n.radius;
+      if (back < -radius || back > arm + radius + 1.5 || Math.abs(across) > walker.shoulder + radius + 1) continue;
+      const pad = radius + .74;
+      const weight = smooth(-radius, 0, back) * (1 - smooth(radius, radius + 1.5, back - arm));
+      if (across > last) right = Math.min(right, lerp(walker.shoulder, across - pad, weight));
+      else left = Math.max(left, lerp(-walker.shoulder, across + pad, weight));
+    }
+    if (left <= right) side = Math.min(right, Math.max(left, lean));
+    if (camera.offset != null && side !== last) {
+      const speed = side === lean ? 1 - Math.exp(-dt / n.dampingInto) : 1;
+      side = last + Math.max(-dt * 10, Math.min(dt * 10, (side - last) * speed));
+    }
+  } else if (!dt) side = last;
+  camera.offset = side;
+  // Lift along the screen. A vertical lift would disappear as the sight
+  // turns steeply towards the ground or a flying target.
+  const high = 1 - Math.min(1, (side / walker.shoulder) ** 2);
+  const sine = Math.sin(camera.pitch), gesture = camera.gesture.value;
+  const lift = lerp(.52 * high + (1.36 + high) * sine * sine, -.46 * height, gesture);
+  hand.set(anchor.x + c * side - s * sine * lift, hand.y + ce * lift, anchor.z - s * side - c * sine * lift);
+  // In a narrow grove a second trunk can pin the shoulder. Round the top
+  // of the trunk before the hard collision sweep has to shorten the arm.
+  if (dt > 0 && query?.nearby) {
+    let rise = 0;
+    for (let i = 0; i < contacts.count; ++i) {
+      const tree = contacts.items[i];
+      if (tree.disabled || tree.kind !== "tree" || tree.cameraPass || !Number.isFinite(tree.maxY)) continue;
+      const x = tree.x - hand.x, z = tree.z - hand.z, back = x * s + z * c;
+      const gap = Math.abs(x * c - z * s) - tree.w * .5;
+      if (back < 0 || back > ce * want + 1.5 || gap > 1.15) continue;
+      const weight = (1 - smooth(.12, 1.15, gap)) * (1 - smooth(0, 1.5, back - ce * want));
+      const above = tree.maxY + n.radius - hand.y - (back - Math.sign(sine) * tree.w * .5) * sine / ce;
+      rise = Math.max(rise, weight * above);
+    }
+    const target = Math.min(height * .6, rise);
+    const ease = target > riding.terrainLift ? .065 : n.dampingFrom;
+    riding.terrainLift += (target - riding.terrainLift) * (1 - Math.exp(-dt / ease));
+  }
+  hand.y += riding.terrainLift;
+  return want;
+}
+
 export function fitShoulder(camera, c, s, ce, want, dt) {
   const { query, contacts, anchor, hand, n, riding: ride } = camera;
+  if (camera.ride?.spec.walker && !camera.work.mount && ride.step === 1)
+    return fitWalker(camera, c, s, ce, want, dt);
   // A fishing orbit pivots between the chair and the float. Projecting
   // it onto the shoulder plane loses the depth of that pivot. The two
   // normal collision sweeps still clip the pivot and the camera arm.

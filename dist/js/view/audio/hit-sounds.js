@@ -22,7 +22,7 @@ export function playHit(audio, weakPoint, sound, killed = false) {
     const rate = .935 + .13 * audio.noiseRandom();
     const take = custom ? sound : killed ? (weakPoint ? "downCrit" : plate ? "downPlate" : "downSoft")
       : weakPoint ? (plate ? "chip" : "crack") : plate ? "plate" : "torso";
-    const level = custom ? .42 : killed ? .37 : weakPoint ? .321 : plate ? .241 : .26;
+    const level = custom ? .42 : weakPoint ? .321 : plate ? .241 : .26;
     HIT_SOUNDS.play(audio, take,
       audio.voiceOptions(level, null, 0, 0, 0, audio.feedbackBus, rate));
     return;

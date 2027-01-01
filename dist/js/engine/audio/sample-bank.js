@@ -1,7 +1,7 @@
 import { yieldTask } from "../lib/page-waits.js";
 
 // Sound sets for WorldAudio: URLs, mono rate => Float32Array recipes or
-// { url, offset?, duration?, under?, sampleRate? } for a cue, region (s) or a layer under a recording. Each set's clips
+// { url, offset?, duration?, fadeOut?, under?, sampleRate? } for a cue, region (s) or a layer under a recording. Each set's clips
 // are decoded once per audio context (preload, or on first use) and one is
 // picked at random per play, routed through WorldAudio.voice (gain, place,
 // distance cut-off, reverb send).
@@ -57,8 +57,14 @@ async function prepareClip(context, source, sheets) {
       const length = Math.min(sheet.length - first, Math.round(source.duration * rate));
       if (first < 0 || length < 1) throw new RangeError("Invalid audio region");
       buffer = context.createBuffer(sheet.numberOfChannels, length, rate);
-      for (let i = 0; i < sheet.numberOfChannels; i++)
+      const fade = Math.min(length, Math.round((source.fadeOut ?? 0) * rate));
+      for (let i = 0; i < sheet.numberOfChannels; i++) {
         buffer.copyToChannel(sheet.getChannelData(i).subarray(first, first + length), i);
+        if (fade > 0) {
+          const data = buffer.getChannelData(i);
+          for (let j = 0; j < fade; j++) data[length - 1 - j] *= j / fade;
+        }
+      }
     }
     if (typeof source.under !== "function") return buffer;
     // Preserve the take, its channel balance and its duration. Layer

@@ -134,7 +134,7 @@ export class TpsCamera {
     if (!input.locked) return;
     p.x = cx; p.y = cy; p.inside = true;
   }
-  swapShoulder() { this.side = -this.side; this.offset = null; }
+  swapShoulder() { this.side = -this.side; if (!this.ride?.spec.walker) this.offset = null; }
   // Keep the sortie click's lock. The gesture may expire before the first draw.
   prepareDraw(mode) {
     mode.input.centredPointer = true;
@@ -195,9 +195,10 @@ export class TpsCamera {
     frameFall(this, player, paused ? 0 : dt);
     const waiting = (wasDown || this.fall.active) && !this.spectating;
     this.look(render, input, paused, mounting || this.uiBlocked || player.inventoryOpen || waiting, dt);
-    // Use held edges: workers and co-op clear presses before the view runs.
+    // Consume short taps once. Some co-op frames only retain the held edge.
     const held = Boolean(input.keys?.has(this.n.shoulderKey));
-    if (held && !this.shoulderHeld && !paused && !uiBlocked && !this.fall.active) {
+    const swap = input.consume?.(this.n.shoulderKey) || (held && !this.shoulderHeld);
+    if (swap && !paused && !uiBlocked && !this.fall.active) {
       if (this.ride && !this.riding.passenger && !this.ride.spec.walker) this.riding.align = true;
       else if (this.riding.passenger) this.riding.side *= -1;
       else this.swapShoulder();
@@ -221,7 +222,7 @@ export class TpsCamera {
     // rejoins the same reference height that the firing line uses.
     const low = player.crouched ? n.crouchDrop - (n.crouchFrame ?? 0) * (1 - this.zoom.value) : 0;
     const goalY = passenger ? feet.y + (passenger.role === "gunner" ? 0 : n.pivot)
-      : v ? v.y + v.spec.height * n.vehicle.look
+      : v ? v.y + (v.spec.walker ? v.spec.cameraHeight : v.spec.height * n.vehicle.look)
       : fallen ? feet.y + n.pivot
       : feet.y + n.pivot - low - (player.lying ?? 0) * (n.proneDrop ?? 0);
     const snap = !this.placed || this.body.set(feet.x, goalY, feet.z).distanceToSquared(a) > (2 * n.distance) ** 2;
@@ -347,7 +348,8 @@ export class TpsCamera {
     const damping = goal < this.clear ? n.dampingInto : this.fall.shot ? n.fall.rise : n.dampingFrom;
     if (dt > 0) this.clear += (goal - this.clear) * (1 - Math.exp(-dt / damping));
     if (clear < this.clear) this.clear = clear;
-    this.reach = Math.max(Math.min(seated * n.vehicle.minReach + foot * n.minDistance, clear * want), this.clear * want);
+    const minimum = this.ride?.spec.walker ? n.minDistance : seated * n.vehicle.minReach + foot * n.minDistance;
+    this.reach = Math.max(Math.min(minimum, clear * want), this.clear * want);
     overSeat(this, s, c, ce, dt);
     // The player's field of view (settings), ADS narrowing it by the rig's ratio.
     const wide = settings.general.tpsFov ?? n.fov, camera = render.camera;

@@ -35,6 +35,7 @@ const CUT_PARS=`${SHADER_BASICS}
 varying vec3 vReedWorld,vReedOrigin;
 varying float vReedScale;
 uniform vec3 reedPlayer,reedAim;
+uniform vec4 reedWalkerFocus;
 uniform float reedAimEnabled,reedNear;
 uniform mat4 reedViewProjection;`;
 // Presentation-only cutaway: a circle on screen (view-plane distance) round
@@ -46,18 +47,32 @@ const cutKeep=(at)=>`vec2 reedCutAt=(viewMatrix*vec4(${at},1.)).xy;
 float reedCanopyKeep=smoothstep(reedNear,reedNear+.9,length(reedCutAt-(viewMatrix*vec4(reedPlayer,1.)).xy));
 if(reedAimEnabled>.5)
  reedCanopyKeep=min(reedCanopyKeep,smoothstep(reedNear,reedNear+.9,length(reedCutAt-(viewMatrix*vec4(reedAim,1.)).xy)));`;
+// The suit's eye sits among the forks above the solid trunks. Open only
+// the short segment behind its sight. Solid cover ahead stays visible.
+const walkerCut=`if(reedWalkerFocus.w>0.){
+ vec3 sight=reedWalkerFocus.xyz-cameraPosition, twig=vReedWorld-cameraPosition;
+ float t=dot(twig,sight)/max(.001,dot(sight,sight));
+ if(t>=0. && t<1. && dot(vReedOrigin.xz-reedPlayer.xz,sight.xz)<0.){
+  vec2 base=vReedOrigin.xz-cameraPosition.xz;
+  float axis=clamp(dot(base,sight.xz)/max(.001,dot(sight.xz,sight.xz)),0.,1.);
+  float gap=min(length(twig-sight*t),length(base-sight.xz*axis));
+  float keep=smoothstep(1.17,1.52,gap/max(.001,reedWalkerFocus.w));
+  if(keep<.001 || (keep<1. && reedHash(floor(gl_FragCoord.xy))>keep))discard;
+ }
+}`;
 // The shoulder camera normally skips the cutaway. During an overhead
 // shot dissolve only leaves between the lens and the subject, never the
 // trees below it. Close the aperture after the lens descends past the
 // leaves. Blending opacity filled even the centre with speckles on exit.
-const foliageCut=`if(reedNear>=0. || reedCanopyFocus.w>0.){
+const foliageCut=`vec4 treeFocus=reedWalkerFocus.w>0.?reedWalkerFocus:reedCanopyFocus;
+if(reedNear>=0. || treeFocus.w>0.){
 ${cutKeep("vReedWorld")}
-if(reedCanopyFocus.w>0.){
- vec3 ray=reedCanopyFocus.xyz-cameraPosition, leaf=vReedWorld-cameraPosition;
+if(treeFocus.w>0.){
+ vec3 ray=treeFocus.xyz-cameraPosition, leaf=vReedWorld-cameraPosition;
  float along=dot(leaf,ray), span=dot(ray,ray);
  if(along>=0. && along<span){
   float gap=length(leaf-ray*(along/span));
-  float aperture=smoothstep(0.,.25,reedCanopyFocus.w);
+  float aperture=smoothstep(0.,.25,treeFocus.w);
   #if defined(TOON_FOLIAGE) && defined(USE_COLOR)
    // Pull the dark underpainting away before the individual leaf tips.
    // Stagger the cut by spray, keeping each leaf's painted contour.
@@ -73,7 +88,8 @@ if(reedCanopyFocus.w>0.){
 if(reedCanopyKeep<.001 || (reedCanopyKeep<1. && reedHash(floor(gl_FragCoord.xy))>reedCanopyKeep))discard;
 }`;
 // A cut trunk stops a fixed height above its base (userData.trunkCut).
-const trunkCutAt=(cut)=>`float reedCutY=vReedOrigin.y-${cut.originAboveBase.toFixed(3)}*vReedScale+${cut.height.toFixed(3)};
+const trunkCutAt=(cut)=>`${walkerCut}
+float reedCutY=vReedOrigin.y-${cut.originAboveBase.toFixed(3)}*vReedScale+${cut.height.toFixed(3)};
 if(reedCanopyKeep<.5 && vReedWorld.y>reedCutY)discard;`;
 // Overhead pieces (userData.overhead: cranes, power lines) dissolve in the
 // same two circles, but only above head height, so what stands on the
@@ -113,7 +129,9 @@ export class WorldVisibility {
     this.roomCells = new Map();
     this.local = new THREE.Vector3();
     this.cursor = {};
+    this.walkerFocus = new THREE.Vector4(0,0,0,0);
     this.uniforms = {
+      reedWalkerFocus: { value: this.walkerFocus },
       reedUse: { value: new THREE.Vector4(0,0,0,0) },
       reedPlayer: { value: new THREE.Vector3() },
       reedAim: { value: new THREE.Vector3() },
@@ -213,7 +231,7 @@ export class WorldVisibility {
         // only change stencil and userData), so equal shaders share one program.
         const trunkKey=isTrunk ? `${trunkCut.originAboveBase.toFixed(3)}:${trunkCut.height.toFixed(3)}` : "";
         if (isFoliage) this.canopyFocus ??= new THREE.Vector4(0, 0, 0, 0);
-        material.customProgramCacheKey=()=>priorKey()+`-reedline-rooms-v23-${isFoliage}-${isOverhead}-${loose}-${trunkKey}`;
+        material.customProgramCacheKey=()=>priorKey()+`-reedline-rooms-v24-${isFoliage}-${isOverhead}-${loose}-${trunkKey}`;
         material.onBeforeCompile=(shader, renderer)=> {
           priorCompile.call(original, shader, renderer);
           // Other props use only the stencil. Their custom shaders may use
