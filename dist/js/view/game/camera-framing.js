@@ -330,7 +330,10 @@ function liftFall(camera, c, s, want, dt) {
 
 export function fitShoulder(camera, c, s, ce, want, dt) {
   const { query, contacts, anchor, hand, n, riding: ride } = camera;
-  if (camera.ride || camera.work?.mount || !query?.nearby) {
+  // A fishing orbit pivots between the chair and the float. Projecting
+  // it onto the shoulder plane loses the depth of that pivot. The two
+  // normal collision sweeps still clip the pivot and the camera arm.
+  if (camera.ride || camera.work?.mount || camera.work?.shore != null || !query?.nearby) {
     camera.offset = null;
     camera.lead.set(0, 0, 0);
     return want;
