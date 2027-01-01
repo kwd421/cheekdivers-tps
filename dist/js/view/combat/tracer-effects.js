@@ -242,7 +242,12 @@ export class TracerEffects {
     impactAxis.copy(direction).normalize();
     const rules = AMMO_RULES[ammo];
     if (hit) {
-      this.candy.burst(point, impactAxis, rules?.candy);
+      // Keep the shell just beyond the sight at fighting distance. Cap
+      // its span in metres so a far hit cannot light up a whole squad.
+      const camera = this.render.camera;
+      const span = this.size.candyCrack && camera?.isPerspectiveCamera
+        ? Math.min(2.5, .115 * camera.getViewSize(sphereDistance(camera.position, point), viewSize).y) : 1;
+      this.candy.burst(point, impactAxis, rules?.candy, undefined, span);
       return;
     }
     const slot = this.impacts.spark[this.impacts.cursor++ % IMPACTS];

@@ -266,7 +266,7 @@ test("field hits share a single contact and a down never adds a chime", t => {
   for (let i = 0; i < 8; i++) { a.hit(); a.hit(true); a.kill(); }
   a.context.currentTime = .1;
   a.hit(true); a.kill(); a.hurt();
-  assert.deepEqual(heard, [["body", 1], ["body", 1.18], ["hurt", 1]]);
+  assert.deepEqual(heard, [["torso", 1], ["crack", 1], ["hurt", 1]]);
 });
 
 test("three or more samples vary even with a repeated random draw", async () => {

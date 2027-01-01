@@ -285,12 +285,12 @@ export class WorldQueryRules extends SpatialQuery {
     return { x, z, y: this.movementFloor(x, z, altitude).y };
   }
   // The per-step stand test's options, one record refilled (canStand keeps none).
-  stepStand(floorSample, altitude, bodyClear) {
+  stepStand(floorSample, altitude, bodyClear, ignore) {
     const options = this.stepStandOptions ||= { canOpenDoors: false, floorSample: null, altitude: undefined, bodyClear: false };
-    options.floorSample = floorSample; options.altitude = altitude; options.bodyClear = bodyClear;
+    options.floorSample = floorSample; options.altitude = altitude; options.bodyClear = bodyClear; options.ignore = ignore;
     return options;
   }
-  resolveMove(position, dx, dz, radius = 0.42, height = 1.91, altitude) {
+  resolveMove(position, dx, dz, radius = 0.42, height = 1.91, altitude, ignore = null) {
     const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.11)),
       stepX = dx / count,
       stepZ = dz / count;
@@ -319,9 +319,12 @@ export class WorldQueryRules extends SpatialQuery {
         // overlap each other (wall seams) push once, as the cell loop does.
         const hits = this.physics?.overlapUpright("move", nx, nz, radius, floor.y + 0.1, floor.y + height - 0.08, this.moveHits);
         if (hits) {
-          if (!hits.length) break;
-          nx += hits[0].x * (hits[0].depth + 0.003);
-          nz += hits[0].z * (hits[0].depth + 0.003);
+          let i = 0;
+          while (ignore && hits[i]?.record === ignore) i++;
+          const contact = hits[i];
+          if (!contact) break;
+          nx += contact.x * (contact.depth + 0.003);
+          nz += contact.z * (contact.depth + 0.003);
           hadContact = true;
           continue;
         }
@@ -332,7 +335,7 @@ export class WorldQueryRules extends SpatialQuery {
         for (let i = 0; i < candidates.count; i++) {
           const r = candidates.items[i];
           if (
-            r.disabled ||
+            r === ignore || r.disabled ||
             r.trigger ||
             r.maxY < floor.y + 0.1 ||
             r.minY > floor.y + height - 0.08
@@ -352,7 +355,7 @@ export class WorldQueryRules extends SpatialQuery {
       const finalFloor = hadContact ? this.traversable(nx, nz, y, radius, altitude) : floor;
       if (
         finalFloor &&
-        this.canStand(nx, nz, radius - 0.006, height, this.stepStand(finalFloor, altitude, !hadContact))
+        this.canStand(nx, nz, radius - 0.006, height, this.stepStand(finalFloor, altitude, !hadContact, ignore))
       ) {
         x = nx;
         z = nz;
@@ -419,7 +422,7 @@ export class WorldQueryRules extends SpatialQuery {
   poseVehicle(v) {
     this.movingRevision++;
     Object.assign(v.collider, { x: v.x, z: v.z, minY: v.y, maxY: v.y + v.spec.height, angle: v.yaw,
-      trigger: Math.abs(v.speed || 0) >= VEHICLE_TRIGGER_FROM });
+      trigger: !v.spec.walker && Math.abs(v.speed || 0) >= VEHICLE_TRIGGER_FROM });
     // A call's vehicle has no body while held or carried (combat/support-cover.js).
     if (v.deployCall) v.collider.disabled = !!(v.stowed || v.carried);
   }

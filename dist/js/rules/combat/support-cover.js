@@ -149,7 +149,7 @@ export function takeCallVehicle(combat, kind, at) {
   v.stowed = false;
   v.carried = true;
   v.collider.disabled = true;
-  v.collider.up = up; // it lands square to the ground (PhysicsVehicles.place)
+  v.collider.up = v.spec.walker ? null : up; // Only a chassis tilts to the landing plane.
   if (v.spec.sentry) readySentry(v, v.spec.sentry, null);
   return v;
 }

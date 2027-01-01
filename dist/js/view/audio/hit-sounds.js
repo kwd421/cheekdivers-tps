@@ -14,15 +14,14 @@ function ready(audio, key, gap) {
 
 export function playHit(audio, weakPoint, sound) {
   const field = !!audio.listening;
-  // A scatter of pellets or a blast gets one physical contact. A weak
-  // point is a brighter, quicker take, without a second pitched layer.
+  // A scatter of pellets or a blast gets one contact and one voice.
   if (!ready(audio, !field && weakPoint ? "weakPoint" : "body", field ? .05 : .036)) return;
   const specific = HIT_SOUNDS.has(sound);
   if (field) {
-    const rate = (weakPoint ? 1.18 : 1) * (.96 + .08 * audio.noiseRandom());
-    const level = (weakPoint ? .375 : .29) * (specific ? 1.45 : 1);
-    HIT_SOUNDS.play(audio, specific ? sound : "body",
-      audio.voiceOptions(level, null, 0, 0, weakPoint ? 245 : 0, audio.feedbackBus, rate));
+    const rate = .95 + .1 * audio.noiseRandom();
+    const level = specific ? .42 : weakPoint ? .225 : .156;
+    HIT_SOUNDS.play(audio, specific ? sound : weakPoint ? "crack" : "torso",
+      audio.voiceOptions(level, null, 0, 0, 0, audio.feedbackBus, rate));
     return;
   }
   const set = weakPoint ? "weakPoint" : specific ? sound : "body";

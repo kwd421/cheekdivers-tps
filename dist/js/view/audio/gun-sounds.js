@@ -1,4 +1,4 @@
-import { GUN_SOUNDS as samples } from "../../content/audio/gun-sounds.js";
+import { GUN_SOUNDS as samples, shotGroup } from "../../content/audio/gun-sounds.js";
 import { GUN_MIX } from "../../content/audio/mix.js";
 import { createSampleBank } from "../../engine/audio/sample-bank.js";
 import { wallCutoff } from "../../engine/audio/acoustics.js";
@@ -38,9 +38,6 @@ class ShotTails {
 // Several launchers and the truck turret can start the same long recording
 // on one audio tick. Fold coincident shots from a tight group, preserving a
 // louder arrival and separate bearings. The listener's own gun stays direct.
-// Rapid guns have distinct samples but share one simultaneous-fire budget.
-// A nearby player's own report never competes with that group.
-const burst = { "smg:out": samples["carbine:out"], "smg:in": samples["carbine:in"] };
 export class ShotMix {
   constructor() {
     this.recent = Array.from({ length: GUN_MIX.history }, () => ({ set: null, time: -1, level: 0, power: 0, x: 0, y: 0, z: 0 }));
@@ -57,7 +54,7 @@ export class ShotMix {
       const busy = audio.watch?.congested;
       const budget = busy ? GUN_MIX.congested : GUN_MIX.normal;
       this.nearby.limit = budget.tails;
-      const now = audio.context.currentTime, set = burst[name] ?? samples[name];
+      const now = audio.context.currentTime, set = shotGroup(name);
       const share = audio.heard(at), full = options.gain * share;
       const dx = at.x - ear.x, dy = at.y - ear.y, dz = at.z - ear.z;
       const d = Math.hypot(dx, dy, dz) || 1, x = dx / d, y = dy / d, z = dz / d;

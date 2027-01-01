@@ -125,7 +125,7 @@ export function seatAnchor(vehicle, seat, out) {
 // Follow the road over a quarter body length. Only suspension travel
 // and steep drops (over 1 in 2) should lag behind the displayed chassis.
 export function roadRise(ride, v) {
-  if (ride.mix < 1 || ride.passenger) return 0;
+  if (ride.mix < 1 || ride.passenger || v.spec.walker) return 0;
   const travel = Math.hypot(v.x - ride.x, v.z - ride.z);
   if (travel < .00001) return 0;
   const grade = Math.max(-.5, Math.min(.5, (v.y - ride.y) / travel));

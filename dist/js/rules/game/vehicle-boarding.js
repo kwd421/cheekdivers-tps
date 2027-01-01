@@ -13,6 +13,8 @@ function reserve(mode, v, seat, out) {
     mode.player.mounting = v;
     v.transfer = out ? -.001 : .001;
     if (v.spec.walker) {
+      v.speed = 0;
+      v.velocity = null;
       v.draw = v.hold = v.gestureTime = 0;
       v.pendingShot = 0;
       v.gesture = "";
@@ -103,7 +105,7 @@ export const vehicleBoardingMethods = {
     if (door != null && v.doors[door] > 0) return 0;
     if (door != null && !v.broken && !v.events.includes("shut")) v.events.push("shut");
     release(this);
-    if (!b.out && seat === 0 && !v.broken) start(v);
+    if (!b.out && seat === 0 && !v.broken && !v.spec.walker) start(v);
     return 0;
   },
   stepIn(v, seat = 0) {

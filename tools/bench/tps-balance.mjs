@@ -19,6 +19,7 @@ import { fieldCombat, HD2_LEVELS } from "../../dist/js/content/maps/mapgen/field
 import { createContext } from "../../dist/js/rules/simulation/context.js";
 import { createKitSession } from "../../dist/js/rules/simulation/kit-session.js";
 import { patternDirection } from "../../dist/js/rules/combat/weapon-handling.js";
+import { formationPoint } from "../../dist/js/rules/ai/spawn-placement.js";
 import { dropLoads } from "../../dist/js/rules/ai/patrol-squads.js";
 
 const level = 5, machine = FIELD_FACTIONS.machine;
@@ -142,7 +143,7 @@ function members(site, seed) {
   return patrol;
 }
 
-async function engage({ site, seed, count, changes = {}, weapon = "carbine", style = aimProfiles.ordinary, distance = 20, move = false, targets = false, expose = false }) {
+async function engage({ site, seed, count, weapon = "carbine", style = aimProfiles.ordinary, distance = 20, move = false, targets = false, expose = true }) {
   // raid() equips the first slot; the other players need their own sessions.
   const party = Array.from({ length: count }, (_, i) => ({ session: i ? createKitSession(SHOULDER, loadoutWith(weapon)) : undefined,
     spawn: { x: (i - (count - 1) / 2) * 3, z: 0 } }));
@@ -152,8 +153,11 @@ async function engage({ site, seed, count, changes = {}, weapon = "carbine", sty
   const columns = Math.min(6, ids.length);
   const foes = sim.context.run(() => ids.map((unit, i) => {
     const row = Math.floor(i / columns);
-    const x = (i % columns - (columns - 1) / 2) * 2.35 + (row % 2 ? .6 : -.6) + draw() * .8 - .4;
-    const e = spawn(sim, unit, x, distance + row * 2.2 + draw() - .5, changes);
+    const { x, z } = site === "patrol"
+      ? formationPoint({ x: 0, z: distance }, Math.PI / 2, Math.PI, i, ids.length, waves.files)
+      : { x: (i % columns - (columns - 1) / 2) * 2.35 + (row % 2 ? .6 : -.6) + draw() * .8 - .4,
+          z: distance + row * 2.2 + draw() - .5 };
+    const e = spawn(sim, unit, x, z);
     e.face(Math.atan2(-x, -e.position.z));
     e.noticeThreat({ x: 0, y: 1, z: 0, rootY: 0 }, "reported", false);
     if (targets) sim.ai.freeze(e, true);
@@ -235,47 +239,31 @@ async function engage({ site, seed, count, changes = {}, weapon = "carbine", sty
     falls, hurt: round(hurt), hurtEarly: round(hurtEarly), hurtLoading: round(hurtLoading) };
 }
 
-const chassis = { health: 210 }, edge = { health: 270 };
-const lighter = { signaller: chassis, cannoneer: chassis, burner: chassis, sawer: edge, clawer: edge };
-const weak = { sawer: { partHealth: { head: 135 } }, clawer: { partHealth: { head: 135 } },
-  shieldbearer: { partHealth: { head: 100 } } };
-const combined = mergeRows(lighter, weak);
-const shorter = { trooper: { rangeAttack: { rounds: 3 } } };
-const variants = { base: {}, lighter, weak, combined, shorter, both: mergeRows(combined, shorter),
-  shieldOnly: { shieldbearer: weak.shieldbearer }, sawOnly: { sawer: weak.sawer } };
-
-// Same formation and error stream per seed. The conditions change, combat
-// remains the game's. No re-entry, healing, cover or further reinforcements.
+// Compare two builds with the same seeds, inputs and aim errors. Use the
+// real marching formation for patrols. Other sites isolate the roster on
+// open ground. No revives, healing, cover or subsequent reinforcements.
 function* conditions() {
-  const core = ["base", "combined", "both"], pair = [1, 2];
-  yield ["patrol", ["base", "lighter", "weak", "combined", "shorter", "both"], { move: true }];
-  yield ["gate", core, { site: "gate", move: true }];
-  yield ["yard", core, { site: "yard", move: true }];
-  yield ["drop", [...core, "lighter", "weak"], { site: "drop", move: true }];
-  yield ["drop", ["shieldOnly", "sawOnly"], { site: "drop", move: true }, pair];
-  yield ["stationary", core, {}, [1]];
-  // Freeze opponents to measure a full squad's ammo cost, even on a solo run.
-  yield ["targets", ["base", "lighter", "weak", "combined"], { targets: true }, [1]];
+  for (const site of ["patrol", "gate", "yard", "drop"]) yield [site, { site, move: true }];
+  yield ["stationary", {}, [1]];
+  yield ["targets", { targets: true }, [1]];
   for (const weapon of SHOULDER_GAME.kit.primaries) {
-    if (weapon === "carbine") continue; // covered by targets and patrol
-    yield ["primary", ["base", "combined"], { weapon, targets: true }, [1]];
-    yield ["primary", ["base", "combined"], { weapon, move: true }, [3]];
+    if (weapon === "carbine") continue;
+    yield ["primary", { weapon, targets: true }, [1]];
+    yield ["primary", { weapon, move: true }, [3]];
   }
-  for (const name of ["loose", "precise"]) yield [name, core, { style: aimProfiles[name], move: true }, pair];
-  for (const distance of [10, 32]) yield ["at" + distance, core, { distance, move: true }, pair];
-  // Control for a bot wasting shots on a raised shield.
-  yield ["exposed", ["base", "shieldOnly"], { site: "drop", move: true, expose: true }, pair];
+  for (const name of ["loose", "precise"]) yield [name, { style: aimProfiles[name], move: true }, [1, 2]];
+  for (const distance of [10, 32]) yield ["at" + distance, { distance, move: true }, [1, 2]];
+  // Estimate the cost of shooting into raised shields instead of aiming above.
+  yield ["noShieldAim", { move: true, expose: false }, [1, 2]];
 }
 
 async function* encounters(n) {
-  for (const [situation, keys, options, counts = [1, 2, 3, 4]] of conditions()) {
-    for (const key of keys) {
-      for (const count of counts) for (let seed = 1; seed <= n; seed++) {
-        const result = await engage({ seed, site: "patrol", count, changes: variants[key], ...options });
-        yield { situation, key, seed, count, weapon: options.weapon, ...result };
-      }
-      console.error(situation, options.weapon || "carbine", key, n * counts.length);
+  for (const [situation, options, counts = [1, 2, 3, 4]] of conditions()) {
+    for (const count of counts) for (let seed = 1; seed <= n; seed++) {
+      const result = await engage({ seed, site: "patrol", count, ...options });
+      yield { situation, seed, count, weapon: options.weapon ?? "carbine", ...result };
     }
+    console.error(situation, options.weapon || "carbine", n * counts.length);
   }
 }
 const n = Number(process.argv[2] ?? 100);
@@ -305,27 +293,23 @@ async function* fixedTargets(repeat) {
   }
 }
 
-// Change one durability at a time. Include the combined trial for the roster
-// calculation and both sides of any rifle / marksman / musket shot threshold.
+// Probe both sides of the current rifle breakpoints with each primary.
 async function* sensitivity() {
-  for (const weapon of guns) for (const unit of Object.keys(combined)) {
-    for (const spot of ["body", "head", ...(unitRow(unit).armor.shield ? ["shield"] : [])]) {
-      yield { key: "combined", ...await probe(weapon, unit, spot, 9, combined) };
-    }
-  }
-  const points = {
-    signaller: [180, 200, 201, 210, 216, 217, 240, 260, 300],
-    sawer: [240, 260, 261, 270, 271, 300, 350],
-  };
-  for (const [unit, values] of Object.entries(points)) for (const health of values) {
-    for (const weapon of SHOULDER_GAME.kit.primaries) {
-      yield { key: "sweep", ...await probe(weapon, unit, "body", 9, { [unit]: { health } }) };
+  const infantry = new Set(patrol);
+  for (const r of study.fixed) {
+    if (r.distance !== 9 || r.spot !== "body" || r.weapon !== "carbine" ||
+        !infantry.has(r.unit) || r.status !== "down" || !r.first.damage) continue;
+    const edge = Math.floor(r.hp / r.first.damage) * r.first.damage;
+    for (const health of [edge, edge + 1, edge + r.first.damage, edge + r.first.damage + 1]) {
+      if (health <= 0) continue;
+      for (const weapon of SHOULDER_GAME.kit.primaries)
+        yield await probe(weapon, r.unit, "body", 9, { [r.unit]: { health } });
     }
   }
 }
 
-const study = { version: 1, revision: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-  level, dt, startingHealth: rules.startHealth, seeds: n, aimProfiles, variants, patrol, fort, gunInfo,
+const study = { version: 2, revision: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  level, dt, startingHealth: rules.startHealth, seeds: n, aimProfiles, files: waves.files, patrol, fort, gunInfo,
   drops: Array.from({ length: n }, (_, i) => members("drop", i + 1)), fixed: [], trials: [], fights: [] };
 
 async function measure() {
@@ -343,7 +327,7 @@ async function measure() {
     assert.equal(leader.shots, Math.ceil(leader.hp / perShot));
     assert.ok(Math.abs(leader.ttk - (leader.shots - 1) * gunInfo.carbine.cycle) <= dt + .001);
   }
-  const edgeShot = study.trials.filter(r => r.key === "sweep" && r.unit === "signaller" && r.weapon === "polanMusket");
+  const edgeShot = study.trials.filter(r => r.unit === "signaller" && r.weapon === "polanMusket");
   for (const r of edgeShot) assert.equal(r.shots, Math.ceil(r.hp / gunInfo.polanMusket.damage));
   const shield = rifle.find(r => r.unit === "shieldbearer" && r.spot === "shield");
   if (shield.armor.shield > gunInfo.carbine.penetration) assert.equal(shield.status, "blocked");

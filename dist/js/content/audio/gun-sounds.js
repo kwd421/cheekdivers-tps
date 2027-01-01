@@ -11,30 +11,30 @@ const APPLE_SHOTS = [.8, 1.32, 1.84].map(offset => ({url:orchard, sampleRate:320
 const SLINGSHOT_SHOTS = [slingshotShot1, slingshotShot2, slingshotShot3];
 import cannaCannonOut from "../../../assets/guns/canna-cannon-out.mp3";
 
-// Field recordings edited offline. Each set combines the strike, mechanism
-// and its surroundings at source, so even a burst uses one voice per shot.
+// The outdoor takes keep the recorded reflections after the mechanism
+// settles. Indoor takes feed the room. Both use a single voice per shot.
 const cuts = (duration, ...offsets) => offsets.map(offset => ({url:reports, sampleRate:32000, offset, duration}));
 export const GUN_SOUNDS = {
   "apple:out": APPLE_SHOTS, "apple:in": APPLE_SHOTS,
-  "pistol:out": cuts(0.73, 0.0, 0.774, 1.548),
-  "pistol:in": cuts(0.261, 2.322, 2.627, 2.932),
-  "smg:out": cuts(0.56, 3.237, 3.841, 4.445),
-  "smg:in": cuts(0.185, 5.049, 5.278, 5.507),
-  "carbine:out": cuts(0.936, 5.736, 6.716, 7.696),
-  "carbine:in": cuts(0.29, 8.676, 9.01, 9.344),
-  "marksman:out": cuts(1.364, 9.678, 11.086, 12.494),
-  "marksman:in": cuts(0.438, 13.902, 14.384, 14.866),
-  "shotgun:out": cuts(1.12, 15.348, 16.512, 17.676),
-  "shotgun:in": cuts(0.41, 18.84, 19.294, 19.748),
-  "pistol:reload-start": cuts(0.418, 20.202, 20.664),
-  "pistol:reload-seat": cuts(0.401, 21.126),
-  "carbine:reload-start": cuts(0.466, 21.571),
-  "carbine:reload-seat": cuts(0.788, 22.081),
-  "smg:reload-start": cuts(0.466, 22.913),
-  "smg:reload-seat": cuts(0.788, 23.423),
-  "marksman:reload-start": cuts(0.466, 24.255),
-  "marksman:reload-seat": cuts(0.788, 24.765),
-  "shotgun:reload-seat": cuts(0.362, 25.597),
+  "pistol:out": cuts(1.65, 0.0, 1.694, 3.388),
+  "pistol:in": cuts(0.261, 5.082, 5.387, 5.692),
+  "smg:out": cuts(1.4, 5.997, 7.441, 8.885),
+  "smg:in": cuts(0.185, 10.329, 10.558, 10.787),
+  "carbine:out": cuts(2.18, 11.016, 13.24, 15.464),
+  "carbine:in": cuts(0.29, 17.688, 18.022, 18.356),
+  "marksman:out": cuts(1.91, 18.69, 20.644, 22.598),
+  "marksman:in": cuts(0.438, 24.552, 25.034, 25.516),
+  "shotgun:out": cuts(2.04, 25.998, 28.082, 30.166),
+  "shotgun:in": cuts(0.41, 32.25, 32.704, 33.158),
+  "pistol:reload-start": cuts(0.418, 33.612, 34.074),
+  "pistol:reload-seat": cuts(0.401, 34.536),
+  "carbine:reload-start": cuts(0.466, 34.981),
+  "carbine:reload-seat": cuts(0.788, 35.491),
+  "smg:reload-start": cuts(0.466, 36.323),
+  "smg:reload-seat": cuts(0.788, 36.833),
+  "marksman:reload-start": cuts(0.466, 37.665),
+  "marksman:reload-seat": cuts(0.788, 38.175),
+  "shotgun:reload-seat": cuts(0.362, 39.007),
   // The slingshot: a bow recording cut into its pull ("draw", as the draw
   // starts; each pull timed to the 0.75 s draw, pitch kept) and release (user, 2026-11-07; CC BY 4.0, LICENSE.txt). Dry, so
   // indoors and out alike.
@@ -47,3 +47,8 @@ export const GUN_SOUNDS = {
   // Dry fire: the pack's 9mm Pistol Dry Fire as it came, unprocessed.
   "pistol:empty": [dry], "carbine:empty": [dry], "smg:empty": [dry], "marksman:empty": [dry], "shotgun:empty": [dry],
 };
+
+// Separate rifle and SMG recordings share one rapid-fire energy budget.
+export function shotGroup(name) {
+  return GUN_SOUNDS[name === "smg:out" ? "carbine:out" : name === "smg:in" ? "carbine:in" : name];
+}

@@ -24,16 +24,15 @@ const RIFLE = 250, MG = 350, CANNON = 450;
 const rocket = { projectileSpeed: 25, projectileLook: "stubCrayon" };
 const plain = { front: undefined, rear: undefined, shield: undefined };
 
-// Rifle squad leaders have the same visible cloth suit as their escort.
-// TPS trial, 2026-12-29. At 45 per rifle round (27 through equal armour)
-// leaders take 8/3 body/head, slashers 10/3, Allet 12/4 outside the plate.
-const leader = { health: 210, armor: { default: 2, head: 2 }, partHealth: { head: 80 }, staggerAt: 30, mass: 1.5 };
-const slasher = { health: 270, armor: { default: 2, head: 1, ...plain }, partHealth: { head: 135 }, staggerAt: 30, mass: 1.5 };
+// Body endurance on the field rifle. The same head and plate rules still
+// reward aiming or flanking, without changing enemy weapons or detection.
+const leader = { health: 260, armor: { default: 2, head: 2 }, partHealth: { head: 80 }, staggerAt: 30, mass: 1.5 };
+const slasher = { health: 335, armor: { default: 2, head: 1, ...plain }, partHealth: { head: 135 }, staggerAt: 30, mass: 1.5 };
 const heavy = { health: 1500, armor: { default: 4, head: 3, ...plain }, partHealth: { head: 300 }, staggerAt: 60, mass: 3 };
 
 const machine = {
-  // Taida has a broad head silhouette. Two rifle hits there as on the body.
-  trooper: { health: 80, armor: { default: 1, head: 1 }, partHealth: { head: 60 }, staggerAt: 10, mass: 1,
+  // Taida has a broad head silhouette. Keep two rifle hits there and four to the body.
+  trooper: { health: 145, armor: { default: 1, head: 1 }, partHealth: { head: 60 }, staggerAt: 10, mass: 1,
     rangeAttack: { damage: 30, projectileSpeed: RIFLE } },
   hound: { health: 120, armor: { default: 1 }, partHealth: null, staggerAt: 15, mass: .8 },
   signaller: leader,
@@ -41,7 +40,7 @@ const machine = {
   burner: leader,
   sawer: slasher, clawer: slasher,
   // Only hits on the drawn shield itself meet heavy armour.
-  shieldbearer: { health: 300, armor: { default: 2, front: undefined, shield: 4 }, partHealth: { head: 100 }, staggerAt: 30, mass: 2,
+  shieldbearer: { health: 380, armor: { default: 2, front: undefined, shield: 4 }, partHealth: { head: 100 }, staggerAt: 30, mass: 2,
     rangeAttack: { damage: 0, projectileSpeed: 22, projectileLook: "stubCrayon" } },
   overseer: { ...heavy, rangeAttack: rocket },
   bulwark: { ...heavy, rangeAttack: { projectileSpeed: MG } },

@@ -14,13 +14,9 @@ import { SWAY_KEYS } from "../simulation/actor-snapshot.js";
 //          from the front on its right side)
 //   nod    the head tips back
 //   tilt   the head leans to its right
-// rule: { frequency (Hz), damping (ratio, under 1), kick (rad at size 1),
-//   twitch (the size of a hit under the unit's staggerAt, per its share of it),
-//   most (rad, any angle), reference (the stagger that is size 1 for a unit
-//   that never staggers), parts: { body, head } (by the part hit: the share
-//   of the kick the body's and the head's angles take) }.
-// size: stagger / staggerAt (or / reference; to most / kick), times twitch for
-// a hit under the unit's staggerAt; over the unit's profile.mass (1).
+// The head pivots relative to the torso. Its quicker spring lets it lag
+// behind a shoulder impact and lead when struck directly.
+const HEAD = SWAY_KEYS.indexOf("swayNod");
 const STILL = 1e-4, BODY_RADIUS = 0.43;
 const clamp1 = v => Math.max(-1, Math.min(1, v));
 
@@ -38,7 +34,9 @@ export class HitSway {
   size(profile, stagger) {
     const at = profile.staggerAt, share = Math.min(stagger / (at > 0 ? at : this.rule.reference), this.rule.most / this.rule.kick);
     if (!(share > 0)) return 0;
-    return (at > 0 && stagger >= at ? share : share * this.rule.twitch) / (profile.mass ?? 1);
+    // Keep a small hit readable on armour, without adding stun or displacement.
+    const scale = at > 0 && stagger >= at ? share : Math.sqrt(share) * this.rule.twitch;
+    return scale / (profile.mass ?? 1);
   }
   // One landed hit (damage.js hit: stagger, direction | from | normal, point, location).
   kick(enemy, hit) {
@@ -71,18 +69,21 @@ export class HitSway {
   }
   // An angle's kick as a rate whose first swing peaks at `angle` from rest,
   // the rate held to the one that peaks at `most`.
+  frequency(k) {
+    return k >= HEAD ? this.rule.headFrequency ?? this.rule.frequency : this.rule.frequency;
+  }
   push(k, angle) {
-    const { frequency, damping, most } = this.rule, z = Math.sqrt(1 - damping * damping),
+    const { damping, most } = this.rule, frequency = this.frequency(k), z = Math.sqrt(1 - damping * damping),
       rate = 2 * Math.PI * frequency * Math.exp(damping / z * Math.atan2(z, damping)), v = this.values;
     v[k * 2 + 1] = Math.max(-most * rate, Math.min(most * rate, v[k * 2 + 1] + angle * rate));
   }
   // The frame's spring; whether it is to be posed (moving, or just come to rest).
   step(dt) {
     if (!this.live) return false;
-    const { frequency, damping, most } = this.rule, v = this.values;
+    const { damping, most } = this.rule, v = this.values;
     let moving = false;
     for (let i = 0; i < v.length; i += 2) {
-      v[i] = Math.max(-most, Math.min(most, springStep(v, i, frequency, damping, dt)));
+      v[i] = Math.max(-most, Math.min(most, springStep(v, i, this.frequency(i / 2), damping, dt)));
       if (Math.abs(v[i]) > STILL || Math.abs(v[i + 1]) > STILL * 10) moving = true;
       else v[i] = v[i + 1] = 0;
     }

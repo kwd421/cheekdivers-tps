@@ -278,7 +278,7 @@ export class TpsCamera {
       smoothDamp(this.sprint, !fallen && gait.sprinting && gait.moving ? 1 : 0, n.sprintEase, dt);
       // A wall behind a falling body shortens the arm. Shorten the
       // camera's lag with it so the body cannot fall out of the frame.
-      const follow = v ? n.vehicle.follow
+      const follow = v && !v.spec.walker ? n.vehicle.follow
         : fallen ? n.fall.follow * Math.min(1, Math.max(n.minDistance, this.reach) / n.distance)
         : n.follow + (n.adsFollow - n.follow) * this.zoom.value;
       const k = 1 - Math.exp(-Math.max(0, dt) / follow);
@@ -327,7 +327,7 @@ export class TpsCamera {
     const fitted = fitShoulder(this, c, s, ce, want, dt);
     if (this.fall.shot) ce = Math.cos(this.pitch);
     // Round the start of the lift so a crest doesn't kick the lens up or down.
-    if (this.ride && !ride.passenger && this.ground) {
+    if (this.ride && !this.ride.spec.walker && !ride.passenger && this.ground) {
       const h = this.ground(this.hand.x + s * ce * want, this.hand.z + c * ce * want) ?? -Infinity;
       const lift = Math.min(this.ride.spec.height, h + n.radius - this.hand.y - Math.sin(this.pitch) * want);
       const margin = lift + n.radius, band = 4 * n.radius, k = 1 - Math.exp(-dt / n.dampingInto);

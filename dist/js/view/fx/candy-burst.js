@@ -31,13 +31,13 @@ const SWEET = { tiles: [1, 1], blend: "alpha", color: [1, 1, 1, 1], rate: 0, max
 const HIT_FAN = 0.45, HIT_CONE = 0.25, lane = new THREE.Vector3();
 // A sugar shell splitting at contact. The gap in the middle keeps the
 // sight dot clear. One textured quad carries all the sharply lit facets.
-const CRACK = { ...SWEET, max: 18, recycle: true, life: .104, size: [.91, 1.09], gravity: 0,
-  speed: 0, spinRate: 0, sizeLife: [[0, .42], [.18, 1.14], [.42, 1.04], [1, 1.29]],
+const CRACK = { ...SWEET, max: 18, recycle: true, life: .104, size: [.93, 1.05], gravity: 0,
+  speed: 0, spinRate: 0, sizeLife: [[0, .55], [.22, 1.03], [.60, 1.14], [1, 1.28]],
   colorLife: { c: [[0, [1, 1, 1]], [1, [1, .51, .17]]], a: [[0, 1], [.27, .98], [1, 0]] },
   texture: sprite((ctx, r) => {
     for (let i = 0; i < 9; i++) {
       const end = [1, .71, .59, .84, .64, .93, .56, .78, .61][i] * r;
-      const inner = r * (i % 3 ? .4 : .31), w = end * .116;
+      const inner = r * (i % 3 ? .49 : .37), w = end * .144;
       ctx.rotate(Math.PI * 2 / 9);
       ctx.beginPath();
       ctx.moveTo(inner, 0); ctx.lineTo(inner + 6, -w); ctx.lineTo(end, -w * .32);
@@ -123,7 +123,7 @@ export class CandyBurst {
   constructor(scene, crack = false) {
     // Shards clear the contact flash fast, then hang for a beat as they
     // turn over. Air resistance keeps the fan local even at full auto.
-    const sweet = crack ? { ...SWEET, size: [.16, .22], life: [.29, .42], speed: [5.2, 6.7], drag: 4.2,
+    const sweet = crack ? { ...SWEET, size: [.18, .24], life: [.28, .41], speed: [8.4, 10.8], drag: 5.7,
       sizeLife: [[0, .24], [.09, .61], [.24, 1.22], [.39, .96], [.68, .93], [1, .08]] } : SWEET;
     this.crack = crack ? new ParticleEffect([CRACK], { name: "Candy shell" }) : null;
     this.hits = Object.fromEntries(Object.entries(PIECES).map(([kind, sets]) => [kind,
@@ -141,7 +141,7 @@ export class CandyBurst {
   // From a hit at `at` (world), along `direction` (unit); kind: the round's
   // sweet (ammunition.js candy); floor: where the pieces land (none: they
   // fall on and fade).
-  burst(at, direction, kind = "candy", floor) {
+  burst(at, direction, kind = "candy", floor, span = 1) {
     const sets = this.hits[kind], pieces = sets[Math.floor(Math.random() * sets.length)].emitters;
     const shell = this.crack && floor === undefined;
     if (shell) {
@@ -151,7 +151,7 @@ export class CandyBurst {
       across.crossVectors(direction, UP);
       if (across.lengthSq() < .001) across.set(1, 0, 0);
       else across.normalize();
-      this.crack.emitters[0].burst(1, impact, UP);
+      this.crack.emitters[0].burst(1, impact, UP, undefined, undefined, span * span);
     }
     for (let i = 0; i < pieces.length; i++) {
       if (shell) {

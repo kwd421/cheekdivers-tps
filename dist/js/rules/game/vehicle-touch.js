@@ -16,9 +16,9 @@ export const VEHICLE_TRIGGER_FROM = 2;
 export const vehicleTouchMethods = {
   touch(v, dt = 1 / 60) {
     const box = v.collider;
-    if (v.velocity && this.combat?.cover && this.query.nearbyCells)
+    if (v.body && v.velocity && this.combat?.cover && this.query.nearbyCells)
       this.breakThrough(v, dt);
-    box.trigger = Math.abs(v.speed) >= VEHICLE_TRIGGER_FROM;
+    box.trigger = !v.spec.walker && Math.abs(v.speed) >= VEHICLE_TRIGGER_FROM;
     // Kinematic chassis already meet the wheels and hull in physics.
     const bodies = this.ai.enemies.filter(e => e.alive && !e.chassis);
     for (const player of this.ai.activePlayers ?? []) if (!player.vehicle) bodies.push(player);

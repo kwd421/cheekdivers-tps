@@ -22,7 +22,7 @@ const EMPTY_OPTIONS = Object.freeze({});
 const KILL_MARK = Object.freeze({ killed: true });
 const HIT_FLASH = ["#fff1d6", 0.14, 2], BURN_FLASH = ["#ff861e", 0.22, 1.7];
 // Let the pose and face remain readable through a full-auto burst.
-const CONTACT_FLASH = ["#a98068", .104, .48], WEAK_FLASH = ["#e0a24b", .117, .63];
+const CONTACT_FLASH = ["#a98068", .067, .42], WEAK_FLASH = ["#e0a24b", .076, .54];
 // Crossfire and cover have no personal hit confirmation. Keep a short tint
 // without bleaching the entire silhouette while the player is reloading.
 const INDIRECT_FLASH = [CONTACT_FLASH[0], .08, .24];

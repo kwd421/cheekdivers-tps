@@ -141,8 +141,8 @@ export const SHOULDER_GAME = {
       // A pressure-only fringe one third as wide as the damage radius (user, 2026-12-28).
       blast: Object.freeze({ shockwaveExtra: 1 / 3, speed: 10, push: .95, down: .25, maxMass: 3, groundLift: 1.85 }),
       step: Object.freeze({ distance: .25, seconds: .15, most: 2 }),
-      sway: Object.freeze({ frequency: 2.8, damping: .51, kick: .4, twitch: .42, most: .7, reference: 50,
-        parts: Object.freeze({ body: Object.freeze({ body: 1, head: .3 }), head: Object.freeze({ body: .4, head: 1 }) }) }) }),
+      sway: Object.freeze({ frequency: 4.5, headFrequency: 6.6, damping: .53, kick: .4, twitch: .88, most: .57, reference: 50,
+        parts: Object.freeze({ body: Object.freeze({ body: 1, head: -.43 }), head: Object.freeze({ body: .48, head: .91 }) }) }) }),
     // The kick in angles, by gun family: the gun climbs first and the camera
     // eases after it (rules/combat/angle-recoil.js), instead of the top-down
     // cursor's kick in screen pixels; and the crosshair does not twist on a

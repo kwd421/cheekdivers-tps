@@ -194,10 +194,8 @@ export const VEHICLES = {
   // Palm (Wrist_L), seat (Pilot) and gate are part of one rig. The wheel
   // contacts are under its planted feet, as for the other walking mount.
   bigwood: {
-    w: 3.72, d: 2.12, height: 3.86, cameraHeight: 4.90, drivable: true, mass: 2550,
-    wheels: [1, -1].flatMap(side => [.69, -.69].map(z => ({ at: [side * .85, .31, z], radius:.31 }))),
-    speed: 4.15, reverse: 3, accel: 17, brake: 21, handbrake: 0,
-    walker: { turn: 5.15, readySpeed: .8, sideStride: 1.34, shoulder: 2.47, back: 6.1,
+    w: 3.72, d: 2.12, height: 3.86, cameraHeight: 4.90, drivable: true, speed: 4.15,
+    walker: { radius: 1.05, pace: { up: 17, down: 21 }, turn: 5.15, readySpeed: .8, sideStride: 1.34, shoulder: 2.47, back: 6.1,
       gestures: [
         { id:"emoteLaugh", clip:"Grin", label:"히죽", seconds:3.6 },
         { id:"emoteSalute", clip:"Systems", label:"관절 점검", seconds:94/30 },
@@ -213,8 +211,7 @@ export const VEHICLES = {
     seats: [{ role:"driver", label:"빅우드", at:[0, 2.25, .08], entry:[.72, .98, 2.48], entryDepth:2.9, exit:[0, 3.57] }],
     rider: { socket:"Pilot", pose:"crouch", hip:.75, palm:"Wrist_L",
       contact:.666, scoop:.89, latch:1.94, lift:2.7, launch:.73, land:1.55, leap:2 },
-    hp: 800, ram: { from:1.85, damage:5, tier:3 }, runOver: { from:2.6, down:.5 },
-    crash: { from:3, damage:2 }, engine:6, sounds:"bigwood", prompt:"vehicle",
+    hp: 800, sounds:"bigwood", prompt:"vehicle",
   },
   // 스피키 (트릭컬 밈), ridden as Metal Slug's camel. The GLB (Speaki_Mount,
   // README in the work folder) is 0.68 × 0.85 m, 0.861 m tall, drawn ×2

@@ -262,7 +262,7 @@ export class AISystem {
       const runtime = this.playerViews?.[player.input?.player]?.runtime;
       const distance = runtime?.moved ??
         (player === this.player ? moved : (player.lastMovement || 0) * dt);
-      const quiet = player.rolling || player.aiming || (thirdPerson && player.vehicle),
+      const quiet = player.rolling || player.aiming || (thirdPerson && player.vehicle && !player.vehicle.spec?.walker),
         still = !(dt > 0) || distance / dt < 0.5;
       player.soundStepTimer = quiet ? 0 : (player.soundStepTimer || 0) + (still ? 0 : dt);
       const heavy = false, // (this.session?.weight ?? 0) >= (this.session?.carryLimit ?? MAX_WEIGHT) * DANGER_SHARE,

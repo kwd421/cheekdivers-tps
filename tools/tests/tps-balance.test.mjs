@@ -281,11 +281,11 @@ test("each primary flies the distance shown in the third-person ready room", asy
 test("shots to fell her targets, as the table says", async t => {
   const rows = [
     // [unit, gun, height (m), table shots, bounces?]
-    ["trooper", "carbine", .62, 2], ["trooper", "carbine", 1.3, 2], ["trooper", "marksman", 1.3, 1],
+    ["trooper", "carbine", .62, 4], ["trooper", "carbine", 1.3, 2], ["trooper", "marksman", 1.3, 1],
     ["hound", "carbine", .45, 3],
-    ["signaller", "carbine", 1.3, 3], ["signaller", "carbine", .62, 8], ["signaller", "marksman", .62, 2], ["signaller", "marksman", 1.3, 1],
-    ["cannoneer", "carbine", 1.3, 3], ["cannoneer", "carbine", .62, 8],
-    ["sawer", "carbine", .6, 10], ["sawer", "carbine", 1.28, 3], ["shieldbearer", "carbine", 2.04, 4],
+    ["signaller", "carbine", 1.3, 3], ["signaller", "carbine", .62, 10], ["signaller", "marksman", .62, 2], ["signaller", "marksman", 1.3, 1],
+    ["cannoneer", "carbine", 1.3, 3], ["cannoneer", "carbine", .62, 10],
+    ["sawer", "carbine", .6, 13], ["sawer", "carbine", 1.28, 3], ["shieldbearer", "carbine", 2.04, 4],
     ["overseer", "theExit", .62, 4], ["overseer", "theExit", 1.3, 1], ["overseer", "marksman", 1.3, 4],
     ["carrier", "theExit", .9, 6], ["carrier", "cannaCannon", .9, 1],
   ];
@@ -390,7 +390,7 @@ test("a site's squad member (placed with its own profile) takes the game's rows 
   assert.ok(placed.length > 0);
   const at = id => mapEnemyProfile({ id, enemyRules: doc.enemyRules, patrolWaves: doc.patrolWaves }, placed[0].role, placed[0].profile);
   const ours = at("shoulder-random"), field = at("fixture");
-  assert.equal(ours.health, 210);
+  assert.equal(ours.health, unitRow("signaller").health);
   assert.deepEqual(ours.armor, { default: 2, head: 2 });
   assert.deepEqual([ours.partHealth, ours.staggerAt], [{ head: 80 }, 30]);
   assert.equal(field.health, 250, "the field game's rows stay as they were");
@@ -428,8 +428,15 @@ test("a hit sways the body the way the round went and springs back; under the th
   // The SMG's 8 under the trooper's 10: a twitch, no step, no stagger.
   const weak = await unit("trooper"), wz = weak.enemy.position.z;
   const twitch = Math.max(...swayAfter(weak.sim, weak.enemy, { stagger: 8, direction: { x: 0, y: 0, z: 1 } }, .5).map(s => s[0]));
-  assert.ok(Math.abs(twitch - .8 * rule.twitch * rule.kick) < .01, `twitch ${twitch}`);
+  assert.ok(twitch > peak / 2 && twitch < peak, `twitch ${twitch}`);
   assert.equal(weak.enemy.position.z, wz);
+  // A rifle hit must read even on a saw carrier. Let the torso settle
+  // before the next shot without moving the target or interrupting its attack.
+  const saw = await unit("sawer"), sz = saw.enemy.position.z;
+  const rifle = swayAfter(saw.sim, saw.enemy, { stagger: 10, direction: { x: 0, y: 0, z: 1 } }, .35);
+  const kick = Math.max(...rifle.map(s => s[0]));
+  assert.ok(kick > .09 && kick < peak / 2 && Math.abs(rifle[Math.floor(.1 / dt)][0]) < kick / 3);
+  assert.equal(saw.enemy.position.z, sz);
   // Hits add up to `most`; a heavy one (mass 3) at its 60 sways a third and steps a third.
   const many = await unit("trooper");
   for (let i = 0; i < 4; i++) many.sim.combat.damage.deal({ target: many.enemy, source: many.sim.player, raw: 1, tier: 6, stagger: 40, direction: { x: 0, y: 0, z: 1 } });

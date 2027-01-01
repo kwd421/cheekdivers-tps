@@ -27,23 +27,13 @@ import { defineRuntimeWarmup } from "../core/raid-render-warmup.js";
 import { glowMaterial, FX_LAYER } from "../../engine/core/bloom-pipeline.js";
 import { shaderTimePhase } from "../../engine/render/shader-basics.js";
 
-// Support calls on screen (support-calls.js): the code menu (over the
-// player's head, or docked over the status panel), each call's cooldown with the status icons (as 쓰라림's),
-// a landed beacon's light shaft, the cast (call-scope.js) and a salvo's
-// fleet (fleet-shadows.js) and lasers. After the Fatima teaser PV
-// (2:03-2:12): the screen whites out at the call's flashes; the fleet fires
-// from one side of the sky, so every laser leans the same way (away from
-// the camera, in from the top of the screen), white-hot in a red sleeve; it
-// narrows onto its spot and slams down past its width (pixelfx warp-in's
-// beam: github.com/patch-gg/pixelfx, MIT), a fat beam; before it, its
-// impact point glows on the ground, brightening from when it is lit.
+// Beacon, fleet and salvo. Fatima teaser 2:03–2:12: prime the ground,
+// then slam parallel red-sleeved rays into it with a brief white flash.
+// Overshoot based on pixelfx warp-in (github.com/patch-gg/pixelfx, MIT).
 const EMPTY = [];
 const between = ([a, b]) => a + Math.random() * (b - a);
 const ART = { theExit: theExitArt };
-// The shaft: a thin bright core in a wider soft sleeve, up from the beacon,
-// both fading out upward (fade: the falloff's power), and a pool of its light
-// on the ground round it (pool: its radius, m, and opacity) (user 2026-11-11:
-// it read flat, an even tube).
+// A narrow core and soft sleeve fade upward from a pool of light.
 const SHAFT = { height: 26, core: 0.05, sleeve: 0.26, strike: 0xff3448, support: 0x3aa2ff, fade: 1.6, pool: [1.7, 0.5] };
 const flagshipTint = new THREE.Color(RAMP[3]);
 // The fade up the shaft (alpha, bottom to top: a cylinder's v runs up).

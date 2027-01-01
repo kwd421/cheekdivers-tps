@@ -146,7 +146,7 @@ export class TraversalRuntime {
       player.look(dt);
     }
     if (this.frameProfile) this.frameProfile.movedDistance = moved || 0;
-    this.moved = seated ? 0 : moved;
+    this.moved = seated && !seated.spec.walker ? 0 : moved;
     if (coordinated) yield "world-vehicles";
     else this.tickVehicles(dt);
     // A guest may move the shared chassis after another player's turn.

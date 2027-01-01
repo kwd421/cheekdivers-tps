@@ -3,13 +3,36 @@ import { seatName } from "./interaction-target.js";
 import { rulesOf } from "../../content/games/rules-of.js";
 import { readMoveCommand, facesSight } from "./move-command.js";
 import { contentText } from "../../content/pack.js";
-import { stepStamina } from "../simulation/player-stamina.js";
+import { angleDelta, clamp } from "../../engine/lib/math/scalar.js";
+import { stepStamina, paceStep, limitPace } from "../simulation/player-stamina.js";
 import { Vec3 } from "../../engine/lib/math/vec3.js";
 import { vehicleBoardingMethods, SEATED_KEYS } from "./vehicle-boarding.js";
 import { vehicleTouchMethods } from "./vehicle-touch.js";
 import { vehicleNoiseMethods } from "./vehicle-noise.js";
 import { publishVehicleEvents } from "./vehicle-events.js";
 const riderPoint = new Vec3();
+
+// The suit walks on the same floor and slides along the same walls as a
+// character. Its own upright hit box stays live for shots and other actors.
+function walkSuit(v, command, dt, world) {
+  const { walker, height, speed } = v.spec;
+  if (dt <= 0 || v.broken) return 0;
+  if (command.face != null) {
+    const limit = walker.turn * dt;
+    v.yaw += clamp(angleDelta(v.yaw, command.face) * (1 - Math.exp(-10 * dt)), -limit, limit);
+  }
+  const { x, z } = command;
+  const pace = speed * (1 - (1 - walker.readySpeed) * v.draw) / (Math.hypot(x, z) || 1);
+  const velocity = v.velocity ||= { x: 0, z: 0 };
+  const step = paceStep(velocity, x * pace, z * pace, walker.pace, dt) * dt;
+  if (!step) { v.speed = 0; return 0; }
+  const next = world.resolveMove(v, velocity.x * dt, velocity.z * dt, walker.radius, height, undefined, v.collider);
+  const moved = Math.hypot(next.x - v.x, next.z - v.z);
+  limitPace(velocity, moved, step);
+  v.x = next.x; v.y = next.y; v.z = next.z;
+  v.speed = moved / dt;
+  return moved;
+}
 
 // The player and the vehicles (TraversalRuntime mixin): getting in and out
 // (vehicle-boarding.js); at the wheel W/S/A/D drive, Space the handbrake,
@@ -52,22 +75,25 @@ export const vehicleRuntimeMethods = {
     stepStamina(player, dt, false, player.loadWeight, player.carryLimit);
     const yaw = input.camera?.yaw ?? v.yaw - Math.PI;
     const command = readMoveCommand(input, this.driveInput ||= {}, v.spec.walker ? yaw : 0);
-    command.handbrake = input.isDown("Space");
-    const horn = !v.spec.walker && input.isDown("KeyT") && !v.broken;
+    let moved;
     if (v.spec.walker) {
       const heading = command.x || command.z ? Math.atan2(command.x, command.z) : null;
       const aim = facesSight(player, heading);
       if (heading != null || aim) this.combat.emoteAt = null;
       command.face = aim ? yaw + Math.PI : this.combat.emoteAt != null ? this.combat.emoteYaw : heading;
+      moved = walkSuit(v, command, dt, this.query);
+    } else {
+      command.handbrake = input.isDown("Space");
+      const horn = input.isDown("KeyT") && !v.broken;
+      if (horn !== v.horn) v.events.push(horn ? "hornOn" : "hornOff");
+      v.horn = horn;
+      input.cancelButtons?.();
+      moved = driveVehicle(v, command, dt);
+      this.vehicleNoise(v, dt);
     }
     for (const code of SEATED_KEYS) input.consume(code);
-    if (!v.spec.walker) input.cancelButtons?.();
-    const moved = driveVehicle(v, command, dt);
-    if (horn !== v.horn) v.events.push(horn ? "hornOn" : "hornOff");
-    v.horn = horn;
     this.query.poseVehicle(v);
     this.touch(v, dt);
-    this.vehicleNoise(v, dt);
     player.place(v.x, v.y, v.z);
     player.lastMovement = moved / Math.max(dt, 0.001);
     if (!player.deferAim) player.look(dt);
@@ -84,7 +110,7 @@ export const vehicleRuntimeMethods = {
         const { grenades } = v.lastDriver?.combat ?? this.combat;
         grenades.explode(new Vec3(v.x, v.y + v.spec.blast.height, v.z), v.spec.blast, { ignore: v.collider });
       }
-      if (v.occupants[0] && !v.boarding[0]) continue;
+      if (v.spec.walker || (v.occupants[0] && !v.boarding[0])) continue;
       const was = v.speed, y = v.y, pitch = v.pitch, roll = v.roll;
       if (!coastVehicle(v, dt) && !was) {
         // A parked body can still settle on its springs.

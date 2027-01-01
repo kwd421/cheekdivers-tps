@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { SFX, SFX_VARIANTS, SFX_LIMITS, SORTIE_CLIPS } from "../../dist/js/content/audio/sfx-sounds.js";
 import { CUE_SOUNDS, MACHINE_LOOPS } from "../../dist/js/content/audio/cue-sounds.js";
-import { GUN_SOUNDS } from "../../dist/js/content/audio/gun-sounds.js";
+import { GUN_SOUNDS, shotGroup } from "../../dist/js/content/audio/gun-sounds.js";
 import { HIT_SOUNDS } from "../../dist/js/content/audio/hit-sounds.js";
 import { ACTOR_HUMS } from "../../dist/js/content/audio/actor-hums.js";
 import { VEHICLE_SOUNDS } from "../../dist/js/content/audio/vehicle-sounds.js";
@@ -76,7 +76,8 @@ export function exportAudio(out) {
     limits[key] = shared ? {...limit,mix:shared,group:groups.get(shared)} : limit;
   }
   const shotGroups = {};
-  for (const [key,set] of Object.entries(GUN_SOUNDS)) {
+  for (const key of Object.keys(GUN_SOUNDS)) {
+    const set = shotGroup(key);
     if (!/:(in|out)$/.test(key)) continue;
     if (!groups.has(set)) groups.set(set,key);
     shotGroups[key] = groups.get(set);

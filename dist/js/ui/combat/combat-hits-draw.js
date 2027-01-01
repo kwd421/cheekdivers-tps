@@ -86,10 +86,10 @@ export function sightWeight(m) {
   return m ? opacity(release(m.age, compactStyle(m))) * (1 - .1 * Math.min(1, m.age / .14) ** 2) : 0;
 }
 function compactMark(ctx, scale, x, y, r, age, style) {
-  const close = Math.max(0, 1 - age / .065), out = release(age, style);
+  const close = Math.max(0, 1 - age / .094), out = release(age, style);
   ctx.save();
   ctx.globalAlpha *= opacity(out);
-  const gap = r + close * close * 5 + out * 2;
+  const gap = r + 2 + close * close * 10 + out * 2;
   for (let i = 0; i < 4; i++)
     stampArm(ctx, scale, x, y, Math.PI * (.25 + i * .5), gap, style.kind,
       style.length, style.width, 0, false, style.color);

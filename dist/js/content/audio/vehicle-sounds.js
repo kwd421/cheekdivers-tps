@@ -28,9 +28,7 @@ export const VEHICLE_SOUNDS = {
       latch: { sample:"doorSeat", gain:.19, cutoff:2100 },
       spring: { sample:"springBack", gain:.225 },
       land: { sample:"stepEarth", gain:.34 },
-      ram: { synth:"thud" }, crash: { synth:"thud" },
       broken: { sample:"shelfCrash", gain:.32 },
-      hornOn: { sample:"windup", gain:.19 },
     },
   },
   car: {
