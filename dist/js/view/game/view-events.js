@@ -210,12 +210,16 @@ export function applyViewEvent(mode, record) {
     case "actor.register": view.register(actor); break;
     case "actor.position": view?.mirror?.(actor.snapshot ? actorPosition(actor) : e); break;
     case "actor.yaw": view?.mirrorYaw?.(actor.snapshot ? actorYaw(actor) : e.yaw, false); break;
+    case "melee.strike":
+      if (actor?.partyStrike) actor.partyContact = e.contact;
+      break;
     case "actor.animation": {
       // Only replicas need to reconstruct a player's upper clip. The host
       // already sends the local pose to its own view as actor.pose.
       if (actor && e.signal === ANIMATION.melee && e.kind) {
         actor.partyStrike = meleeStrike(e.kind);
         actor.partyStrikeTime = 0;
+        actor.partyContact = false;
         break;
       }
       if (e.roll !== undefined && actor?.root)

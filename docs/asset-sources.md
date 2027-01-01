@@ -209,6 +209,7 @@ CC0·라이선스 효과음 팩, KayKit 애니메이션, 폰트(Pretendard, Jua)
 | `js/content/actors/grey-machine.js`의 `MACHINE_SKINS.carrier`, `js/view/world/vehicle-gait.js`의 움직이는 보기륜과 궤도 | 자체 제작. [쿠빈카 마우스 제원·사진, 포탑 번호와 식별띠 자료](level-design/tps-field-reference.md#9-마우스-전차의-외형과-접지)를 참고했다. 도장은 사용자 제공 아멜리아(R41) 장비의 색, 하부는 엘프 배경 3·10·35번을 참고했다. `41`과 띠는 코드로 그렸다. |
 | `props/monatium-flag.png` | 프로젝트에서 이미 쓰던 국기 도안(56b68edc)을 차량용 깃발 자료와 대조했다. 전차에는 흰 무늬만 자홍색 바탕에 남겨 전조등 사이에 한 번 붙였다. 참고용 원본은 포함하지 않았다. |
 | `js/content/actors/grey-machine.js`의 `MACHINE_SKINS.sawer`와 `shredder` | 자체 각색. 기존 근접 기계의 모형 치수와 전차에 쓴 R41 도장 색을 바탕으로 톱날, 구동부, 얼굴과 외장을 설계했다. |
-| `js/content/audio/field-clips.js` 지원 화기·공격기 통과음과 낙하음·차량·사탕 깨지는 소리·명중 저음·피격·탄 스침·투척물 충돌 | 자체 합성. 머핀은 사용자 녹음을 편집해 쓰고, 일반 명중은 기존 녹음에 로딩 때 합성음을 섞는다. 총성은 녹음마다 시작 지점을 조정한다. |
+| `hits/contact.mp3` TPS 명중음 | [기존 CC0 녹음과 편집 내역](../dist/assets/hits/LICENSE.txt). 몸통, 장갑 관통, 약점, 쓰러질 때의 장비 소리, 개머리판과 총검을 12개 구간으로 편집했다. 한 번에 한 구간만 재생한다. |
+| `js/content/audio/field-clips.js` 지원 화기·공격기 통과음과 낙하음·차량·사탕 깨지는 소리·명중 저음·피격·탄 스침·투척물 충돌 | 자체 합성. 머핀은 사용자 녹음을 편집해 쓰고, 총성은 녹음마다 시작 지점을 조정한다. |
 | `js/view/combat/puff-blast-shader.js` 머핀 구름과 가장자리 | 자체 셰이더. 기존 하늘에 쓰던 노이즈와 보유 중인 머핀 그림을 함께 쓴다. |
 | `js/content/anim/challenge.js` 춤과 동작, `js/ui/game/emote-wheel.js` 표정 아이콘 | 사용자 지정 [권루트 챌린지](https://www.youtube.com/shorts/hoVJeMcSeto) 0.00~1.60초의 네 손짓과 뒤이은 384프레임의 자세와 타이밍을 참고해 공용 리그용으로 키를 직접 작성했다. 우로스는 손끝이 네 개라 셋에서 바깥 손가락을 펴고 넷에서 엄지를 벌린다. 셋의 윗손은 소매가 눈을 가리지 않도록 이마 옆으로 옮겼다. 사용자가 제공한 사진 속 이마 옆 손동작을 참고해 발차기 구간의 검지와 엄지, 손목, 어깨 각도를 직접 조정했다(2026-12-26). 주변 동작 여덟 가지와 SVG 아이콘도 자체 제작했다. 원본 영상·이미지·소리는 배포하지 않는다. |

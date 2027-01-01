@@ -434,7 +434,7 @@ export class WorldAudio {
     const out = this.voiceAt(1, null, 0, duration + 0.05, 0, 0, this.feedbackBus);
     this.tone(out, frequency, frequency * 0.55, duration, volume, "triangle");
   }
-  hit(weakPoint = false, sound = null) { playHit(this, weakPoint, sound); }
+  hit(weakPoint = false, sound = null, killed = false) { playHit(this, weakPoint, sound, killed); }
   hurt() { playHurt(this); }
   kill() { playDown(this); }
   dispose() {

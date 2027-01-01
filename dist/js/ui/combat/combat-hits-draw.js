@@ -55,11 +55,15 @@ const ARM_COLORS = [
 const HIT = { kind: 4, life: .28, length: 11, width: 3.4, color: () => "#fff6ea" };
 const WEAK = { kind: 5, life: .30, length: 14, width: 4.6, color: () => "#fdd371" };
 const KILL = { kind: 6, life: .38, length: 16, width: 5, color: () => INK.kill };
+// Clear the centre between automatic rounds. Keep the first hit and the
+// finishing stamp legible for a player who immediately stops shooting.
+const TAP = { ...HIT, life: .11, fade: .076, length: 8.5 };
+const CRIT = { ...WEAK, life: .116, fade: .08, length: 11 };
 const DANGER_SECONDS = .9, REBOUND_SECONDS = .29;
 const ORIGIN = { x: 0, z: 0 };
 const SAME_DIRECTION = Math.cos(Math.PI / 4);
 export const COMPACT_SECONDS = KILL.life;
-const compactStyle = m => m.killed ? KILL : m.weakPoint ? WEAK : HIT;
+const compactStyle = m => m.killed ? KILL : m.weakPoint ? (m.burst ? CRIT : WEAK) : (m.burst ? TAP : HIT);
 // Both layers use the same room check. A hit behind a closed door
 // must not give itself away by dimming the crosshair.
 export function sightContact(feedback) {
@@ -77,7 +81,7 @@ export function sightContact(feedback) {
   }
   return latest && latest.age < compactStyle(latest).life ? latest : null;
 }
-const release = (age, style) => Math.max(0, Math.min(1, 1 - (style.life - age) / .14));
+const release = (age, style) => Math.max(0, Math.min(1, 1 - (style.life - age) / (style.fade ?? .14)));
 const opacity = out => 1 - out * out * (3 - 2 * out);
 // Bring the spread ticks back while the X is still legible.
 export function sightWeight(m) {
@@ -86,7 +90,7 @@ export function sightWeight(m) {
   return m ? opacity(release(m.age, compactStyle(m))) * (1 - .1 * Math.min(1, m.age / .14) ** 2) : 0;
 }
 function compactMark(ctx, scale, x, y, r, age, style) {
-  const close = Math.max(0, 1 - age / .094), out = release(age, style);
+  const close = Math.max(0, 1 - age / (style.fade ? .055 : .094)), out = release(age, style);
   ctx.save();
   ctx.globalAlpha *= opacity(out);
   const gap = r + 2 + close * close * 10 + out * 2;
@@ -180,7 +184,7 @@ export const combatHitsDrawMethods = {
     ctx.globalAlpha = 0.02;
     if (this.compactHit) {
       const k = this.drawScale ?? 1;
-      for (const style of [HIT, WEAK, KILL]) compactMark(ctx, k, 90, 90, 10, 0, style);
+      for (const style of [HIT, WEAK, KILL, TAP, CRIT]) compactMark(ctx, k, 90, 90, 10, 0, style);
       ctx.save();
       stampIncoming(ctx, k, 110, 90, .1, 1);
       ctx.restore();

@@ -134,7 +134,7 @@ export const SHOULDER_GAME = {
     // way the round went. Peak at ~68 ms, inside the flash and before
     // the next rifle round. A second hit can read as a separate impact.
     // Smaller hits still twitch without interrupting the unit's attack.
-    hitStagger: Object.freeze({ seconds: .4,
+    hitStagger: Object.freeze({ seconds: .4, gunBash: 14,
       // Speed (m/s), seconds travelling and down, fitted to the visible fall.
       // The heaviest walking troops weigh 3, tracked armour starts at 5.
       // A pressure-only fringe one third as wide as the damage radius (user, 2026-12-28).

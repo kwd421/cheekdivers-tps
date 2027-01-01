@@ -58,6 +58,7 @@ export class DamagePipeline {
     const { player, vitals, ai } = this.combat, target = hit.target,
       penetration = hit.penetration ?? null;
     hit.ricochet = false;
+    hit.plated = false;
     hit.armorBlocked = false;
     hit.fell = 0;
     hit.hurtNotice = null;
@@ -71,6 +72,7 @@ export class DamagePipeline {
     const through = this.armorModel && !hit.armorless ? this.armorModel(this.armorRules,
       target === player ? this.armorRules.player : target.profile?.armor, target, hit, this.through) : null;
     const flatArmor = through?.flat;
+    hit.plated = !!through?.plated;
     const blast = hit.push === FALL_PUSH.blast && this.staggerRule?.blast;
     const head = Boolean(hit.head), struck = target === player ? hit.raw : hit.raw * taken(target.profile?.strikeTaken, hit.strike),
       raw = through ? struck * through.share : struck;
@@ -160,7 +162,8 @@ export class DamagePipeline {
       payload.point = copyPoint(payload.point, point);
       payload.marker = marker;
       payload.aimRadius = aimRadius; payload.aimRoll = aimRoll;
-      payload.killed = killed; payload.tone = tone; payload.sound = sound;
+      payload.killed = killed; payload.tone = tone;
+      payload.sound = hit.plated && sound == null ? "plate" : sound;
     }
     target.receiveHit(hit.hurtNotice, ai.sight, ai.sounds, hit.damage, this.notice.from);
   }

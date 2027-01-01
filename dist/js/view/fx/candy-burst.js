@@ -31,13 +31,13 @@ const SWEET = { tiles: [1, 1], blend: "alpha", color: [1, 1, 1, 1], rate: 0, max
 const HIT_FAN = 0.45, HIT_CONE = 0.25, lane = new THREE.Vector3();
 // A sugar shell splitting at contact. The gap in the middle keeps the
 // sight dot clear. One textured quad carries all the sharply lit facets.
-const CRACK = { ...SWEET, max: 18, recycle: true, life: .104, size: [.93, 1.05], gravity: 0,
-  speed: 0, spinRate: 0, sizeLife: [[0, .55], [.22, 1.03], [.60, 1.14], [1, 1.28]],
+const CRACK = { ...SWEET, max: 18, recycle: true, life: .068, size: [.93, 1.05], gravity: 0,
+  speed: 0, spinRate: 0, sizeLife: [[0, .86], [.22, 1], [.60, 1.17], [1, 1.31]],
   colorLife: { c: [[0, [1, 1, 1]], [1, [1, .51, .17]]], a: [[0, 1], [.27, .98], [1, 0]] },
   texture: sprite((ctx, r) => {
     for (let i = 0; i < 9; i++) {
       const end = [1, .71, .59, .84, .64, .93, .56, .78, .61][i] * r;
-      const inner = r * (i % 3 ? .49 : .37), w = end * .144;
+      const inner = end * (i % 3 ? .69 : .55), w = end * .098;
       ctx.rotate(Math.PI * 2 / 9);
       ctx.beginPath();
       ctx.moveTo(inner, 0); ctx.lineTo(inner + 6, -w); ctx.lineTo(end, -w * .32);
@@ -123,7 +123,7 @@ export class CandyBurst {
   constructor(scene, crack = false) {
     // Shards clear the contact flash fast, then hang for a beat as they
     // turn over. Air resistance keeps the fan local even at full auto.
-    const sweet = crack ? { ...SWEET, size: [.18, .24], life: [.28, .41], speed: [8.4, 10.8], drag: 5.7,
+    const sweet = crack ? { ...SWEET, size: [.16, .22], life: [.24, .36], speed: [10.4, 12.8], drag: 6.8,
       sizeLife: [[0, .24], [.09, .61], [.24, 1.22], [.39, .96], [.68, .93], [1, .08]] } : SWEET;
     this.crack = crack ? new ParticleEffect([CRACK], { name: "Candy shell" }) : null;
     this.hits = Object.fromEntries(Object.entries(PIECES).map(([kind, sets]) => [kind,
@@ -156,7 +156,7 @@ export class CandyBurst {
     for (let i = 0; i < pieces.length; i++) {
       if (shell) {
         const spread = 2 * i / (pieces.length - 1) - 1;
-        lane.copy(direction).multiplyScalar(-.48).addScaledVector(across, spread)
+        lane.copy(direction).multiplyScalar(-.36).addScaledVector(across, 1.4 * spread)
           .addScaledVector(UP, 1 - .55 * Math.abs(spread) + .16 * spread).normalize();
       } else lane.copy(direction).applyAxisAngle(UP, (i - (pieces.length - 1) / 2) * HIT_FAN);
       pieces[i].burst(1, shell ? impact : at, lane, floor);

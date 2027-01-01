@@ -77,7 +77,9 @@ export const ARMOR_MODELS = Object.freeze({
   },
   tier(rules, profile, target, hit, out) {
     out.flat = 0;
-    out.share = tierShare(armorAt(profile, target, hit) || 1, hit.tier ?? rules.tier, rules.equal);
+    const armor = armorAt(profile, target, hit) || 1;
+    out.share = tierShare(armor, hit.tier ?? rules.tier, rules.equal);
+    out.plated = armor > 1;
     return out;
   },
 });

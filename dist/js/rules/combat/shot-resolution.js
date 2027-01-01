@@ -276,6 +276,7 @@ export class ShotResolution {
       aggregate = this.aggregatePool.take();
       aggregate.target = target;
       aggregate.damage = aggregate.pellets = aggregate.reportedDamage = 0;
+      aggregate.plated = false;
       aggregate.weakPoint = aggregate.head = aggregate.ricochet = false; aggregate.from = null; aggregate.source = shot.shooter;
       aggregate.point.copy(hit.point);
       shot.feedbackHits.set(key, aggregate);
@@ -283,10 +284,14 @@ export class ShotResolution {
     // An immortal target's health stops at 1; its number shows the damage.
     // A spent part's fall (dealt.fell: the rest of the body's health,
     // part-health.js) is not this hit's number.
+    // The audible contact follows the first penetrating pellet, preferring
+    // a weak spot. A deflected pellet must not turn a soft hit into steel.
+    if (damage > 0 && (!aggregate.reportedDamage || weakPoint && !aggregate.weakPoint))
+      aggregate.plated = dealt.plated;
     aggregate.damage += !targetVitals && target.profile.immortal ? damage : healthBefore - healthAfter - dealt.fell;
     aggregate.reportedDamage += damage;
     aggregate.pellets++;
-    aggregate.weakPoint ||= weakPoint;
+    aggregate.weakPoint ||= weakPoint && damage > 0;
     aggregate.head ||= head;
     aggregate.ricochet ||= dealt.ricochet;
     aggregate.hurtNotice = hurtNotice;

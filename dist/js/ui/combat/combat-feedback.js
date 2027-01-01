@@ -22,7 +22,7 @@ const EMPTY_OPTIONS = Object.freeze({});
 const KILL_MARK = Object.freeze({ killed: true });
 const HIT_FLASH = ["#fff1d6", 0.14, 2], BURN_FLASH = ["#ff861e", 0.22, 1.7];
 // Let the pose and face remain readable through a full-auto burst.
-const CONTACT_FLASH = ["#a98068", .067, .42], WEAK_FLASH = ["#e0a24b", .076, .54];
+const CONTACT_FLASH = ["#a98068", .051, .32], WEAK_FLASH = ["#e0a24b", .06, .46];
 // Crossfire and cover have no personal hit confirmation. Keep a short tint
 // without bleaching the entire silhouette while the player is reloading.
 const INDIRECT_FLASH = [CONTACT_FLASH[0], .08, .24];
@@ -141,7 +141,10 @@ export class CombatFeedback {
   // (default: now).
   mark(impactPoint = null, aimRadius = this.combat.aim.displayedRadius,
     { weakPoint = false, killed = false, roll = this.combat.aim.roll || 0 } = EMPTY_OPTIONS) {
+    const previous = this.markers[this.markers.length - 1];
     const entry = this.markerPool.take() ?? this.markers.shift();
+    // Pellets on the same tick share one accent. Only shorten a follow-up.
+    entry.burst = !!previous && (previous.age === 0 ? previous.burst : previous.age < .155);
     entry.age = 0;
     entry.aimRadius = aimRadius;
     entry.roll = roll;
@@ -222,7 +225,7 @@ export class CombatFeedback {
     }
     // A punch has its own thud (sound "punch").
     if (sound === "punch") this.combat.ai.audioView.punch?.(weakPoint);
-    else this.combat.ai.audioView.hit(weakPoint, sound);
+    else this.combat.ai.audioView.hit(weakPoint, sound, killed);
   }
   kill({ marker = true } = EMPTY_OPTIONS) {
     // Firearm hits supply their own X; a confirmed unarmed-strike kill needs one.

@@ -116,7 +116,7 @@ export class ActorAnimator {
     const out = this.once = copyPoseMotion(this.cue, cue);
     out.duration = duration; out.start = start; out.time = 0; out.dropHeight = dropHeight;
     if (cue.recover) out.impactAt = lead;
-    this.appearance.onAnimation?.(this.once);
+    this.appearance.onAnimation?.(this.once, values);
   }
 
   sample(now = performance.now() / 1000) {

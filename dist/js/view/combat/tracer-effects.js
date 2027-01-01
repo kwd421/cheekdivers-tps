@@ -246,7 +246,7 @@ export class TracerEffects {
       // its span in metres so a far hit cannot light up a whole squad.
       const camera = this.render.camera;
       const span = this.size.candyCrack && camera?.isPerspectiveCamera
-        ? Math.min(2.5, .115 * camera.getViewSize(sphereDistance(camera.position, point), viewSize).y) : 1;
+        ? Math.min(1.45, .081 * camera.getViewSize(sphereDistance(camera.position, point), viewSize).y) : 1;
       this.candy.burst(point, impactAxis, rules?.candy, undefined, span);
       return;
     }

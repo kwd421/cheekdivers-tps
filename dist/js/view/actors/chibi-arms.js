@@ -352,12 +352,12 @@ function createWaistAssist({ rig, ops, look, chains, armHold }) {
 }
 
 // Fit the last displayed pose, after breathing, locomotion and grounding.
-// Only joint rotations change. Aim along the sight axis in the actual
-// gun's space, so pitch, a shortened stock and a taller sight all work.
-function createSightFit({ rig, ops, look, inv }, assist) {
+// Fit to the gun's sight axis before the local shoulder offset. Keep
+// pitch, a shortened stock and a taller sight in the gun's own space.
+function createSightFit({ rig, ops, look, inv, localView }, assist) {
   const aim = look.aim, head = rig.index("Head"), neck = rig.index("Neck");
   if (head < 0 || neck < 0) return null;
-  const chest = rig.index("Chest"), spine = rig.index("Spine");
+  const chest = rig.index("Chest"), spine = rig.index("Spine"), hips = rig.index("Hips");
   const read = new Float64Array(4), world = (pose, i, v) => v.fromArray(ops.modelPosition(pose, i, read, 0));
   const rest = new Quaternion().fromArray(ops.modelRotation(rig.rest, head, read, 0));
   const gun = new Matrix4(), inverse = new Matrix4(), axis = new Quaternion();
@@ -409,6 +409,19 @@ function createSightFit({ rig, ops, look, inv }, assist) {
     axis.multiply(turn).multiply(cant);
     q.fromArray(ops.modelRotation(pose, rig.parents[head], read, 0)).invert().multiply(axis).multiply(rest);
     turn.fromArray(pose.q, head * 4).slerp(q, brace).toArray(pose.q, head * 4);
+    // A small shift to the supporting foot opens the local shoulder view.
+    // The rifle itself stays on the right even when the camera crosses over.
+    const side = localView?.adsShoulder;
+    if (side && seat && spine >= 0 && hips >= 0 && !atWindow) {
+      const bank = side * brace;
+      read[0] = read[1] = 0; read[2] = 1;
+      read[3] = -(side > 0 ? .36 : .46) * bank;
+      ops.rotate(pose, spine, read, 0);
+      read[3] *= -.24;
+      ops.rotate(pose, neck, read, 0);
+      pose.p[hips * 3] += (side > 0 ? .075 : .171) * bank;
+      world(pose, head, jointAt);
+    }
     contact.share = 0;
     if (!seat || comb == null || !aim.cheek) return;
     axis.fromArray(ops.modelRotation(pose, head, read, 0)).multiply(q.copy(rest).invert());

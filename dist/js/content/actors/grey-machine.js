@@ -5,6 +5,7 @@ import { FLOOR_LIFT } from "../../engine/world/world-query-rules.js";
 // walkers are boxy with tubes, the sawers hunch with discs, the carrier and
 // the colossus ride on tracks. Format and units: content/actors/grey-models.js.
 const PI2 = Math.PI / 2;
+const CUTTER_FALL = Object.freeze({ animated: true, floorOffset: 0 });
 const LIGHT = "#b8b8b8", MID = "#8c8c8c", DARK = "#5f5f5f";
 // Eye height capped at 3 m: sight only reaches 4 m of level difference.
 const eye = height => Math.min(height * 0.88, 3);
@@ -62,6 +63,7 @@ export const MACHINE_GREY = {
   },
   // Hunched runner: forward-leaning body and two upright discs on the arms.
   sawer: {
+    deathPose: CUTTER_FALL,
     height: 1.55, radius: 0.45, eye: eye(1.55), volume: { center: [0, 0.78, 0.05], radii: [0.4, 0.78, 0.38] },
     drawn: drawnAs({ center: [0, 0.62, 0.05], radii: [0.4, 0.62, 0.38] }, { center: [0, 1.28, 0.28], radii: [0.16, 0.16, 0.16] }),
     parts: [...legs(0.15, 0.55, 0.18, 0.2, DARK, 0.8), part("box", [0.55, 0.62, 0.4], [0, 0.92, 0.05], MID, [0.35, 0, 0]),
@@ -70,6 +72,7 @@ export const MACHINE_GREY = {
   },
   // Large sawer: four discs stacked on two shoulder posts.
   shredder: {
+    deathPose: CUTTER_FALL,
     height: 2.4, radius: 0.85, eye: eye(2.4), volume: { center: [0, 1.2, 0], radii: [0.8, 1.2, 0.6] },
     drawn: drawnAs({ center: [0, 1.0, 0], radii: [0.8, 1.0, 0.6] }, { center: [0, 2.2, 0.08], radii: [0.22, 0.17, 0.22] }),
     parts: [...legs(0.32, 1.0, 0.4, 0.44, DARK, 0.5), part("box", [1.0, 0.95, 0.65], [0, 1.5, 0], MID),
@@ -350,15 +353,16 @@ function trackedCarrier(finishes) {
 }
 
 // Use the existing hips, head target and blade mounts for both cutter sizes.
-// The teeth, gear housing and arms bake into the same torso as the face.
-function cutter(model, finishes) {
+// Each blade, gear housing and arm share a single shoulder pivot.
+function cutter(model, finishes, fall) {
   const [left, right, chest, , ...saws] = model.parts;
   const [w,h,d] = chest.size, [,cy,cz] = chest.at;
   const { center: [,y,z], radii: [rx,ry,rz] } = model.drawn[1];
+  const heel = -.63*left.size[2], toe = .99*left.size[2];
   const parts = [left,right].map(leg => {
     const [a,b,c] = leg.size;
-    const boot = [[-.63*c,0],[-.57*c,.46*b],[-.71*c,.69*b],[-.48*c,b],
-      [.47*c,b],[.62*c,.63*b],[.44*c,.39*b],[1.04*c,.22*b],[.99*c,0]];
+    const boot = [[heel,0],[-.57*c,.46*b],[-.71*c,.69*b],[-.48*c,b],
+      [.47*c,b],[.62*c,.63*b],[.44*c,.39*b],[1.04*c,.22*b],[toe,0]];
     return { ...part("profile", [boot,a,0,0], [leg.at[0],0,0], track), swing: leg.swing };
   });
   const plate = (at, size, color, rot) => parts.push(part("box",size,at,color,rot));
@@ -378,10 +382,12 @@ function cutter(model, finishes) {
   plate([0,y,z], [2.08*rx,1.86*ry,1.84*rz,.56*ry], white);
   plate([0,y,z+.74*rz], [1.97*rx,1.03*ry,.52*rz,.23*ry], shadow);
   for (const s of [-1,1]) plate([s*.43*rx,y,z+rz], [.55*rx,.23*ry,.05*rz],optic,[0,0,s*.25]);
+  const arms = [];
   for (const {at:[mount,ay,az],size:[r,,b]} of saws) {
     // The lower pair runs outboard of the upper pair on longer axles.
     const s = Math.sign(mount), top = ay === saws[0].at[1];
-    const x = mount + (top ? 0 : s*b*1.7);
+    const x = mount + (top ? 0 : s*b*1.7), first = parts.length;
+    if (top) arms.push({ side:s, pivot:[mount*.65,ay,0] });
     const teeth = Array.from({length:20}, (_,i) => {
       const a = (i + (i%2)*.6)*Math.PI/10, radius = i%2 ? .78*r : r;
       return [radius*Math.cos(a),radius*Math.sin(a)];
@@ -400,8 +406,9 @@ function cutter(model, finishes) {
       parts.push(part("profile",[lip.map(([u,v])=>[r*u,r*v]),b*1.86,0,0],[x,ay,az],violet,[0,yaw,0]));
       plate([x+q*.18*r,ay+r*1.02,az+c*.18*r], [b*1.9,b*.16,r*.14], white,[0,yaw,0]);
     }
+    for (let j = first; j < parts.length; j++) parts[j].arm = s;
   }
-  return { parts, ink: iron, finishes };
+  return { parts, arms, ink: iron, finishes, fall: { ...fall, heel, toe } };
 }
 
 // Neither worker needs the painted parts. Keep the model property reads
@@ -412,8 +419,18 @@ function machineSkins() {
     [optic]: "glass", [rubber]: "rubber", [shadow]: "trim", [tail]: "glass" };
   return {
     carrier: trackedCarrier(finishes),
-    sawer: cutter(MACHINE_GREY.sawer, finishes),
-    shredder: cutter(MACHINE_GREY.shredder, finishes),
+    // Rest angles (radians) put the casing and single or stacked axles on
+    // the ground together. Drop is a fraction of the leg length.
+    sawer: cutter(MACHINE_GREY.sawer, finishes, {
+      rate: 1,
+      front: { pitch: 1.45, drop: .35, knee: 1.28, fold: 1.25, spread: .5 },
+      back: { pitch: -1.7, drop: .35, knee: 1.16, fold: 1.4, spread: .6 },
+    }),
+    shredder: cutter(MACHINE_GREY.shredder, finishes, {
+      rate: .91,
+      front: { pitch: 1.8, drop: .4, knee: 1.424, fold: 1.25, spread: 1.36 },
+      back: { pitch: -1.7, drop: .35, knee: 1.187, fold: .56, spread: .6 },
+    }),
   };
 }
 export const MACHINE_SKINS = /* @__PURE__ */ machineSkins();

@@ -374,6 +374,7 @@ export class Graves {
     let live = 0;
     for (const state of this.fading) {
       state.age += dt;
+      if (state.age < dt) state.enemy?.model?.settleFall?.(state.age);
       if (state.root.userData.awaitLanding && state.age > 0) state.age = 0;
       // Char the already warmed fade materials as the impact flash clears,
       // and hold them at full opacity until the wreck is due to disappear.

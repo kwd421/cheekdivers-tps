@@ -434,6 +434,16 @@ console.log("enemy-death ok: gate, ordered death, fallback, IDs, value coordinat
     feedback.markers[1].age = .29;
     assert.equal(sightContact(feedback), null, "a previous kill must not reappear");
 
+    feedback.markers.length = 0;
+    mark({});
+    feedback.markers[0].age = .1;
+    mark({});
+    mark({ weakPoint: true });
+    assert.equal(sightContact(feedback), feedback.markers[2], "pellets share the strongest accent");
+    feedback.markers[0].age = .24;
+    feedback.markers[1].age = feedback.markers[2].age = .14;
+    assert.equal(sightContact(feedback), null, "a gap in a burst must not expose the first X again");
+
     // Read back real stamps at normal and doubled scale. Leave the centre
     // clear and keep the colour legible over both dark and bright surfaces.
     for (const scale of [1, 2]) {

@@ -1184,8 +1184,11 @@ weapon placement can sample it. `rules/simulation/animation-signals.js`
 publishes ordered `actor.animation` triggers for `fire`, `melee`, `knock` and `fall`.
 For `melee`, `lead` is the time to contact in seconds. Player triggers also carry
 `kind` (fist or weapon ID). Co-op forwards the start once between snapshots.
-The local action and guest pose use the same timing. `melee.strike` and
-`enemy.melee` mark the contact frame even on a miss and draw no strike effect.
+The local action and guest pose use the same timing. `melee.strike` names
+the attacking player and carries `contact` to the party. Only a hit briefly
+checks the attacker's arms. Neither the clock nor the next attack shifts.
+Both `melee.strike` and `enemy.melee` mark the contact frame even on a miss
+and draw no strike effect.
 Enemy falls also carry the body roll and the profile's choice of animated or laid-down fall.
 
 `view/actors/actor-animator.js` `ActorAnimator` resolves timed `motion.action` through the

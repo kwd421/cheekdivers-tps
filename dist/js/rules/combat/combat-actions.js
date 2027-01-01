@@ -99,11 +99,15 @@ export const combatActionMethods = {
     const p = this.player.position, strike = this.melee.strike;
     const selected = selectMeleeTarget(p, this.player.yaw, this.ai.enemies,
       (from, to) => this.ai.sight.trace(from, to, { vision: false }), strike.reach);
-    combatEvent(this, "melee.strike", strike.cue, selected?.enemy.id);
+    // Send contact on the attacker (as for the windup). All observers
+    // see the same resistance, only the attacker gets the damage marker.
+    const r = selected ? null : this.cover.meleeTarget(p, this.player.yaw, strike.reach);
+    this.melee.contact = !!(selected || r);
+    this.events?.emit("melee.strike", this.player.eventActor ?? "player",
+      { a: strike.cue, b: selected?.enemy.id, contact: this.melee.contact });
     // No enemy in reach: a breakable in front takes the blow (a weak point
     // that only a melee strike breaks: cover.js).
     if (!selected) {
-      const r = this.cover.meleeTarget(p, this.player.yaw, strike.reach);
       if (r) combatEvent(this, "damage.cover", { point: { x: r.x, y: p.y + 1, z: r.z }, fell: this.cover.damage(r, strike.damage, "melee"), cover: combatId(this, r) });
       return;
     }
@@ -111,6 +115,7 @@ export const combatActionMethods = {
     enemy.pause = MELEE_RULES.pause;
     const weakPoint = this.aim.weakTargets.has(enemy.id), head = this.aim.weakTargets.get(enemy.id) === "head";
     this.damage.deal({ target: enemy, raw: rawDamage(weakPoint, strike), weakPoint, head, penetration: strike.penetration, source: this.player,
-      sourceId: this.player.eventActor ?? "player", from: p, normal, strike: strike.id, push: FALL_PUSH.melee }, { sound: strike.sound });
+      sourceId: this.player.eventActor ?? "player", from: p, normal, strike: strike.id,
+      stagger: strike.firearm ? this.damage.staggerRule?.gunBash : undefined, push: FALL_PUSH.melee }, { sound: strike.sound });
   },
 };

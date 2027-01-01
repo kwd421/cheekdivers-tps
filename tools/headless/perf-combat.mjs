@@ -80,7 +80,11 @@ async function scene({ enemies, frames, call, shots }) {
     const start = performance.now();
     const value = original.apply(self, args);
     row.sim += performance.now() - start;
-    row.ai += self.frameProfile.ai; row.combat += self.frameProfile.combat;
+    // The current TPS pipeline can run without subsystem diagnostics.
+    if (self.frameProfile) {
+      row.ai = (row.ai ?? 0) + self.frameProfile.ai;
+      row.combat = (row.combat ?? 0) + self.frameProfile.combat;
+    }
     return value;
   });
   wrap(renderer.shadowMap, "render", (self, original, args) => {
@@ -179,7 +183,7 @@ async function scene({ enemies, frames, call, shots }) {
     if (row) row.reselects++;
     return original.apply(self, args);
   });
-  const fresh = () => ({ list: {}, tris: {}, sim: 0, ai: 0, combat: 0, submit: 0, draws: {}, programs: {}, actors: {}, reselects: 0 });
+  const fresh = () => ({ list: {}, tris: {}, sim: 0, submit: 0, draws: {}, programs: {}, actors: {}, reselects: 0 });
   reedline.clock.drawEach(true);
   // Warm up 2 s into the fight, then sample one row per drawn frame.
   for (let i = 0; i < 120; i++) { reedline.player.setHealth(99999); await reedline.step(1); }
@@ -242,7 +246,8 @@ function summarize(result, rows = result.rows) {
     roles: result.roles, standing: result.standing, engaged: result.engaged, marksAtStart: result.marksAtStart,
     receiverIndex: { markedFrames: rows.filter(r => r.marked).length,
       resets: rows.reduce((n, r) => n + (r.reset || 0), 0), refits: rows.reduce((n, r) => n + (r.refit || 0), 0) },
-    cpu: stat(cpu), sim: stat(rows.map(r => r.sim)), ai: stat(rows.map(r => r.ai)), combat: stat(rows.map(r => r.combat)),
+    cpu: stat(cpu), sim: stat(rows.map(r => r.sim)),
+    ...(rows.some(r => r.ai != null) && { ai: stat(rows.map(r => r.ai)), combat: stat(rows.map(r => r.combat)) }),
     submit: stat(rows.map(r => r.submit)),
     ...Object.fromEntries(["projection", "live", "spatial", "shadowMs", "physics"].map(k => [k, stat(rows.map(r => r[k] || 0))])), matrices: stat(rows.map(r => r.matrices)),
     gpuMs: result.disjoint ? "disjoint" : stat(rows.map(r => r.gpu)),

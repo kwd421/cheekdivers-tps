@@ -267,6 +267,14 @@ test("field hits share a single contact and a down never adds a chime", t => {
   a.context.currentTime = .1;
   a.hit(true); a.kill(); a.hurt();
   assert.deepEqual(heard, [["torso", 1], ["crack", 1], ["hurt", 1]]);
+  heard.length = 0;
+  for (const [weak, material, killed] of [[false,"plate"], [true,"plate"], [false,null,true], [false,"plate",true],
+    [true,"plate",true], [false,"stock"], [false,"bayonet"]]) {
+    a.context.currentTime += .1;
+    a.hit(weak, material, killed);
+    a.hit(); a.kill();
+  }
+  assert.deepEqual(heard.map(h => h[0]), ["plate","chip","downSoft","downPlate","downCrit","stock","bayonet"]);
 });
 
 test("three or more samples vary even with a repeated random draw", async () => {

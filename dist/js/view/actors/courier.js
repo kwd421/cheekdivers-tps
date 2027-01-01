@@ -378,6 +378,7 @@ export function createCourier({
     updateAnimation() { if (visualActive) appearance.updateAnimation?.(); },
     fixedMuzzles: appearance.fixedMuzzles,
     wreckPart: appearance.wreckPart,
+    settleFall: appearance.settleFall,
     setFixedFlash: appearance.setFixedFlash,
     setEquipment(values) { appearance.setEquipment(values); },
     // drawSeconds: a weapon drawn from its stowed place eases into the hand

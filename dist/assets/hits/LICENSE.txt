@@ -11,12 +11,12 @@ https://freesound.org/s/405665/, CC0).
 
 
 TPS impacts (contact.mp3)
-Two body and two weak-point edits. Layered, pitched, filtered, compressed,
-trimmed and faded for playback as a single contact. Sources include
-BodyHit_5 above, CC0 body-thud and body-slam (../sfx/LICENSE.txt), and
-Sonniss GDC 2017 Game Audio Bundle sources 4-23 and 3-102 from that list
-(Gamemaster Audio, Double Trouble Audio). For use in the game only.
-https://sonniss.com/gdc-bundle-license/
+Twelve edits, mono 32 kHz. Two torso, two plate, two weak spot,
+armoured weak spot, three finishing contacts, stock and bayonet.
+Layered, time shifted, pitched, filtered, compressed and faded as single
+voices, with short resonances on the metal takes. CC0 sources only.
+BodyHit_5 above and the body-thud, body-slam, appliance-crash-1 and -2,
+chair-crash and shelf-crash edits credited in ../sfx/LICENSE.txt.
 
 Slingshot sounds (dist/assets/guns/slingshot-*.mp3, dist/assets/hits/slingshot-*.mp3)
 

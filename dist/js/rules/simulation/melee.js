@@ -24,13 +24,14 @@ for (const [id, { traits }] of Object.entries(WEAPONS)) {
   ARMED[id] = Object.freeze({ ...FISTS, id, firearm: true, action: null,
     swing: traits.bayonet ? "swing:bayonet" : "swing:stock",
     reach: traits.bayonet ? 2 : FISTS.reach, cue: traits.bayonet ? "blade" : FISTS.cue,
-    sound: traits.bayonet ? null : FISTS.sound });
+    sound: traits.bayonet ? "bayonet" : "stock" });
 }
 export const meleeStrike = (kind) => ARMED[kind] || FISTS;
-export function createMelee() { return { cooldown: 0, land: 0, strike: null }; }
+export function createMelee() { return { cooldown: 0, land: 0, strike: null, contact: false }; }
 export function startMelee(state, strike = FISTS) {
   if (state.cooldown > 0) return false;
   state.strike = strike;
+  state.contact = false;
   state.cooldown = strike.cooldown;
   state.land = strike.land;
   return true;
@@ -42,9 +43,16 @@ export function stepMeleeCooldown(state, dt) {
 export function stepMeleeLand(state, dt) {
   return state.land > 0 && (state.land -= dt) <= 0;
 }
-// Both the host and a guest reach the contact key at land, then recover.
-export function strikePhase(strike, age) {
-  return age < strike.land ? age/strike.land : 1 + (age-strike.land)/(strike.cooldown-strike.land);
+// Check the tool at contact, then let the elbows fold and catch back up
+// with the original recovery. A miss travels through the same arc freely.
+export function strikePhase(strike, age, contact = false) {
+  if (age < strike.land) return age / strike.land;
+  const t = age - strike.land, recovery = strike.cooldown - strike.land;
+  if (!contact) return 1 + t / recovery;
+  const stop = Math.min(.044, recovery * .2);
+  if (t < stop) return 1 + .018 * t / stop;
+  const u = (t - stop) / (recovery - stop);
+  return 1.018 + .982 * u + .65 * u * (1 - u) ** 3;
 }
 export function selectMeleeTarget(position, yaw, enemies, blocked, reach = MELEE_RULES.reach) {
   const p = new Vec3().copy(position);

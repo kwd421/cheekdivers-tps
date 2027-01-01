@@ -7,7 +7,7 @@ export const actionPoseMethods = {
     const throwPose = this.grenades.poseClip();
     if (throwPose) return throwPose;
     const { strike, cooldown } = this.melee;
-    if (strike?.firearm) return { strikePhase: strikePhase(strike, strike.cooldown - cooldown) };
+    if (strike?.firearm) return { strikePhase: strikePhase(strike, strike.cooldown - cooldown, this.melee.contact) };
     // The reload under way; the akimbo left pistol's plays mirrored.
     const left = !this.active?.runtime?.reloading && this.offhand?.runtime?.reloading,
       weapon = left ? this.offhand : this.active, runtime = weapon?.runtime;

@@ -15,6 +15,9 @@ import { MovementPrediction, VehicleMotion } from "../../dist/js/view/net/coop-p
 import { CoopReplica } from "../../dist/js/view/net/coop-replica.js";
 import { RtcTransport } from "../../dist/js/engine/net/rtc-transport.js";
 import { MissionView } from "../../dist/js/view/campaign/mission-view.js";
+import { createKitSession } from "../../dist/js/rules/simulation/kit-session.js";
+import { dt, loadoutWith } from "./lib/field-raid.mjs";
+import { duel } from "./lib/tps-unit.mjs";
 
 test("one selected gesture fits the ordinary input and pose fields", () => {
   const tx = new CoopInput(), rx = new CoopInput(), input = tx.record;
@@ -28,6 +31,41 @@ test("one selected gesture fits the ordinary input and pose fields", () => {
     assert.ok(POSE_NAMES.includes(id));
     rx.record.endFrame();
   }
+});
+
+test("a guest's stock checks on contact for everyone, a miss passes through on the same clock", async t => {
+  const players = Array.from({ length: 3 }, () => ({ session: createKitSession("shoulder-random", loadoutWith("carbine")) }));
+  const { sim, enemy } = await duel(t, "trooper", 0, 1.2, { players });
+  const attacker = sim.playerStates[1];
+  for (const { player, index } of sim.playerStates) player.place(index === 1 ? 0 : 8 + index, 0, 0);
+  sim.ai.freeze(enemy, true);
+  const frames = new CoopFrames(sim), wires = players.map(() => new CoopWire()), received = players.map(() => []);
+  const send = ({ index, buffer, size }) => {
+    const bytes = new Uint8Array(buffer);
+    if (bytes[0] === 1)
+      for (const { type, actor, values } of wires[index].decode(bytes, size).events)
+        if (type === "melee.strike") received[index].push([actor, values.contact]);
+    frames.release(index, buffer);
+  };
+  let i = 0;
+  const step = () => { sim.step(dt); frames.tick(++i, dt, [], send); };
+  frames.tick(i, 0, [], send);
+  attacker.input.active = true;
+  for (let j = 0; j < 60; ++j) step();
+  const phases = [];
+  for (const z of [0, -5]) {
+    attacker.player.place(0, z, 0);
+    attacker.input.pressed.add("KeyV");
+    step();
+    const strike = attacker.combat.melee.strike;
+    for (let j = 0; j < Math.ceil(strike.land / dt) + 1; ++j) step();
+    phases.push(attacker.player.snapshotPose.upper.strikePhase);
+    for (let j = 0; j < 25; ++j) step();
+    assert.equal(attacker.player.snapshotPose.upper.strikePhase, undefined);
+  }
+  for (const contacts of received.slice(1)) assert.deepEqual(contacts,
+    [[attacker.player.eventActor, true], [attacker.player.eventActor, false]]);
+  assert.ok(phases[0] < 1.02 && phases[1] > 1.06, phases.join(", "));
 });
 
 test("three guests share one field update while their private vitals and queues remain independent", async t => {

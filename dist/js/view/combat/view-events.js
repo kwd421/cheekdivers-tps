@@ -18,7 +18,6 @@ export function applyCombatEvent(combat, record) {
     case "damage.dissolve": combat.damage.presentation.dissolve(a); break;
     case "feedback.update": combat.feedback.update(a); break;
     case "melee.update": combat.meleeCues.update(a); break;
-    case "melee.strike": break; // The player's swing already sounds on windup.
     case "enemy.melee": {
       const audio = combat.ai.audioView;
       if (!audio?.listening) break;

@@ -27,6 +27,7 @@ export class HitSway {
     this.values = new Float64Array(SWAY_KEYS.length * 2);
     // Moving (or just come to rest, to be posed once at rest).
     this.live = false;
+    this.load = 0;
     // To be posed this frame (the enemy's swayStep).
     this.due = false;
   }
@@ -57,13 +58,17 @@ export class HitSway {
     const radius = enemy.bodyProfile?.radius ?? BODY_RADIUS, at = hit.point;
     const ox = at ? clamp1(((at.x - p.x) * rx + (at.z - p.z) * rz) / radius) : 0,
       oz = at ? clamp1(((at.x - p.x) * fx + (at.z - p.z) * fz) / radius) : 0;
-    const part = rule.parts[hit.location === "head" || hit.head ? "head" : "body"],
-      body = part.body * size * rule.kick, head = part.head * size * rule.kick;
+    // While the stance is still loaded, a second hit carries it a little
+    // farther. Stun, HP and the ground step remain independent of pose.
+    const part = rule.parts[hit.location === "head" || hit.head ? "head" : "body"];
+    const drive = size * rule.kick * (1 + .44 * this.load), body = part.body * drive, head = part.head * drive;
+    this.load = Math.min(1, this.load + size);
+    const twist = clamp1(oz * side - ox * forward);
     this.push(0, -forward * body);
-    this.push(1, side * body);
-    this.push(2, clamp1(oz * side - ox * forward) * body);
+    this.push(1, (side - .52 * ox * Math.abs(forward)) * body);
+    this.push(2, twist * 1.45 * body);
     this.push(3, -forward * head);
-    this.push(4, side * head);
+    this.push(4, (side - .9 * ox * Math.abs(forward)) * head);
     this.live = true;
     return true;
   }
@@ -81,12 +86,14 @@ export class HitSway {
   step(dt) {
     if (!this.live) return false;
     const { damping, most } = this.rule, v = this.values;
+    this.load = Math.max(0, this.load - 2.8 * dt);
     let moving = false;
     for (let i = 0; i < v.length; i += 2) {
       v[i] = Math.max(-most, Math.min(most, springStep(v, i, this.frequency(i / 2), damping, dt)));
       if (Math.abs(v[i]) > STILL || Math.abs(v[i + 1]) > STILL * 10) moving = true;
       else v[i] = v[i + 1] = 0;
     }
+    if (!moving) this.load = 0;
     this.live = moving;
     return true;
   }

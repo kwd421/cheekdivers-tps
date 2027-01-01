@@ -204,6 +204,8 @@ export class TpsCamera {
     }
     this.shoulderHeld = held;
     this.follow(dt, render, this.spectating ?? player, paused, deferCamera);
+    if (player.root?.userData) player.root.userData.adsShoulder =
+      player.vehicle || this.fall.active || this.spectating ? 0 : this.side * this.zoom.value;
   }
   follow(dt, render, player, paused, deferCamera) {
     const n = this.n, a = this.anchor;

@@ -104,7 +104,7 @@ export function renderPartyFrame(mode, dt = 0, viewTime) {
       const wrongHand = strike.firearm ? weapon?.model?.kind !== strike.id : gun;
       if (t >= 1 || hands?.action || actor.partyCharge || wrongHand || actor.remoteForced || actor.vehicle || actor.dead || frame.name === "death" || frame.name === "roll")
         actor.partyStrike = null;
-      else if (strike.firearm) motion.strikePhase = strikePhase(strike, actor.partyStrikeTime);
+      else if (strike.firearm) motion.strikePhase = strikePhase(strike, actor.partyStrikeTime, actor.partyContact);
       else {
         motion.action = strike.action;
         motion.clipUpper = true;

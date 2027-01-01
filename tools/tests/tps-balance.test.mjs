@@ -420,6 +420,17 @@ test("a hit sways the body the way the round went and springs back; under the th
   assert.ok(Math.max(...seen.map(s => Math.abs(s[1]))) < 1e-9, "no lean");
   assert.deepEqual([front.enemy.sway.live, ...seen.at(-1)], [false, 0, 0], "at rest");
   assert.ok(Math.abs(front.enemy.position.z - z - .25) < .02, `a step back: ${front.enemy.position.z - z}`);
+  // Identical shots on opposite shoulders must tip opposite ways. A
+  // follow-up before recovery loads the stance, never past its limit.
+  const shoulder = x => swayAfter(front.sim, front.enemy, { stagger: 10, direction: { x: 0, z: 1 },
+    point: { x: front.enemy.position.x + x, z: front.enemy.position.z } }, .1);
+  const right = shoulder(.22);
+  const follow = shoulder(.22);
+  const loaded = Math.max(...follow.map(s => s[0]));
+  assert.ok(loaded > peak && loaded <= rule.most + 1e-9);
+  for (let i = 0; i < 2 / dt; i++) front.sim.step(dt);
+  const left = shoulder(-.22);
+  assert.ok(Math.min(...right.map(s => s[1])) < -.02 && Math.max(...left.map(s => s[1])) > .02);
   // From its left (the round along +x, its right): it leans right, not back.
   const side = await unit("trooper"), lean = swayAfter(side.sim, side.enemy, { stagger: 10, direction: { x: 1, y: 0, z: 0 } }, .3);
   const leanPeak = Math.max(...lean.map(s => s[1]));

@@ -12,15 +12,18 @@ function ready(audio, key, gap) {
   return true;
 }
 
-export function playHit(audio, weakPoint, sound) {
+export function playHit(audio, weakPoint, sound, killed = false) {
   const field = !!audio.listening;
   // A scatter of pellets or a blast gets one contact and one voice.
   if (!ready(audio, !field && weakPoint ? "weakPoint" : "body", field ? .05 : .036)) return;
   const specific = HIT_SOUNDS.has(sound);
   if (field) {
-    const rate = .95 + .1 * audio.noiseRandom();
-    const level = specific ? .42 : weakPoint ? .225 : .156;
-    HIT_SOUNDS.play(audio, specific ? sound : weakPoint ? "crack" : "torso",
+    const plate = sound === "plate", custom = specific && !plate;
+    const rate = .935 + .13 * audio.noiseRandom();
+    const take = custom ? sound : killed ? (weakPoint ? "downCrit" : plate ? "downPlate" : "downSoft")
+      : weakPoint ? (plate ? "chip" : "crack") : plate ? "plate" : "torso";
+    const level = custom ? .42 : killed ? .37 : weakPoint ? .321 : plate ? .241 : .26;
+    HIT_SOUNDS.play(audio, take,
       audio.voiceOptions(level, null, 0, 0, 0, audio.feedbackBus, rate));
     return;
   }
@@ -32,7 +35,7 @@ export function playHit(audio, weakPoint, sound) {
 }
 
 export function playDown(audio) {
-  // The field already shows a confirmed down at the reticle.
+  // In the field the falling gear is part of the final contact.
   if (audio.listening || !ready(audio, "down", .075)) return;
   const bell = audio.context.currentTime - audio.hitTimes.weakPoint < .036;
   HIT_SOUNDS.play(audio, "down", audio.voiceOptions(bell ? .22 : .36, null, 0, 0, 0, audio.feedbackBus), .043);

@@ -9,7 +9,7 @@ const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
 export function createChibiCarry({rig, ops}, copy, pose, f) {
   const bone = rig.index("Chest"), scale = copy.look.scale ?? 1;
   const chest = new Float64Array(7), a = new Float64Array(18);
-  let mode = -1, start = -Infinity;
+  let mode = -1, start = -Infinity, rock = 0, torsion = 0, lean = 0;
   // A compact pull in, separation of the support wrist, palm strike
   // under the receiver, then an overrun on the way back to ready.
   function service(loading, single, mirror) {
@@ -103,20 +103,28 @@ export function createChibiCarry({rig, ops}, copy, pose, f) {
       ? ease(motion.strikePhase/.48) * (1-ease((motion.strikePhase-1.35)/.62)) : 0;
     if (plate) plate.position.set(.075*sink, STRIKE.shield.lift*bash + .122*sink, STRIKE.shield.reach*bash);
     const returning = !offhand && !reload ? h.drawSupport*(1-h.drawSupport)*4 : 0;
+    // The shoulder takes the blow before the weight of the gun follows.
+    // Sample the replicated springs, not the reload pose's own lean.
+    const follow = fresh || !f.swaying ? 1 : 1 - Math.exp(-dt / .036);
+    rock += ((motion.swayPitch || 0) - rock)*follow;
+    torsion += ((motion.swayTwist || 0) - torsion)*follow;
+    lean += ((motion.swayLean || 0) - lean)*follow;
+    const drop = Math.min(.08, .18*Math.abs(rock) + .06*Math.abs(lean));
+    const dx = -.29*lean - .17*torsion, dz = -.23*rock, pitch = -.56*rock, roll = .87*lean;
     carryHold(weapon,h,
-      a[0]*shot - .085*sink - .052*free + (left ? 0 : reach) - .036*returning,
-      a[1]*shot - .134*sink + (left ? 0 : lift) - .042*returning + .032*recoil - .095*free,
-      a[2]*shot - .11*bash - (left ? 0 : withdraw) - CARRY.recoil*recoil,
-      a[3]*shot + .066*sink - CARRY.lift*recoil + .43*free - (left ? 0 : cant) + .31*returning,
-      a[4]*shot - .112*bash - .32*free + (offhand ? .864 : -.767)*right - .21*returning - .024*recoil,
-      a[5]*shot - .101*bash - .438*right - .109*recoil - .136*returning);
+      a[0]*shot - .085*sink - .052*free + (left ? 0 : reach) - .036*returning + dx,
+      a[1]*shot - .134*sink + (left ? 0 : lift) - .042*returning + .032*recoil - .095*free - drop,
+      a[2]*shot - .11*bash - (left ? 0 : withdraw) - CARRY.recoil*recoil + dz - .1*torsion,
+      a[3]*shot + .066*sink - CARRY.lift*recoil + .43*free - (left ? 0 : cant) + .31*returning + pitch,
+      a[4]*shot - .112*bash - .32*free + (offhand ? .864 : -.767)*right - .21*returning - .024*recoil - torsion,
+      a[5]*shot - .101*bash - .438*right - .109*recoil - .136*returning + roll - .47*torsion);
     if (f.gunStrike) strikeHold(weapon,h,f.gunStrike);
     if (offhand) {
       const ageL = gun?.offShot ?? Infinity, back = shotResponse(ageL), mix = ease(ageL/.135);
       const arms = left ? reload : 0;
-      carryHold(offhand, holdPose(offhand, motion, f.walk, ageL), -a[0]*mix - (left ? reach : 0),
-        a[1]*mix + .024*back + (left ? lift : 0), a[2]*mix - CARRY.recoil*back - (left ? withdraw : 0),
-        a[3]*mix - CARRY.lift*back - (left ? cant : 0), -a[4]*mix - .864*arms, -a[5]*mix + .438*arms);
+      carryHold(offhand, holdPose(offhand, motion, f.walk, ageL), -a[0]*mix - (left ? reach : 0) + dx,
+        a[1]*mix + .024*back + (left ? lift : 0) - drop, a[2]*mix - CARRY.recoil*back - (left ? withdraw : 0) + dz + .1*torsion,
+        a[3]*mix - CARRY.lift*back - (left ? cant : 0) + pitch, -a[4]*mix - .864*arms - torsion, -a[5]*mix + .438*arms + roll + .47*torsion);
     }
   }
   return { apply, service, reset() { chest[6] = 0; } };

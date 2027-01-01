@@ -106,7 +106,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
       kinds.set(look, kind);
     }
     chibi = createChibiPose(kind, { look: kind.fit, bones: list, byName: bones, wrapper, inv: space.inv, armHold, animator,
-      thirdPerson: options?.thirdPerson });
+      localView: context?.player && root.userData, thirdPerson: options?.thirdPerson });
     // A look dressed by a rig file (rig-skin.js): the rig drawn on this pose (rig-dress.js).
     if (look.dress) dress = createRigDress({ look, skin, wrapper, root, animator, rig: kind.rig, ops: kind.ops, pose: chibi.pose });
     if (look.eyes) eyes = skinEyes(visual, look.eyes, animator, flash);
