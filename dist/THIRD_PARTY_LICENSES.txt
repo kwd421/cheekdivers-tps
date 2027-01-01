@@ -497,7 +497,7 @@ CC0 1.0              https://creativecommons.org/publicdomain/zero/1.0/
 H R                  "Stamp" by kermite607 (0-0.58), https://freesound.org/s/362624/
 H R                  "Duct Tape 1" by _natiKatz (0.03-0.49), https://freesound.org/s/223375/
 
-Field, deck and fishing edits (2026-12-31)
+Field, deck, fishing and orchard edits (2026-12-31 to 2027-01-01)
 Sonniss GDC 2017 Game Audio Bundle    https://sonniss.com/gameaudiogdc/
 Licence    https://sonniss.com/gdc-bundle-license/
 Royalty-free for use in games and other productions under the library terms.
@@ -507,30 +507,46 @@ The Freesound and commissioned source credits above still apply to locomotion an
 Numbers below identify archive part and member in the source inventory.
 
 field-air.mp3      2-3, 4-137
-bank-air.mp3       2-3, 3-45, 4-137
+bank-air.mp3       2-3, 3-45, 3-47, 4-137, 6-101
 deck-air.mp3       The failed imprint also uses the slowed and filtered first seal from
                    homecoming.mp3 at 7.7 s (credits H above, including newagesoup).
                    1-8, 1-50, 3-42, 3-95, 3-130, 3-131, 3-133, 4-23, 4-120, 4-137, 5-38, 5-39, 8-9, 8-11
 locomotion.mp3     1-50, 3-45, 4-23, 5-20, 5-22, 8-201, 8-202
 body-foley.mp3     1-50, 3-61, 3-63, 4-23, 5-20, 5-22, 8-201
 field-motion.mp3   1-20, 2-24, 3-42, 3-45, 3-47, 3-61, 3-91, 3-103, 4-7, 4-8, 4-22, 4-24, 4-27, 4-28, 4-137, 5-72, 5-73, 5-74, 5-78, 5-92, 5-94, 6-20, 6-59, 8-26
-lakeside.mp3       1-50, 2-30, 3-45, 3-47, 3-61, 3-95, 3-130, 3-131, 3-133, 4-22, 4-23, 4-113, 4-115, 5-23, 5-89
+lakeside.mp3       1-14, 1-34, 1-50, 1-109, 2-30, 3-45, 3-47, 3-50, 3-61, 3-95, 3-98, 3-100, 3-101, 3-102, 3-103, 3-117, 3-125, 3-130, 3-133, 4-23, 4-113, 4-129, 5-89, 5-92, 5-93, 5-94, 7-21, 8-29, 8-31, 8-75, 8-181, 8-204
+                   Spool turns, line out and tension also blend in short, edited
+                   excerpts of リールを巻く, エスフェクツ (https://esffects.net/470.html).
+                   Use within a work only. Terms https://esffects.net/kiyaku.html
+orchard.mp3        1-109, 3-98, 3-100, 3-101, 3-102, 3-130, 4-23, 5-89, 6-3, 6-4
+                   Also includes a filtered close take from carbine-in.mp3.
+                   Snake / F8 Studios, credits in ../guns/LICENSE.txt.
 rotary.mp3         1-8, 3-42, 5-72, 8-9, 8-11, 8-176, 8-187
 
 1-8     3maze - The Elevator/elevator_mechanism_002_wide.wav
+1-14    Alexander Ahura -  Groats Part1/Peas Into Glass Cup-019.wav
 1-20    Alexander Ahura - Locks & Keys/Lock04_outdoor_opening_lite04.wav
+1-34    Articulated Sounds - 100 Fountains/FOUNTAIN Small, Splashes of Multiple Squirts on the Ground, Close.wav
 1-50    Articulated Sounds - Ice Skating/ICE Skater cloth move 10.wav
+1-109   Byron Abadía - 365 SFX/068_Cable_Whoosh.wav
 2-3     Charlie Atanasyan - Philippines sound library by Faunethic/Forest quiet birds and wind the morning_140313_00.wav
 2-24    Chris Skyes - Shards Broken Glass/Window,Small,Break,Medium Impact,Large Amount of Clinking Pieces.wav
 2-30    Chris Skyes - The Black Sea/SFX Medium Wave Splash on Rocks 12.wav
 3-42    Double Trouble Audio - Cement Factory/CEFA - Engine and Rock Rattle Hard 02.wav
 3-45    Double Trouble Audio - Flowing Water/FLWA 07 - Creek, water, flowing, splashing.wav
 3-47    Double Trouble Audio - Flowing Water/FLWA 74 - Dam, water, flowing, splashing, waves, clucking, movement.wav
+3-50    Double Trouble Audio - Junk and Debris/Cans and Small Containers - Aluminum Cans, Rustle, Drop 03.wav
 3-61    Double Trouble Audio - Medieval Armor and Impacts/LeatherArmor_Rustle_03.wav
 3-63    Double Trouble Audio - Medieval Armor and Impacts/Weapon_Impact_Parry_01.wav
 3-91    Double Trouble Audio - Tanks and Jet/TAJ - Tank Battle Cannon Fire [XY Stereo]-001.wav
 3-95    Double Trouble Audio - Tools and Wood/Old Lock Fiddling.wav
+3-98    Double Trouble Audio - Tools and Wood/Wooden Tearing 09.wav
+3-100   Double Trouble Audio - Wood Impacts and Debris/Drop Soft - Single Plank, Drop 02.wav
+3-101   Double Trouble Audio - Wood Impacts and Debris/Impacts Hard - Short Wobbly Tail 01.wav
+3-102   Double Trouble Audio - Wood Impacts and Debris/Impacts Soft - Short, Crack.wav
 3-103   Double Trouble Audio - Wood Impacts and Debris/Rustles - Pile, Debris 22.wav
+3-117   Eiravaein Sound - Burst/Burst,glass,release,bottle,pour,fizz,cistern,midlevel,choppy,marble,rattle.wav
+3-125   Eiravaein Sound - Gravitas/Gravitas,bridge,stomp,average,arched,wood,metal,lightiron,gully,stream,forest,strong,rattle,hum,XY.wav
 3-130   Eiravaein Sound - Latchlocker/Latchlocker,aluminum,link,jostle,slide,click,out,over.wav
 3-131   Eiravaein Sound - Latchlocker/Latchlocker,cable,steel,wood,room,channel,slide,catch,alt2.wav
 3-133   Eiravaein Sound - Latchlocker/Latchlocker,steel,lever,small,close,release,squeak,snap,ring.wav
@@ -542,12 +558,11 @@ rotary.mp3         1-8, 3-42, 5-72, 8-9, 8-11, 8-176, 8-187
 4-27    Gamemaster Audio -  Explosion Sound Pack/explosion_far_distant_02.wav
 4-28    Gamemaster Audio -  Explosion Sound Pack/explosion_large_08.wav
 4-113   Hzandbits - Elegant Machines/Rotation,Metal,Crank,Gears,Squeak,Rattle,Loop,Short.wav
-4-115   Hzandbits - Elegant Machines/Rotation,Metal,Shallow,Roll,Rattle,Loose,Churning,Steady,Loop.wav
 4-120   Hzandbits - Hvac Elements/Roomtone,Hvac,Drone,Hum,Low Mids,Loop.wav
+4-129   Hzandbits - Money/Money,Coins,Hand,Count,x4.wav
 4-137   Hzandbits - Wind In Trees/Wind,Ext,Breeze,Grass,Tall,Rustle,Buffeting.wav
 5-20    Joshua Reinhardt - Ultimate Cloth and Prop Collection/PR ARMY GEAR ROOM_WALK_C414.wav
 5-22    Joshua Reinhardt - Ultimate Cloth and Prop Collection/PR LEATHER BACKPACK_JOG_416.L.wav
-5-23    Joshua Reinhardt - Ultimate Cloth and Prop Collection/PR PURSE LEATHER_SCRAPE 2_416.L.wav
 5-38    Kevin Durr - Victor 1920's Adding Machine/Pressing Buttons 6.wav
 5-39    Kevin Durr - Victor 1920's Adding Machine/Printer 17.wav
 5-72    MatiasMacSD - THE MACHINES 2_ROBOTIC SOUNDS/Robot_Footstep_Single_v2_01.wav
@@ -556,16 +571,26 @@ rotary.mp3         1-8, 3-42, 5-72, 8-9, 8-11, 8-176, 8-187
 5-78    MatiasMacSD - THE WEAPONS - SCI-FI WEAPONS/Weapon Reload-16.wav
 5-89    Mattia Cellotto - Water Volumes/Sci-fi,Water,Hit,Punch,Impact,Bubbles,Granular,Set-B_16.wav
 5-92    Mechanical Wave - Rock,Brick and Dirt - Part 02/Crumbling Rock Slide_RBDII 07.wav
+5-93    Mechanical Wave - Rock,Brick and Dirt - Part 02/Hit Rock into Gravel_RBDII 06.wav
 5-94    Mechanical Wave - Rock,Brick and Dirt - Part 02/Multiple Rock Hit Dirt_RBDII 07.wav
+6-3     Nikkö Barrera-Amaya - Vegetable Madness/BREAK_HIT_Celery_2.wav
+6-4     Nikkö Barrera-Amaya - Vegetable Madness/BREAK_Spatula_Cabbage_3.wav
 6-20    Pole Position - Car Debris, Impacts & Crashes/mercedes_benz_dropped_1m_on_concrete_ls-5_2.wav
 6-59    Pole Position - SAAB 99 GL 1976/Saab_99_t15_foley_door_open_close_interior_onbrd_engine_right.wav
+6-101   Raconteur Sound - Spring in the Pacific Northwest- Ambiences/Amb, Forest, Birds, Wind, Water, MS_01.wav
+7-21    Russell Gorsky - Squeaks and Creaks Two/SQUEAKS AND CREAKS TWO 045 Bottle Cork A Squeaks NTG3.wav
 8-9     SoundBits - Electric Typewriters/3006_Movement_Paper-Releae_03.wav
 8-11    SoundBits - Electric Typewriters/Levers_Sliders_233.wav
 8-26    SoundBits - Just Impacts - Extension II/Metal_Jolt_Rattle_Scrape_52.wav
+8-29    SoundBits - Open & Close/Cap_BeerBottle_02_01.wav
+8-31    SoundBits - Open & Close/ScrewCap_PlasticBottle_04_01.wav
+8-75    SoundHolder -  Cameras/camera kodak coloursnap 35 film advance lever fast mono.wav
 8-176   The Sound Pack Tree - The Sound Pack Tree/5302 - Electric Starship Door 02.wav
+8-181   The Soundcatcher - Antique Mills/ANTIQUE_MILL_BELL_RING_01.wav
 8-187   The Soundcatcher - Electric Cash Register/Cash Register_SANYO ECR 335_Bon_Print_2_2.wav
 8-201   Tovusound - Edward – Foleyart Collection Add-On Extended Footsteps/015_Foley_Footsteps_Asphalt_Boot_Walk_Fast_Run_Jog_Close.wav
 8-202   Tovusound - Edward – Foleyart Collection Add-On Extended Footsteps/169_Foley_Footsteps_Grass_Sneaker_Walk_Fast_Run_Jog_Close.wav
+8-204   Tovusound - Edward – Foleyart Collection Add-On Extended Footsteps/289_Foley_Footsteps_Rocks_Sneaker_Jump_Land_On_Two_Feet_Close.wav
 
 
 Muzzle flash textures (dist/assets/vfx/flash/*.png)

@@ -110,16 +110,35 @@ function tackle(lid) {
   return paint(g,.61);
 }
 function reel() {
-  const g = new T.Group();
-  for (const [z,h,r,col] of [[0,.51,.025,cork],[-.249,.052,.035,ink],[.223,.072,.031,ink],
-      [-.161,.021,.029,0xa45232],[.1,.031,.028,0xa45232],[.144,.014,.029,milk]]) {
-    cylinder(g,0,0,z,r,h,col).rotation.x = pi/2;
+  const g = new T.Group(), brass = 0xd79a48, teal = 0x27536a;
+  function barrel(y,z,r,h,color) {
+    cylinder(g,0,y,z,r,h,color).rotation.x = pi/2;
   }
-  cylinder(g,0,-.048,.033,.017,.07,ink);
-  crossPin(g,0,-.096,.038,.065,.059,ink);
-  crossPin(g,0,-.096,.038,.046,.073,0x3d7781);
-  crossPin(g,0,-.096,.038,.024,.093,milk);
-  return paint(g,.5,.14);
+  // Split cork grip, locking nut and cut-away foot. The spindle sits
+  // below the blank and points along it, not across the rod.
+  barrel(0,-.009,.021,.515,ink);
+  for (const [z,h,r,col] of [[-.239,.042,.035,ink],[-.195,.073,.032,cork],
+      [-.161,.018,.034,brass],[-.061,.136,.031,cork],[.065,.135,.029,teal],
+      [.136,.018,.033,brass],[.174,.064,.03,cork],[.214,.022,.031,ink],[.234,.012,.025,milk]]) {
+    barrel(0,z,r,h,col);
+  }
+  for (const z of [-.22,-.064,-.034,.14,.186]) barrel(0,z,.032,.005,0xad6132);
+  pipe(g,.016,teal,[[0,-.019,.012],[0,-.051,-.016],[0,-.079,.003],[0,-.098,.038]],6);
+  oval(g,0,-.099,.016,.039,.043,.063,ink);
+  crossPin(g,0,-.096,.038,.043,.069,teal);
+  crossPin(g,0,-.096,.038,.029,.076,brass);
+  crossPin(g,0,-.096,.038,.019,.083,ink);
+  barrel(-.109,.08,.051,.05,teal);
+  barrel(-.109,.11,.048,.023,ink);
+  barrel(-.109,.141,.041,.052,sky);
+  for (const z of [.117,.168]) barrel(-.109,z,.05,.009,brass);
+  barrel(-.109,.178,.031,.016,ink);
+  for (const s of [-1,1]) {
+    pipe(g,.012,teal,[[s*.036,-.11,.062],[s*.058,-.114,.1],[s*.061,-.11,.146]],5);
+    crossPin(g,.061*s,-.109,.146,.018,.022,brass);
+  }
+  pipe(g,.005,seam,[[-.06,-.11,.142],[-.056,-.065,.163],[0,-.047,.197],[.056,-.065,.184],[.061,-.11,.146]],12);
+  return paint(g,.49,.21);
 }
 function crank() {
   const g = new T.Group();

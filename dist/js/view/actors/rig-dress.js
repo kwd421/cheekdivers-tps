@@ -267,21 +267,21 @@ export function dressEyes(actor, fit) {
       // Face the wind with eyes wide. As the feet brace, hand the
       // expression over to the landing wince, then the recovery.
       const wind = dive?.time < 0 && !dive.takeoff ? (dive.gasp ?? dive.air ?? 1) * (1 - squeezed) : 0;
-      actor.dizzy?.value.set(wind, wind ? -8 * dive.time : 0);
+      actor.dizzy?.value.set(wind || motion.spiral || 0, wind ? -8 * dive.time : motion.spin || 0);
       actor.blink.value = Math.max(close * (1 - wind), focus * fit.focus, squeeze * .97, squeezed, push * .89,
         effort * shut, .42 * wince, .23 * flinch);
-      actor.wink.value = -Math.max(effort * .97, flinch, wince);
+      actor.wink.value = motion.wink || -Math.max(effort * .97, flinch, wince);
       const fade = Math.exp(-13 * dt);
       attack = Math.max(smoothstep(burst, 0, .127), attack * fade);
       laugh = Math.max(smoothstep(burst, .23, .46), motion.joy || 0, laugh * fade);
-      face.hurt = effort;
+      face.hurt = Math.max(effort, motion.pout || 0);
       const call = smoothstep(motion.signalWindup ?? 0, .36, .68);
-      face.shout = (1 - effort) * Math.max(motion.gasp || 0, call * .68, wind ? wind * (.93 + .07 * Math.sin(23 * dive.time)) : 0);
-      const remaining = 1 - effort - face.shout;
+      face.shout = (1 - face.hurt) * Math.max(motion.gasp || 0, call * .68, wind ? wind * (.93 + .07 * Math.sin(23 * dive.time)) : 0);
+      const remaining = 1 - face.hurt - face.shout;
       face.laugh = remaining * laugh;
-      face.grin = (remaining - face.laugh) * Math.max(run, attack);
+      face.grin = (remaining - face.laugh) * Math.max(run, attack, motion.grin || 0);
       face.relief = (remaining - face.laugh - face.grin) * release;
-      face.intent = (1 - effort) * Math.max(focus * .54, attack, push * .52);
+      face.intent = (1 - effort) * Math.max(focus * .54, attack, push * .52, motion.intent || 0);
       express(face);
     } else actor.blink.value = Math.max(close, focus * fit.focus, flinch * .74, wince, squeezed);
     const gaze = actor.gaze.value, weight = 1 - Math.exp(-32 * dt);

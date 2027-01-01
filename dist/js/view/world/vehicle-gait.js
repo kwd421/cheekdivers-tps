@@ -203,16 +203,79 @@ export function rigGait(group, spec, clips, nodes) {
   return {
     restSeat: rest ? rest.toArray() : null,
     mixer, steps, palm, passes,
+    walker: spec.walker && rigWalker(mixer, spec.walker, clips, nodes, steps),
     feet: palm && [nodes.get("Ankle_R"),nodes.get("Ankle_L")],
     saddle: spec.saddle && { morph: spec.saddle.morph, nodes: spec.saddle.nodes.map((n) => nodes.get(n)).filter(Boolean), on: null },
     socket,
   };
 }
 
+// A suit shares its foot phase through the arm raise. Recoil is additive
+// over both the planted firing stance and the two moving firing stances.
+function rigWalker(mixer, spec, clips, nodes, steps) {
+  const find = name => THREE.AnimationClip.findByName(clips, name);
+  const actions = {};
+  for (const name of ["Side","Draw","March","Traverse", ...spec.gestures.map(g => g.clip)]) {
+    const action = actions[name] = mixer.clipAction(find(name)).setLoop(THREE.LoopOnce,1);
+    action.paused = action.clampWhenFinished = true;
+  }
+  steps[1].action.paused = true;
+  const kick = mixer.clipAction(THREE.AnimationUtils.makeClipAdditive(find("Kick").clone())).setLoop(THREE.LoopOnce,1);
+  const pivot = nodes.get("Breech");
+  return { actions, kick, pivot, rest:pivot.quaternion.clone(), aim:new THREE.Quaternion(),
+    angles:new THREE.Euler(0,0,0,"YXZ"), phase:0, across:0 };
+}
+
+function poseWalker(rig, speed, spin, dt, tread) {
+  const { walker:w, steps, mixer, feet } = rig.legs;
+  const { actions:a } = w, v = rig.group.userData.vehicleState;
+  const pose = v?.displayPose ?? v, draw = v?.draw || 0;
+  const gesture = a[v?.gesture], t = v?.gestureTime ?? 0;
+  if (w.gesture && w.gesture !== gesture) w.gesture.stop();
+  w.gesture = gesture;
+  const amount = gesture ? THREE.MathUtils.smoothstep(Math.min(t, gesture.getClip().duration-t), 0, .12) : 0;
+  if (gesture) {
+    gesture.play().setEffectiveWeight(amount);
+    gesture.time = t;
+  }
+  w.across += (-(rig.last?.across || 0)/Math.max(dt,.0001)-w.across)*Math.min(1,dt*8);
+  const move = Math.hypot(speed,w.across), pace = Math.max(move,spin);
+  const lateral = Math.min(1, w.across*w.across / Math.max(.01,pace*pace));
+  const moving = THREE.MathUtils.smoothstep(pace, .08, .95);
+  const stride = steps[1].stride + (rig.spec.walker.sideStride-steps[1].stride)*lateral;
+  const backwards = spin < move && (lateral > .5 ? w.across < 0 : speed < 0);
+  const previous = w.phase, next = previous + (backwards ? -1 : 1)*dt*pace/stride;
+  w.phase = next - Math.floor(next);
+  const from = (1-amount)*(1-THREE.MathUtils.smoothstep(draw,0,.24));
+  const to = (1-amount)*THREE.MathUtils.smoothstep(draw,.72,1)*moving;
+  steps[0].action.setEffectiveWeight(from*(1-moving));
+  steps[1].action.setEffectiveWeight(from*moving*(1-lateral));
+  a.Side.play().setEffectiveWeight(from*moving*lateral);
+  a.March.play().setEffectiveWeight(to*(1-lateral));
+  a.Traverse.play().setEffectiveWeight(to*lateral);
+  steps[1].action.time = a.Side.time = a.March.time = a.Traverse.time = w.phase*steps[1].clip.duration;
+  a.Draw.play().setEffectiveWeight(Math.max(0,1-amount-from-to));
+  a.Draw.time = draw*a.Draw.getClip().duration;
+  mixer.update(dt);
+  w.rest.copy(w.pivot.quaternion);
+  if (draw > .54) {
+    const arc = rig.spec.sentry.arc;
+    w.angles.x = -THREE.MathUtils.degToRad(pose.aimElevation || 0);
+    w.angles.y = THREE.MathUtils.clamp(pose.aimYaw || 0,-arc,arc);
+    w.aim.setFromEuler(w.angles);
+    w.pivot.quaternion.copy(w.pivot.parent.quaternion).invert().multiply(w.aim)
+      .slerp(w.rest,1-THREE.MathUtils.smoothstep(draw,.54,1));
+  }
+  const plant = Math.floor(next*2-.56);
+  if (tread && moving*(1-amount) > .4 && Math.floor(previous*2-.56) !== plant)
+    tread(feet[(backwards ? plant+1 : plant)&1]);
+}
+
 // Once a frame: speed m/s along its nose (signed); ridden: someone on it;
 // spin m/s its feet go turning it (turning on the spot it steps too).
 export function poseGait(rig, speed, ridden, dt, spin = 0, tread) {
-  const { mixer, steps, saddle, passes } = rig.legs;
+  const { mixer, steps, saddle, passes, walker } = rig.legs;
+  if (walker) walker.pivot.quaternion.copy(walker.rest);
   const transfer = passes && rig.group.userData.vehicleState?.transfer;
   if (passes) {
     const cue = transfer ? passes[transfer > 0 ? 0 : 1] : null;
@@ -220,6 +283,11 @@ export function poseGait(rig, speed, ridden, dt, spin = 0, tread) {
       if (rig.legs.cue) {
         rig.legs.cue.stop();
         steps[0].action.setEffectiveWeight(1);
+      }
+      if (cue && walker) {
+        for (const action of Object.values(walker.actions)) action.stop();
+        walker.kick.stop();
+        walker.phase = walker.across = 0;
       }
       cue?.play();
       rig.legs.cue = cue;
@@ -231,6 +299,7 @@ export function poseGait(rig, speed, ridden, dt, spin = 0, tread) {
       return;
     }
   }
+  if (walker) return poseWalker(rig, speed, spin, dt, tread);
   if (mixer) {
     const pace = Math.max(Math.abs(speed), spin), current = steps.reduce((on, step) => ((step.from ?? 0) <= pace ? step : on), steps[0]);
     for (const step of steps) {

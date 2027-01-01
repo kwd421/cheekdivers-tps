@@ -30,7 +30,9 @@ export function applyWeaponEvent(combat, record) {
     // is neither a combat resource nor its collider in world.dynamic.
     case "weapon.sentryShot": {
       const { world } = combat.ai;
-      const model = world.vehicleViews?.get(world.vehicles[a])?.userData.rig?.sentry;
+      const rig = world.vehicleViews?.get(world.vehicles[a])?.userData.rig;
+      const model = rig?.sentry;
+      rig?.legs?.walker?.kick.reset().play();
       model?.loadRound?.(b);
       model?.feed?.();
       view.ejectFrom(model?.eject, model?.ejectDir, b);

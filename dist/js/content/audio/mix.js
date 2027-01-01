@@ -4,7 +4,10 @@ export const WARNING = { rank: 3, focus: true, world: .53, bed: .35, hold: .145,
 export const SPEECH = { rank: 2, focus: true, world: .71, bed: .51, hold: .25, threshold: .026 };
 export const CONTACT = { rank: 2 };
 export const IMPACT = { bed: .54, hold: .13, threshold: .095 };
+// Keep the three continuous beds through a volley. A bird call may yield.
+// Direct feedback, contact, speech and warnings all outrank these beds.
 export const AMBIENCE = { rank: -1 };
+export const FIELD_BED = { rank: .5 };
 
 // Relative levels for the same calibrated recordings on any audio backend.
 // Canopy and water are coverage fractions, interior is a shelter flag.

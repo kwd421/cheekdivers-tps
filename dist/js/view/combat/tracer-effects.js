@@ -134,12 +134,14 @@ export class TracerEffects {
     const rules = projectile.shot.rules;
     const shell = effect.shell = this.shells?.[rules.projectileLook] ?? null;
     if (effect.body) effect.body.visible = false;
-    const kind = shell ? rules.projectileLook : AMMO_RULES[rules.ammoKind]?.candy;
+    const sweet = sweets[rules.projectileLook];
+    const kind = shell || sweet ? rules.projectileLook : AMMO_RULES[rules.ammoKind]?.candy;
     effect.body = effect.bodies?.[kind] ?? null;
     effect.line.material.visible = !shell;
     effect.line.userData.streak = this.size.tracer?.profiles?.[rules.projectileLook];
     if (effect.body) effect.body.visible = true;
-    if (!shell) effect.line.material.color.setHex(AMMO_RULES[rules.ammoKind]?.tracer ?? TRACER_RED);
+    effect.bodyScale = sweet?.size ?? (effect.line.userData.streak ? .158 : .105);
+    if (!shell) effect.line.material.color.setHex(sweet?.tracer ?? AMMO_RULES[rules.ammoKind]?.tracer ?? TRACER_RED);
     projectile.visual = effect;
     // Exact rounds already originate at the physical socket. A later
     // rendered pose (or recoil) must never bend their first segment.
@@ -203,7 +205,7 @@ export class TracerEffects {
     if (effect.body && line.visible) {
       // Invert the streak's nonuniform stretch. Only the tail should
       // lengthen with speed. Keep the far edge of the sweet on the hit.
-      const size = effect.line.userData.streak ? .158 : .105;
+      const size = effect.bodyScale;
       effect.body.matrix.makeScale(size/width, size/line.scale.y, size/width)
         .multiply(forward.makeRotationZ(travelled*.41))
         .setPosition(0,.5-.5*size/line.scale.y,0);

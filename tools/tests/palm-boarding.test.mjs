@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WorkerViewState } from "../../dist/js/rules/simulation/worker-state.js";
 import { vehicleEntryPoint } from "../../dist/js/rules/game/vehicle-drive.js";
-import { dt, raid } from "./lib/field-raid.mjs";
+import { aimAt, dt, raid } from "./lib/field-raid.mjs";
 
 // A call, a race to the hand, a moving chassis and a release. A spectator
 // must be able to follow the rider even outside the occupied-seat interval.
@@ -61,4 +61,46 @@ test("losing the mount during a lift or inside the cabin never traps the rider",
     step(4);
     assert.ok(v.broken && !player.vehicle && !player.mounting && !v.boardingPlayer && !runtime.driving);
   }
+});
+
+test("the pilot strafes, turns to the camera and fires the same magazine that spectators see", async t => {
+  const { v, guest, step, winner:{ combat, input }, slot } = await palm(t);
+  step(180);
+  input.camera = { yaw:v.yaw-Math.PI, elevation:0 };
+  const x = v.x;
+  input.keys.add("KeyD");
+  step(52);
+  assert.ok(v.x-x > 2.2 && Math.cos(v.yaw) < -.99);
+  input.keys.clear();
+  step(18);
+  input.pressed.add("emoteBird");
+  step(83);
+  assert.equal(guest.fill().world.vehicles[slot].gesture,"Bird");
+  assert.ok(Math.cos(v.yaw) > .98);
+  aimAt(input,v.x,v.y+1.45,v.z-48);
+  input.buttons.add(0);
+  step(2);
+  input.buttons.clear();
+  step(19);
+  assert.equal(v.gesture,"");
+  assert.equal(v.shellsLeft,300);
+  step(48);
+  assert.equal(v.shellsLeft,299);
+  input.keys.add("KeyW");
+  step(51);
+  const speed = v.speed;
+  assert.ok(speed > 4);
+  input.buttons.add(0);
+  step(64);
+  assert.ok(Math.abs(v.speed/speed-.8) < .04);
+  const remote = guest.fill().world.vehicles[slot];
+  assert.equal(remote.draw,1);
+  assert.equal(remote.shellsLeft, v.shellsLeft);
+  assert.equal(v.shellsLeft,294);
+  input.keys.clear();
+  step(72);
+  assert.equal(v.shellsLeft,284);
+  step(2112);
+  assert.equal(v.shellsLeft,0);
+  assert.ok(!v.broken && v.occupied && !v.draw);
 });

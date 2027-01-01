@@ -211,6 +211,34 @@ export function createChibiActions(kind, copy, pose, f, arms) {
     }
     f.stretch = Math.max(.8,Math.min(1.16,row[12]));
   }
+  // Apply the same rotation as the seat *after* planted feet and grip IK.
+  // Transform the pelvis only, keeping the simulation and camera upright.
+  function tipSeat(grip) {
+    // Empty hands gather against the knees, then fly out on landing.
+    if (grip.flat) bend(head,0,-.359*grip.flat-.179*grip.up);
+    if (grip.free) bend(tail,2,.88*grip.free);
+    if (grip.free) for (let i=0; i<2; i++) {
+      const {k,side} = LIMBS[i], arm = kind.chains[side];
+      if (!arm) continue;
+      const open = grip.free*(1-grip.curl);
+      bend(shoulders[i],2,k*open*.245);
+      bend(locks[i],2,k*grip.free*1.15);
+      ops.modelPosition(pose,arm.end,a,3);
+      ops.modelPosition(pose,arm.upper,a,0);
+      a[0] += span[i]*k*(.928-.56*grip.curl)*grip.free;
+      a[1] -= span[i]*(.16+.359*grip.curl-.281*grip.flail);
+      a[2] += span[i]*(-.161+.638*grip.curl+.511*(1-grip.flat)+(.64+.14*k)*grip.flail);
+      for (let j=0;j<3;j++) a[j] = a[j+3]+(a[j]-a[j+3])*grip.free;
+      a[3] = k*.51; a[4] = -.86; a[5] = -.36;
+      ik.reach(pose,arm,a,0);
+    }
+    ops.modelPosition(pose,hip/3,a,0);
+    const y = a[1]*scale, z = a[2]*scale;
+    // Leave room for the bundle of hair or tails behind the shoulders.
+    pose.p[hip+1] += (grip.dy - (copy.look.backInset || 0)*grip.flat*(1-.85*grip.up) + (grip.c-1)*y + grip.s*z)/scale;
+    pose.p[hip+2] += (grip.dz + (grip.c-1)*z - grip.s*y)/scale;
+    bend(hip/3,0,-grip.tip);
+  }
   function operate(grip, parcel) {
     if (grip.angling) {
       // Keep the hips on the canvas while the legs kick and the spine
@@ -309,5 +337,5 @@ export function createChibiActions(kind, copy, pose, f, arms) {
     bend(spine,0,lean);
     bend(neck,0,.28*pitch - lean - .59*back);
   }
-  return { body, hands, tumble, onPalm, operate, ride, signal() { if (gesture && f.free) hands(gesture,null,f.free); } };
+  return { body, hands, tumble, onPalm, operate, tipSeat, ride, signal() { if (gesture && f.free) hands(gesture,null,f.free); } };
 }

@@ -1,11 +1,11 @@
 import { partsSignature } from "./weapon-mods.js";
-import { canUsePersonalGun, occupiedSeat } from "../game/vehicle-drive.js";
+import { canUsePersonalGun, mountedGunSeat } from "../game/vehicle-drive.js";
 const ROLL_RETURN = 10, RECOIL_DEAD_ZONE = 0.3;
 export function updateAimInput(dt, cameraController = null) {
     const { player, input } = this.combat;
     const active = canUsePersonalGun(player) ? this.combat.active : null;
     // A mounted trigger keeps its own kick across shots, with the handheld gun stowed.
-    const mounted = occupiedSeat(player)?.role === "gunner";
+    const mounted = mountedGunSeat(player);
     const identity = active ? active.instance.id + ":" + partsSignature(active.instance) : mounted ? "gunner" : null;
     if (this.activeIdentity !== identity) {
       this.activeIdentity = identity;

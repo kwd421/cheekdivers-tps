@@ -1,3 +1,4 @@
+import { CALLS } from "../../dist/js/content/calls.js";
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { at, patrolWaves, raid, types } from './lib/field-raid.mjs';
@@ -363,6 +364,19 @@ test("a hand grenade clears the open sash, keeps its fuse, and bursts inside a r
   assert.ok(collapses[0].pressure>0 && Math.abs(collapses[0].u+2.58)<.05 && collapses[0].height<1.4,"a blast carries its pressure onto the break event");
   assert.ok(!bursts.includes("wreck"));
   assert.ok(r.disabled && sim.query.canStand(r.x,r.z,.5));
+});
+
+test("one orbital strike reaches both buildings regardless of cover order, but stops doing damage at 30 m", async t => {
+  const colliders=[23,37,13].map((z,i)=>({
+    kind:"wall",x:0,z,w:8,d:4,height:4,
+    breakable:{id:"bay-"+i,by:"blast",hp:650,collapse:"building"}
+  }));
+  const sim=await raid(t,{id:"shoulder-random",colliders});
+  const bays=sim.combat.cover.breakables.filter(b=>b.breakable?.id?.startsWith("bay-"));
+  const frame=sim.step(dt,undefined,[],()=>sim.combat.grenades.explode({x:0,y:1,z:5},CALLS.orbital118.blasts.blast));
+  assert.equal(bays.length,3);
+  assert.equal(types(frame,"cover.hide").length,2);
+  for (const b of bays) assert.equal(b.hp<=0,b.z<37);
 });
 
 test("a second explosive through the window drops the first grenade with the sill", async t => {

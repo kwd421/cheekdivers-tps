@@ -2,8 +2,7 @@ import { sphereDistance } from "../../engine/areas.js";
 import { ballisticPassThrough } from "../../engine/lib/geometry/ballistic-pass.js";
 import { circleContact } from "../../engine/lib/geometry/rotated-rect.js";
 import { intersectVolumeSegmentT } from "../../engine/lib/geometry/volume-query.js";
-import { vehicleSeatPoint } from "../../rules/game/vehicle-drive.js";
-import { angleDelta, lerp, smooth, smoothDamp } from "../../engine/lib/math/scalar.js";
+import { angleDelta, lerp, smooth } from "../../engine/lib/math/scalar.js";
 import { settings } from "../../rules/settings/settings.js";
 import { actorFrame } from "./actor-snapshot.js";
 
@@ -99,78 +98,6 @@ export function frameFall(rig, player, dt) {
     rig.yaw = f.yaw;
     rig.pitch = f.pitch + (rig.n.fall.pitch * DEG - f.pitch) * f.mix;
   }
-}
-
-// The seat on the drawn vehicle. A gunner orbits the gun but the camera
-// follows the trunnion so slewing does not swing the lens a second time.
-export function seatAnchor(vehicle, seat, out) {
-  return seat ? vehicleSeatPoint(vehicle, seat.role === "gunner" ? vehicle.spec.sentry : seat, out) : vehicle;
-}
-
-// Follow the road over a quarter body length. Only suspension travel
-// and steep drops (over 1 in 2) should lag behind the displayed chassis.
-export function roadRise(ride, v) {
-  if (ride.mix < 1 || ride.passenger) return 0;
-  const travel = Math.hypot(v.x - ride.x, v.z - ride.z);
-  if (travel < .00001) return 0;
-  const grade = Math.max(-.5, Math.min(.5, (v.y - ride.y) / travel));
-  ride.grade += (grade - ride.grade) * (1 - Math.exp(-4 * travel / v.spec.d));
-  return ride.grade * travel;
-}
-
-// Follow changes of course, never an idle timer. A glance stays where
-// the driver left it. The shoulder key explicitly asks to face the road.
-export function frameDriver(rig, v, dt, camera, previous) {
-  const r = rig.n.vehicle, spec = v.spec, length = spec.d, ride = rig.riding;
-  smoothDamp(rig.rideSpeed, Math.min(1, Math.abs(v.speed) / spec.speed), r.speedEase, dt);
-  // Solve the rear bumper's screen width and the camera tilt together.
-  const wide = Math.tan(((settings.general.tpsFov ?? rig.n.fov) + r.fov) * Math.PI / 360) * (camera?.aspect || 16 / 9);
-  // Open the lens early, before top speed.
-  const speed = settings.general.motionSicknessRelief ? 0 : rig.rideSpeed.value;
-  const fast = speed * (2 - speed);
-  if (ride.spec !== spec || ride.wide !== wide) {
-    const up = Math.max(r.minUp, r.up * length, spec.cameraHeight || 0), depth = spec.w / (2 * r.fill * wide);
-    let back = length / 2 + depth;
-    for (let i = 0; i < 3; i++) {
-      const tilt = Math.atan2(up - spec.height * r.look, back);
-      back = length / 2 + (depth - (up - spec.height / 2) * Math.sin(tilt)) / Math.cos(tilt);
-    }
-    back = Math.max(r.minBack, back);
-    ride.back = Math.hypot(back, up);
-    ride.pitch = Math.atan2(up - spec.height * r.look, back);
-    ride.spec = spec; ride.wide = wide;
-  }
-  ride.want = ride.back * (1 + r.speedBack * fast);
-  ride.fov = r.fov + r.speedFov * fast;
-  // The final camera pass advances the anchor. Take the course from the driver samples.
-  const dx = v.x - ride.courseX, dz = v.z - ride.courseZ;
-  ride.courseX = v.x; ride.courseZ = v.z;
-  if (previous < 1 || v.speed < 2 || ride.align) ride.slip = 0;
-  else if (dx * dx + dz * dz > .0001) {
-    const slip = angleDelta(v.yaw, Math.atan2(dx, dz));
-    ride.slip = Math.max(-.32, Math.min(.32, slip * .58)) * smooth(.08, .27, Math.abs(slip)) * smooth(2, 4, v.speed);
-  }
-  const heading = v.yaw + (ride.slip || 0);
-  const turn = angleDelta(ride.yaw, heading), ahead = angleDelta(rig.yaw, heading + Math.PI);
-  ride.yaw = heading;
-  if (rig.looking) ride.align = ride.tilt = false;
-  if (dt <= 0) return;
-  const follow = !rig.looking && v.speed > .5 && Math.abs(ahead) < r.trackAngle * DEG;
-  const k = 1 - Math.exp(-dt / r.turnLag);
-  ride.lag = ride.align ? ahead : follow ? ride.lag + turn : 0;
-  rig.yaw += ride.lag * k;
-  ride.lag *= 1 - k;
-  const bend = follow ? Math.max(-1, Math.min(1, -ride.lag * 5)) * Math.min(1, v.speed / 6) : 0;
-  smoothDamp(rig.bend, bend * r.lookAhead, r.turnEase, dt);
-  const slope = Math.min(r.slope * DEG, Math.max(-r.slope * DEG, (v.pitch || 0) * .55));
-  // Separate short suspension pitches from the longer change of slope.
-  ride.roadPitch += (slope - ride.roadPitch) * (1 - Math.exp(-dt / r.follow));
-  const tilt = (ride.roadPitch - ride.slope) * k;
-  ride.slope += tilt;
-  if (ride.tilt && previous < 1) rig.pitch += (ride.pitch - rig.pitch) * (ride.mix - previous) / (1 - previous);
-  else if (ride.align) rig.pitch += (ride.pitch + ride.slope - rig.pitch) * k;
-  else if (follow) rig.pitch += tilt;
-  if (ride.align && Math.abs(ahead) < .002 && Math.abs(ride.pitch + ride.slope - rig.pitch) < .002) ride.align = false;
 }
 
 // Ease from the last clear hand position, even through a seat change.

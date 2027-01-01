@@ -281,6 +281,10 @@ test("occlusion-prepared rounds fill every slot without new live batches in flig
   for (const {mesh} of live.batches) {
     const key=Object.keys(effects.effects[0].bodies).find(k=>effects.effects[0].bodies[k].geometry===mesh.geometry.userData.shellOf);
     prepared.add(key);
+    if (key==="apple") {
+      assert.ok(mesh.material.vertexColors && mesh.geometry.hasAttribute("color"), "keep the fruit skin in the live batch");
+      continue;
+    }
     if (key==="candy" || key==="star") {
       assert.ok(mesh.material.map, "the lit sugar coat must keep its UV artwork");
       continue;
@@ -290,11 +294,11 @@ test("occlusion-prepared rounds fill every slot without new live batches in flig
     assert.equal(shader.uniforms.shellBurn,effects.burn);
     assert.ok(shader.vertexShader.includes("transformed.y *= shellBurn"));
   }
-  assert.deepEqual(prepared,new Set(["candy","star","stubCrayon","cannaShell"]));
+  assert.deepEqual(prepared,new Set(["candy","star","apple","stubCrayon","cannaShell"]));
   live.end();
   live.reserve = () => assert.fail("a shell batch was missing or too small after warmup");
   const slots = effects.effects.length;
-  for (const [count, key] of [[2,"stubCrayon"],[slots,"stubCrayon"],[slots,"cannaShell"],[slots,"mixed"],[slots,"candy"],[slots,"star"]]) {
+  for (const [count, key] of [[2,"stubCrayon"],[slots,"stubCrayon"],[slots,"cannaShell"],[slots,"mixed"],[slots,"apple"],[slots,"candy"],[slots,"star"]]) {
     for (let i=0; i<count; i++) {
       const projectileLook = key==="mixed" ? (i%2 ? "stubCrayon" : "cannaShell") : key;
       const rules=key==="star" ? {ammoKind:"ammoRifleAP"} : key==="candy" ? {ammoKind:"ammoRifle"} : {projectileLook};

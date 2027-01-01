@@ -288,8 +288,9 @@ export function createChibiFooting(kind, copy, pose) {
       goal[2] += (driving ? .29 : inside ? -.8 * rider.z : (rider.gun ? .033 : .055) * side) / scale;
       if (rider.angling) {
         const t = rider.seated;
-        goal[1] += (rider.hop + (.039+Math.max(0,side*rider.kick))*t)/scale;
-        goal[2] += (.257-goal[2]*scale+side*rider.kick)*t/scale;
+        goal[0] += (.091*rider.flat+.174*rider.up)*side/scale;
+        goal[1] += (rider.hop + (.039+.163*rider.curl+.378*rider.up+Math.max(0,side*rider.kick))*t)/scale;
+        goal[2] += (.257-.283*rider.flat+.451*rider.up-goal[2]*scale+side*rider.kick)*t/scale;
       }
       if (deck) {
         vApplyQuat(goal, 0, w, 12);

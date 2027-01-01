@@ -127,7 +127,7 @@ export function rigVehicle(group, spec, clips = []) {
   for (const w of wheels) w.node.rotation.order = "YXZ";
   const body = nodes.get(spec.body) || null;
   // Include the mounted weapon in this vehicle's prewarmed set of finishes.
-  const sentry = spec.sentry ? supportDeployableModel(spec.sentry.look, spec.sentry) : null;
+  const sentry = spec.sentry?.look ? supportDeployableModel(spec.sentry.look, spec.sentry) : null;
   if (sentry) {
     sentry.position.set(spec.sentry.at[0], spec.sentry.floor, spec.sentry.at[2]);
     (body ?? group).add(sentry);

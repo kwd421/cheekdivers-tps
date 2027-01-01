@@ -114,7 +114,16 @@ test("the moving door and actual sheets enter Jolt, impacts shake and dust the f
   assert.ok(dust.length>1 && dust.slice(1).every(([p,n])=>p.y===floor(p.x) && n>0));
   assert.ok(kicks.every(([at,power])=>power>0 && sounds.some(([s,p])=>(s==="plant:land"||s==="plant:settle")&&at.equals(p))));
   assert.ok(f.finished && f.panels.every(p=>!p.handle && f.batch.getVisibleAt(p.index)));
-  assert.equal(view.falling.size+stage.falling.size,0);
+  assert.equal(stage.falling.size,0);
+  const index=f.panels[0].index, matrix=new THREE.Matrix4();
+  f.batch.getMatrixAt(index,matrix);
+  const settling=matrix.elements[13];
+  view.animate(.8);
+  f.batch.getMatrixAt(index,matrix);
+  assert.ok(matrix.elements[13]<settling && f.batch.getVisibleAt(index));
+  for(let i=0;i<90;i++) view.animate(1/60);
+  assert.ok(f.panels.every(p=>!f.batch.getVisibleAt(p.index)));
+  assert.equal(view.falling.size,0);
   assert.equal(scene.children.length,count);
   assert.equal(model.children.length,before);
   assert.ok(base.visible && base.matrix.equals(new THREE.Matrix4()));
@@ -214,7 +223,7 @@ test("tall platforms and the checkpoint lose their frame, keeping a static base"
     assert.ok(f.panels.length>=5);
     view.hide(record,-1,false,{u:-1.55,v:1.8,height:1.35,pressure:11});
   }
-  for(let i=0;i<480&&view.falling.size;i++){
+  for(let i=0;i<640&&view.falling.size;i++){
     stage.fixedUpdate(1/60);
     if(i%5===0)view.animate(5/60);
   }
@@ -298,12 +307,16 @@ test("a broken load uses its own fittings through impact and in its single resti
     }
     model.advanceFall(.19);
     for(const m of flying) assert.equal(m.parent.scale.y,1,kind+" crushed in midair");
-    assert.equal(model.advanceFall(1.4),false);
+    assert.equal(model.advanceFall(1.4),true);
     const bed=draws();
     assert.equal(bed.length,1,kind);
     assert.equal(size(bed),intact.count);
     if(kind==="skid") assert.ok(new THREE.Vector3(0,1,0).applyQuaternion(bed[0].getWorldQuaternion(new THREE.Quaternion()))
       .distanceTo(new THREE.Vector3(-.07,1,.09).normalize())<1e-6);
+    assert.equal(model.advanceFall(5),true);
+    assert.ok(bed[0].position.y<0);
+    assert.equal(model.advanceFall(3.5),false);
+    assert.equal(draws().length,0);
   }
 });
 

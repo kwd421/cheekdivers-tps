@@ -231,7 +231,7 @@ export function createChibiAppearance({ root, animator, context, options }, look
       space.inv.copy(wrapper.matrixWorld).invert();
       if (dancing) {
         motion = copyPoseMotion(animated, motion);
-        motion.joy = chibi.emote(phase, dancing.slot);
+        motion.joy = chibi.emote(phase, dancing.slot, motion);
       } else idle = chibi.compute(phase, motion, heldWeapon, offhand, now);
     }
     const key = (motion.clip && clipSet.get(motion.clip)) || false, upper = key && Boolean(motion.clipUpper);

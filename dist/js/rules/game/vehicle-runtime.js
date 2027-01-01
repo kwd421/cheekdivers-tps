@@ -52,9 +52,15 @@ export const vehicleRuntimeMethods = {
     stepStamina(player, dt, false, player.loadWeight, player.carryLimit);
     const command = readMoveCommand(input);
     command.handbrake = input.isDown("Space");
-    const horn = input.isDown("KeyT") && !v.broken;
+    const horn = !v.spec.walker && input.isDown("KeyT") && !v.broken;
+    if (v.spec.walker) {
+      command.yaw = input.camera?.yaw;
+      command.firing = input.buttons.has(0) || input.buttons.has(2);
+      if (command.x || command.z || command.firing) this.combat.emoteAt = null;
+      if (this.combat.emoteAt != null) command.face = this.combat.emoteYaw;
+    }
     for (const code of SEATED_KEYS) input.consume(code);
-    input.cancelButtons?.();
+    if (!v.spec.walker) input.cancelButtons?.();
     const moved = driveVehicle(v, command, dt);
     if (horn !== v.horn) v.events.push(horn ? "hornOn" : "hornOff");
     v.horn = horn;
@@ -103,7 +109,7 @@ export const vehicleRuntimeMethods = {
     const blocked = aimingIntoCab(player);
     if (seat !== this.promptSeat || blocked !== this.promptBlocked) {
       this.promptSeat = seat; this.promptBlocked = blocked;
-      const fire = blocked ? " · 창밖을 향해 조준" : seat.role === "gunner" ? " · 우클릭 조준 · 좌클릭 포탑 사격" : personalGunSeat(player) ? " · 좌클릭 개인화기 사격" : "";
+      const fire = v.spec.walker ? " · 좌클릭 사격 · 우클릭 조준" : blocked ? " · 창밖을 향해 조준" : seat.role === "gunner" ? " · 우클릭 조준 · 좌클릭 포탑 사격" : personalGunSeat(player) ? " · 좌클릭 개인화기 사격" : "";
       this.seatHint = `${seatName(v, player.vehicleSeat)}${fire} · {interact} 하차`;
     }
     return this.seatHint;

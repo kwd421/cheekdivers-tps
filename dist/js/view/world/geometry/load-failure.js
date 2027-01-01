@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mesh } from "../../../engine/world/geometry/primitives.js";
+import { rubbleLifetime } from "./frame-failure.js";
 import { WreckPart } from "../wreck-part.js";
 
 export function unstrap(g,first,motion) {
@@ -35,6 +36,7 @@ function prepare(parts,actions,pad) {
     return {centre,scale,at:[x,y,z],rotation:rot,flight,turns,reboundTilt:.031};
   });
   const rest=mergeGeometries(debris);
+  rest.computeBoundingBox();
   rest.userData.shared=true;
   return {plans,rest};
 }
@@ -86,18 +88,23 @@ export function spillLoad(root,{whole,parts},actions,{kind,w,d,rotation=0},floor
     }
     age+=dt;
     whole.visible=false;
-    bed.visible=age>=duration;
+    if(age>=duration) {
+      if(!bed.visible) for(const part of joints) part.node.visible=false;
+      bed.visible=age<rubbleLifetime;
+      bed.position.y=-(batch.rest.boundingBox.max.y+.2)*THREE.MathUtils.smoothstep(age,3,rubbleLifetime);
+      bed.updateMatrix();
+      return bed.visible;
+    }
     for(let i=0;i<joints.length;i++){
       const part=joints[i], {scale}=batch.plans[i];
-      part.node.visible=!bed.visible;
-      if(bed.visible) continue;
+      part.node.visible=true;
       // Hold the silhouette in flight. Buckle during the last part of
       // the descent as the lower edge reaches the apron.
       const u=Math.min(1,Math.max(0,(age/part.flight-.729)/.271)), bend=u*u*(3-2*u);
       part.node.scale.set(1,1,1).lerp(scale,bend);
       part.pose(age,root,null);
     }
-    return !bed.visible;
+    return true;
   };
   return root;
 }

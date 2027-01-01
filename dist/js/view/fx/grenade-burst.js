@@ -15,6 +15,7 @@ import { cloudField } from "../../engine/render/cloud-field.js";
 // the cream, crumb, crust and chocolate in the icon.
 const SIZE = 64;
 function sprite(paint) {
+  if (!globalThis.document) return null;
   const c = document.createElement("canvas");
   c.width = c.height = SIZE;
   const ctx = c.getContext("2d");
@@ -110,10 +111,11 @@ const LANDING = ["landing", CORE + GUST, { ...ONE, texture: drift, blend: "alpha
 const SLAM_DUST = ["slamDust", 2 * CLODS, { ...ONE, texture: drift, blend: "alpha", soften: .49, cone: .1, speed: [7, 24], life: [.46, .94],
   size: [.77, 2.04], drag: 4.3, stretch: .064, sizeLife: [[0, .38], [.21, 1.17], [1, 1.71]], color: [1, 1, 1, .67],
   colorLife: { c: [[0, DIRT], [.2, SAND], [.73, LIGHT_SAND]], a: [[0, 1], [.23, .9], [.55, .43], [1, 0]] } }];
-const SLAM_DEBRIS = ["slamDebris", CLODS, { ...ONE, mesh: new THREE.IcosahedronGeometry(.51).rotateZ(.34).scale(1.19, .56, .88),
+export const SOIL_CHIPS = { ...ONE, mesh: new THREE.IcosahedronGeometry(.51).rotateZ(.34).scale(1.19, .56, .88),
   texture: sprite(ctx => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, SIZE, SIZE); }),
   blend: "alpha", cone: .23, speed: [6, 16], life: [.56, 1.05], size: [.09, .29], drag: 1.55, gravity: 1.65, bounce: .34,
-  spin: [0, 6.3], spinRate: [9, 24], colorLife: { c: [[0, DIRT], [.7, SAND]], a: fade(.65) } }];
+  spin: [0, 6.3], spinRate: [9, 24], colorLife: { c: [[0, DIRT], [.7, SAND]], a: fade(.65) } };
+const SLAM_DEBRIS = ["slamDebris", CLODS, SOIL_CHIPS];
 // The reinforcement pod's scripted shot (`film`, ?reinforce-cam; the trailer's
 // frames 15-27: a dust blast that fills the picture, rock thrown out of it,
 // brown air for two or three seconds).

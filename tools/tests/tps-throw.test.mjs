@@ -137,12 +137,12 @@ test("one blast reaches all four players and nearby infantry without damaging or
     assert.deepEqual(sim.players.map(p => p.vitals.health), health);
     assert.equal(enemy.health, hp);
     assert.ok(enemy.forced?.dir.z > 0 && near.forced?.dir.x > 0 && far.forced?.dir.x < 0);
-    assert.ok(near.forced.seconds > far.forced.seconds && !near.downed && !edge.forced && !covered.forced);
+    assert.ok(near.forced.seconds > far.forced.seconds && !near.downed && !edge.forced && covered.forced?.dir.z < 0);
     assert.ok(!sim.events.records.some(e => e.type.startsWith("damage.")));
     for (let i = 0; i < 12; i++) sim.step(dt);
     assert.ok(near.position.x > r && far.position.x < -r * 7 / 6 && !near.forced && !far.forced);
     close(edge.position.z, r * 4 / 3, .001);
-    close(covered.position.z, -r * 7 / 6, .001);
+    close(covered.position.z, far.position.x, .001);
   }
 });
 

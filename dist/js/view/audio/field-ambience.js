@@ -1,7 +1,7 @@
 import { SpatialCandidates } from "../../engine/spatial-grid.js";
 import { FIELD_JOBS } from "../../content/campaign/field-jobs.js";
 import { CUE_SOUNDS, MACHINE_LOOPS } from "../../content/audio/cue-sounds.js";
-import { AMBIENCE, landscapeMix } from "../../content/audio/mix.js";
+import { AMBIENCE, FIELD_BED, landscapeMix } from "../../content/audio/mix.js";
 
 // One diffuse layer per habitat, one moving source for the nearby stretch
 // of river. Inspect the existing collision grid only after moving half a metre.
@@ -44,6 +44,7 @@ export class FieldAmbience {
     this.tree = { x: 0, y: 0, z: 0 };
     this.level = {};
     this.loops = {};
+    this.quietSince = {};
     this.next = 0;
     this.x = this.z = Infinity;
     this.call = null;
@@ -105,14 +106,22 @@ export class FieldAmbience {
     for (const name in this.level) {
       let loop = this.loops[name];
       const level = this.level[name];
-      if (level < .003 || !audio.ambientBus.gain.value) {
-        if (loop) { loop.stop(); this.loops[name] = null; }
+      const enabled = audio.ambientBus.gain.value > 0;
+      if (level < .003 || !enabled) {
+        if (loop) {
+          // The nearest tree/patch can cross the sampling radius many
+          // times on a trail. Fade first, resuming at the same phase.
+          this.quietSince[name] ??= now;
+          if (enabled && now - this.quietSince[name] < 1.25) loop.set(0, 1, .32);
+          else { loop.stop(); this.loops[name] = null; }
+        }
         continue;
       }
+      this.quietSince[name] = null;
       const at = name === "creek" ? this.bank : null;
       if (!loop?.playing)
         loop = this.loops[name] = audio.sfx.loop(audio, name,
-          { gain: .16, at, bus: audio.ambientBus, mix: AMBIENCE, fadeIn: 0, rolloff: .6 }, 0, audio.noiseRandom());
+          { gain: .16, at, bus: audio.ambientBus, mix: FIELD_BED, fadeIn: 0, rolloff: .6 }, 0, audio.noiseRandom());
       else if (at) loop.place(at);
       loop?.set(level / .16, 1, .29);
     }

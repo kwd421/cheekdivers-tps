@@ -79,17 +79,16 @@ test("close frag and airstrike impulses carry farther than their edges with unch
   }
 });
 
-test("walls block blast damage and stop a throw, armour and sheltered riders stay put", async t => {
+test("blast reaches through the wall, which still stops a thrown body and preserves rider protection", async t => {
   const wall = { x: -2, z: 0, w: .4, d: 8, angle: 0, minY: 0, maxY: 3, kind: "wall" };
-  const { sim, enemy } = await duel(t, "carrier", 2, 0, { colliders: [wall] });
+  const { sim, enemy } = await duel(t, "carrier", 2, 0, { colliders: [wall,{...wall,x:.72,w:.12}] });
   const blast = { radius: 5, damage: 5, tier: 6, falloff: false }, centre = { x: 1, y: 1, z: 0 };
-  sim.combat.grenades.explode({ ...centre, x: -3 }, blast);
-  assert.ok(!sim.player.downed && sim.player.vitals.health === 1000);
   sim.player.vitals.sheltered = true;
   sim.combat.grenades.explode(centre, blast);
   assert.ok(!sim.player.downed && !enemy.downed && enemy.health === 1595);
   sim.player.vitals.sheltered = false;
   sim.combat.grenades.explode(centre, blast);
+  assert.ok(sim.player.downed && sim.player.vitals.health === 995);
   for (let i = 0; i < 36; i++) sim.step(dt);
   assert.ok(sim.player.downed && sim.player.position.x < -1 && sim.player.position.x > -1.8);
 });

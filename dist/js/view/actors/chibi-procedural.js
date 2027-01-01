@@ -10,8 +10,9 @@ import { APOSTLE_LOOK } from "../../content/fx/reinforce-pod.js";
 const rad = Math.PI / 180;
 export const poseTrack = rows => trackSampler(new VectorKeyframeTrack("pose", rows.map(r => r[0]),
   rows.flatMap(r => r.slice(1)), InterpolateSmooth));
-const moves = gestures.map(({steps, wrists, count, palms, victory, lead, nod = .72}) =>
-  ({ counting: count && poseTrack(count), weightShift: poseTrack(steps), handPath: poseTrack(wrists), palms, victory, lead, leftGrip: lead && { R: lead }, nod }));
+const moves = gestures.map(({steps, wrists, count, palms, victory, lead, fingers, face, nod = .72}) =>
+  ({ counting: count && poseTrack(count), weightShift: poseTrack(steps), handPath: poseTrack(wrists), palms, victory, lead,
+    leftGrip: (lead || fingers) && { R: lead || fingers }, expression: face && poseTrack(face), nod }));
 
 // The chibi skins' procedural turns (chibi-pose.js), as named nodes in the
 // order the pose has always run them: each turns a bone about a model-space
@@ -56,9 +57,20 @@ export function createChibiProcedural(ops, rig, look, player = null) {
   // The feet are anchored to the stage. Moving the hips to the supporting
   // side therefore bends that knee, with the other boot free to kick.
   const ankle = new Float64Array(8), palm = new Float64Array(6);
-  function emote(pose, seconds, slot, kind, arms, goal, grasp) {
-    const { counting, weightShift, handPath, palms, victory, lead, leftGrip, nod } = moves[slot];
+  function emote(pose, seconds, slot, kind, arms, goal, grasp, motion) {
+    const { counting, weightShift, handPath, palms, victory, lead, leftGrip, expression, nod } = moves[slot];
     const frame = seconds*30, body = weightShift.evaluate(frame), hands = handPath.evaluate(frame);
+    if (motion && expression) {
+      const [eyes, wink, grin, intent, gasp, dizzy, pout] = expression.evaluate(frame);
+      motion.shut = ease(eyes,0,1);
+      motion.wink = Math.sign(wink)*ease(Math.abs(wink),0,1);
+      motion.grin = ease(grin,0,1);
+      motion.intent = ease(intent,0,1);
+      motion.gasp = ease(gasp,0,1);
+      motion.spiral = ease(dizzy,0,1);
+      motion.pout = ease(pout,0,1);
+      motion.spin = seconds*9;
+    }
     const count = counting?.evaluate(frame), show = count ? ease(count[5],0,1) : 0;
     const roll = body[2]*rad, yaw = body[3]*rad, pitch = body[4]*rad;
     const present = Math.min(1, Math.max(0, hands[8]));
@@ -129,7 +141,7 @@ export function createChibiProcedural(ops, rig, look, player = null) {
         arms.gesture(pose,i,palm,raised || present);
       }
     }
-    curl(pose,grasp,true,null,null,leftGrip,victory ? present : 0,sign,show ? count : null,show);
+    curl(pose,grasp,true,null,null,leftGrip,victory ? present : 0,lead ? sign : present,show ? count : null,show);
     return Math.min(1, Math.max(0,body[6]));
   }
   function body(pose, f) {

@@ -52,7 +52,14 @@ export const playerDeathMethods = {
 
   posePlayer() {
     const combat = this;
-    if (this.emoteAt != null) {
+    const mount = this.player.vehicle;
+    if (mount?.spec.walker) {
+      const age = this.emoteAt != null ? this.elapsed - this.emoteAt : Infinity;
+      if (mount.transfer || mount.pendingShot || mount.hold || age >= this.emote?.seconds)
+        this.emoteAt = null;
+      mount.gesture = this.emoteAt == null || age < 0 ? "" : this.emote.clip ?? "";
+      mount.gestureTime = mount.gesture ? age : 0;
+    } else if (this.emoteAt != null) {
       const p = this.player, age = this.elapsed - this.emoteAt;
       if (age < this.emote.seconds && !p.moving && !p.crouched && !p.rolling && !p.vehicle && !p.forced &&
           !p.inventoryOpen && !p.aiming && !p.downed && !this.facesAim && !this.drawRemaining &&

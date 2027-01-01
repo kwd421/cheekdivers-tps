@@ -410,9 +410,10 @@ export function createChibiPose(kind, copy) {
     if (control.oneHand) grasp[0]=0;
     procedural.curl(pose, grasp, true);
     arms.oppose(pose, grasp, true);
+    if (control.tip) actions.tipSeat(control);
   }
   // lying: the frame's state is lying with the gun up (prone): not on its feet, so no footing.
   return { get stretch() { return f.stretch; }, kind, pose, select, compute, fullBody, reachSide, footing, ride, grip, dive, onPalm: actions.onPalm, signal: actions.signal, replant: arms.replant, source,
-    emote: (seconds, slot) => procedural.emote(pose, seconds, slot, kind, arms, palm, grasp),
+    emote: (seconds, slot, motion) => procedural.emote(pose, seconds, slot, kind, arms, palm, grasp, motion),
     get walking() { return params.walk; }, get lying() { return params.prone; }, get endedReuses() { return endedReuses; } };
 }

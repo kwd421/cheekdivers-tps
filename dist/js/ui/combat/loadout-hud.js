@@ -140,7 +140,8 @@ export const loadoutHudMethods = {
     const v = player.vehicle || player.mounting;
     const seat = player.mounting ? v.spec.seats[0] : occupiedSeat(player);
     const hp = seat && (v.hullHp ?? Math.max(0, Math.ceil(vehicleHp(v))));
-    const speed = seat?.role === "driver" ? Math.round(v.speed * 3.6) : null;
+    const weapon = seat && v.spec.walker && v.spec.sentry;
+    const speed = weapon ? v.shellsLeft : seat?.role === "driver" ? Math.round(v.speed * 3.6) : null;
     if (seat === this.lastSeat && hp === this.lastHullHp && speed === this.lastSpeed) return;
     this.lastSeat = seat;
     this.lastHullHp = hp;
@@ -149,8 +150,9 @@ export const loadoutHudMethods = {
     el.hidden = hp == null;
     this.hud.classList.toggle("mounted", !el.hidden && !personalGunSeat(player));
     if (el.hidden) return;
+    el.classList.toggle("armed", !!weapon);
     const max = v.spec.hp;
-    setText(el.firstElementChild, speed == null ? (seat.role === "gunner" ? "포탑" : "차량") :
+    setText(el.firstElementChild, weapon ? `${weapon.label} ${speed} / ${weapon.ammo}` : speed == null ? (seat.role === "gunner" ? "포탑" : "차량") :
       `${speed < 0 ? "R " : ""}${Math.abs(speed)} km/h`);
     setText(el.lastElementChild, `내구도 ${hp} / ${max}`);
     el.classList.toggle("low", hp <= max * LOW);

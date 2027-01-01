@@ -133,15 +133,23 @@ test("armour stops mortar fragments but the squad, listener and witness remember
   }
 });
 
-test("cover blocks the blast report and stopped friendly fragments give no target or hit flash", async t => {
+test("an armored unit across a wall reports a blast to its group", async t => {
   const wall = { x: -1.5, z: 60, w: .6, d: 5, minY: 0, maxY: 5, kind: "wall" };
   const sim = await raid(t, { id: SHOULDER, colliders: [wall] });
+  const victim = sim.ai.spawn({ role: "guard", profile: unitRow("carrier"), group: "a", points: [[0, 60], [0, 62]] });
+  const mate = guard(sim, "a", 10, 60);
+  sim.combat.grenades.explode({ x: -3, y: 1, z: 60 }, CALLS.carrotMortar.cover.sentry.blast);
+  assert.equal(victim.state, "combat");
+  assert.equal(mate.threat.kind, "reported");
+});
+
+test("stopped friendly fragments give no target or hit flash", async t => {
+  const sim = await raid(t, { id: SHOULDER });
   const victim = sim.ai.spawn({ role: "guard", profile: unitRow("carrier"), group: "a", points: [[0, 60], [0, 62]] });
   const mate = guard(sim, "a", 10, 60), shooter = guard(sim, "b", 0, 80);
   const blast = CALLS.carrotMortar.cover.sentry.blast, centre = { x: 2, y: 1, z: 60 }, age = victim.hitAge;
   mate.face(-Math.PI / 2);
   victim.visibleToPlayer = true;
-  sim.combat.grenades.explode({ x: -3, y: 1, z: 60 }, blast);
   assert.equal(victim.state, "patrol");
   sim.combat.grenades.explode(centre, blast, { source: shooter });
   assert.equal(mate.threat.kind, "impact");

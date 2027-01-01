@@ -33,7 +33,7 @@ const acrossBack = (side, z, bone = "Chest", y = .728) => stowPlace([side * .058
   [[0, 1, 0], -side * .164], [[1, 0, 0], -.068],
 ], bone);
 const urosFace = RIG_FACES["uros/rig_fs"];
-const UROS = Object.freeze({ url: UROS_FILES.bin, name: "Uros", idleArmSplay: 1.08, armDrop: .84,
+const UROS = Object.freeze({ url: UROS_FILES.bin, name: "Uros", idleArmSplay: 1.08, armDrop: .84, backInset:.064,
   aim: urosFace.aim,
   stowPlaces: Object.freeze({ back: acrossBack(-1, -.14), back2: acrossBack(1, -.189) }),
   dress: Object.freeze({ rig: UROS_FILES.rig, bin: UROS_FILES.bin, textures: UROS_FILES.textures, skeleton: COMMON,
@@ -123,7 +123,7 @@ export const PLAYER_APPEARANCES = packed("appearances", "players", {
   uros: rigPlayer(UROS),
   butter: rigPlayer({ ...sharedBody, name: "Butter", url: butterURL, idleArmSplay: .7,
     rigFace: { at: [0, -.017], y: 1.2, r: [.31, .30] } }),
-  renewa: rigPlayer({ ...sharedBody, name: "Renewa", url: renewaURL, idleArmSplay: .68, bodyFit: RENEWA_FIT,
+  renewa: rigPlayer({ ...sharedBody, name: "Renewa", url: renewaURL, idleArmSplay: .68, backInset: .108, bodyFit: RENEWA_FIT,
     offset: [0, .007, 0], rigFace: { at: [0, -.009], y: 1.26, r: [.27, .26] } }),
 });
 export const PLAYER_APPEARANCE = PLAYER_APPEARANCES.uros;

@@ -1,3 +1,4 @@
+import { FIGHT } from "../../content/anim/fishing.js";
 import { EmoteWheel } from "./emote-wheel.js";
 import { BubblePool } from "../story/speech-bubble.js";
 import { setText, preparePrompt, setPrompt } from "../../engine/ui/core/dom.js";
@@ -20,10 +21,27 @@ function fieldHelp() {
       ${pair("melee", "근접 공격")}${pair("cancel", "동작 취소")}
     </section><section><b>분대</b>
       <span class="call-code"><kbd>Ctrl</kbd>을 누른 채 방향키로 지원 호출</span>
-      ${pair("emote", "감정 표현")}${pair("whistle", "휘파람")}
+      ${pair("emote", "감정 표현 · 휠로 전환")}${pair("whistle", "휘파람")}
     </section><section><b>차량</b>
       ${pair("interact", "승하차")}${pair("horn", "경적")}${pair("roll", "핸드브레이크")}${pair("shoulder", "정면 보기")}
     </section>`;
+}
+
+// Use the same replicated state as the bent rod. Only create a meter
+// once the player sets a hook. Keep it below the float on a low camera.
+function lineMeter(hud) {
+  const el = document.createElement("div");
+  el.className = "reel-gauge";
+  el.innerHTML = '<span>감기</span><i><b></b></i><span>장력</span><i><b></b></i>';
+  const [reeled, strain] = el.querySelectorAll("b");
+  hud.append(el);
+  return f => {
+    el.hidden = !f;
+    if (!f) return;
+    reeled.style.transform = "scaleX("+Math.min(1,f.spin/FIGHT[f.kind].turns)+")";
+    strain.style.transform = "scaleX("+Math.min(1,f.stress)+")";
+    el.classList.toggle("taut",f.stress>.68);
+  };
 }
 
 export const traversalUiMethods = {
@@ -34,8 +52,10 @@ export const traversalUiMethods = {
     this.hud.dataset.aimThrough = "";
     this.input.emotes = this.viewLifecycle.add(new EmoteWheel(
       () => this.input.active && !this.paused && !this.mission?.view?.tool &&
-        !this.player.downed && !this.player.vehicle && !this.player.inventoryOpen,
-      selected => this.input.pressed.add(selected.id)
+        !this.player.downed && !this.player.dead && !this.player.mounting && !this.player.fishing &&
+        (!this.player.vehicle || this.player.vehicle.spec.walker) && !this.player.inventoryOpen,
+      selected => this.input.pressed.add(selected.id),
+      () => this.player.vehicle?.spec.walker?.gestures
     ));
     const help = fieldHelp();
     this.hud.innerHTML = `<details class="movement-panel">${help}<div class="stamina-track"><span></span></div><div class="movement-actions"><button data-action="sprint">달리기 고정</button><button data-action="crouch">자세 낮추기</button><button data-action="whistle">휘파람</button></div><small class="walk-status"></small></details><div class="interaction-prompt"></div><div class="walk-toast"></div>`;
@@ -84,7 +104,7 @@ export const traversalUiMethods = {
   },
   interactionView() {
     const focus = {}, stack = {}, mission = {};
-    let lastLocal, lastMission, lastPrompt, lastKey;
+    let lastLocal, lastMission, lastPrompt, lastKey, meter, fishing;
     return {
       interactions: ({ marks, pick, missionPrompt, inventoryPrompt, anchored, x, y, z }) => {
         // Follow the selected object through the shoulder camera. The
@@ -117,6 +137,14 @@ export const traversalUiMethods = {
         const screenMission = worldMark ? "" : missionPrompt, local = inventoryPrompt || "";
         // A guest's key binding can differ from the host's.
         const key = local.includes("{interact}") ? actionKey("interact") : "";
+        const f = this.player?.fishing;
+        if (f && f.hook>=0 && f.pull<0) {
+          (meter ||= lineMeter(this.hud))(f);
+          fishing = true;
+        } else if (fishing) {
+          meter(null);
+          fishing = false;
+        }
         if (lastMission === screenMission && lastLocal === local && lastKey === key && this.promptElement.dataset.prompt === lastPrompt) return;
         lastMission = screenMission;
         lastLocal = local;

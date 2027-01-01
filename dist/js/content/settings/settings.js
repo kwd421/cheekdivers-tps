@@ -26,7 +26,7 @@ export const ACTIONS = [
   { id: "interact", label: "상호작용 · 승하차", code: "KeyE", command: "KeyF" },
   { id: "shoulder", label: "어깨 전환 · 운전 중 정면 보기", code: "KeyY", command: TPS_CAMERA.shoulderKey },
   { id: "horn", label: "차량 경적", code: "KeyF", command: "KeyT" },
-  { id: "emote", label: "감정 표현 휠 (누르고 선택)", code: "KeyT", command: "EmoteWheel" },
+  { id: "emote", label: "감정 표현 (누른 채 휠로 전환)", code: "KeyT", command: "EmoteWheel" },
 ];
 // Never rebindable: menus, the hitch record's save, the FPS readout and the profiler depend on them.
 export const RESERVED_CODES = new Set(["Escape", "F7", "F8", "F9"]);

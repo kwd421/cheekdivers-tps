@@ -1,6 +1,8 @@
 import * as T from "three";
+import { ParticleEffect } from "../../engine/particles.js";
+import { ROCKET_SMOKE, SOIL_CHIPS } from "../fx/grenade-burst.js";
 import { smooth, lerp } from "../../engine/lib/math/scalar.js";
-import { PAIL, CAST, FIGHT, RUN } from "../../content/anim/fishing.js";
+import { PAIL, CAST, fishRun, fishRushAge, RUN } from "../../content/anim/fishing.js";
 import { poseTrack } from "./chibi-procedural.js";
 import { fishingLine } from "./fishing-line.js";
 import { fishingKit } from "./fishing-kit.js";
@@ -9,19 +11,61 @@ import { fishingKit } from "./fishing-kit.js";
 // lift and forward travel of the two-hand grip. Keep the tip trailing the
 // wrists until release, then let the weight on the line bend it back.
 const cast = poseTrack([
-  [-.51,.07, .02, .12, .02,.97, -.06,.01],
-  [-.31,.33, .18,-.06, .05,1.03,.02,0],
-  [   0,.47, .28, .07, .01,1,0,0],
-  [ .09,.58, .41, .15,-.07,.94,-.034,.03],
-  [ .22,1.32,.52,-.24,-.14,.95,.11,-.155],
-  [ .28,1.45,.12,-.31,-.19,.89,.13,-.15],
-  [ .32,1.28,-.36,-.21,-.18,1,.14,-.08],
-  [ .38,.37,-.97,.26,-.07,1.145,.072,.109],
-  [ .455,.075,.37,.45,.075,.86,-.062,.147],
-  [ .54,.145,.82,.39,.081,.916,-.042,.139],
-  [ .677,.495,.32,.135,-.02,1.08,.038,.047],
-  [ .83,.47,.19,.059,.018,.987,.023,.027],
-  [1.08,.41,.29,.071,.051,1,0,0],
+  [-.53,.07,.02,.12,.02,.97,-.06,.01],
+  [-.31,.33,.18,-.06,.05,1.03,.02,0],
+  [0,.47,.28,.07,.01,1,0,0],
+  [.105,.27,.29,.23,-.07,.913,-.058,.064],
+  [.206,1.41,.67,-.24,-.16,1.09,.14,-.14],
+  [.275,1.92,.36,-.355,-.14,1.028,.164,-.205],
+  [.339,1.89,-.16,-.31,-.16,.945,.136,-.177],
+  [.38,1.41,-.47,-.089,-.17,1.035,.15,-.018],
+  [CAST.release,.69,-.79,.267,-.08,1.14,.076,.129],
+  [.467,.128,-.2,.444,.108,.895,-.04,.168],
+  [.521,.093,.734,.423,.07,.89,-.064,.141],
+  [.602,.382,.56,.24,-.086,1.048,.017,.076],
+  [.709,.48,.071,.056,.008,1.046,.032,.042],
+  [.831,.368,.248,.105,.023,.98,-.007,.023],
+  [1.11,.413,.257,.071,.051,1,0,0],
+]);
+// The line parts under load. Land across the shoulders, then let the
+// boots and the seat catch up independently. Rest on the back before
+// kicking back into the chair. Angle, hip Y/Z, spine, chin, stretch, kick.
+const capsize = poseTrack([
+  [0,0,.394,-.116,.25,.015,.901,0],
+  [.019,.021,.369,-.124,.156,.14,.862,-.018],
+  [.049,.47,.587,-.633,-.29,.19,1.21,.032],
+  [.086,.901,.645,-1.317,-.132,.132,1.139,.09],
+  [.112,1.196,.498,-1.632,.026,.093,.988,.028],
+  [CAST.impact,1.467,.169,-1.818,.19,.065,.774,-.03],
+  [.167,1.583,.242,-1.92,.29,.085,.831,-.011],
+  [.219,1.931,.567,-2.084,.349,.032,1.094,.092],
+  [.282,2.054,.684,-2.146,.224,-.044,1.024,.014],
+  [.364,1.99,.647,-2.158,.23,-.018,.957,-.047],
+  [.47,2.033,.675,-2.166,.228,-.032,1.018,.016],
+  [.613,2.009,.656,-2.167,.232,-.018,1,.024],
+  [.754,1.963,.632,-2.166,.269,-.01,.997,-.062],
+  [.95,1.786,.366,-2.151,.227,.089,1.063,.125],
+  [1.056,1.452,.191,-2.129,.182,.036,.829,-.056],
+  [1.144,1.54,.221,-2.116,.247,-.055,1.062,.05],
+  [1.236,1.465,.186,-2.112,.28,.031,.971,.028],
+  [1.399,1.487,.179,-2.11,.26,-.026,1,-.01],
+  [1.719,1.487,.179,-2.11,.26,-.034,1,0],
+  [1.838,1.426,.183,-2.11,.359,.09,.961,-.048],
+  [1.951,1.332,.218,-2.1,.51,.201,.822,.057],
+  [2.029,1.476,.179,-2.072,.399,.094,.84,.028],
+  [2.12,.757,.676,-1.527,.219,.139,1.166,-.098],
+  [2.231,-.208,.862,-.659,.127,.034,1.015,-.122],
+  [2.334,-.111,.46,-.169,.023,-.048,1.083,.075],
+  [2.377,.156,.311,-.116,-.095,.051,.804,.109],
+  [2.441,-.029,.448,-.114,.063,.1,1.077,-.066],
+  [2.512,.018,.387,-.116,.101,.014,.973,.026],
+  [CAST.right,0,.394,-.116,.07,.01,1,0],
+]);
+const rock = poseTrack([
+  [0,0,0],[.063,.162,0],[.151,.986,.053],[CAST.seat,1.48,0],
+  [.331,1.299,.087],[.468,1.464,0],[.577,1.441,.015],[.967,1.447,0],
+  [1.159,1.28,.036],[1.286,.33,.189],[1.398,-.143,0],
+  [1.526,.041,0],[1.69,0,0],[2.325,0,0],[2.377,.057,-.034],[2.513,-.013,0],[CAST.right,0,0],
 ]);
 // Rock back on the chair. Look up at the catch, turn to show it off,
 // then roll it over the near shoulder and follow it into the bucket.
@@ -84,8 +128,37 @@ export function createFishingView(root, floor) {
   group.visible = false;
   root.add(group);
   const { back,front,seat,pail,box,lid,handle,rod,note } = parts;
+  const chair = new T.Group();
+  group.add(chair);
+  chair.add(back,front,seat);
   const anchor = new T.Vector3(), facing = new T.Quaternion();
   let fold = 0, axleY = 0, seatedAtEnd = false;
+  // One puff batch, plus a few clods for the impacts only.
+  const dust = new ParticleEffect([{ ...ROCKET_SMOKE, max:36, cone:.62, soften:.08,
+    life:[.319,.578], size:[.29,.56], speed:[1.39,3.63], gravity:.086, drag:4.16,
+    sizeLife:[[0,.672],[.18,1.59],[.72,1.88],[1,1.44]],
+    colorLife:{c:[[0,[1,.91,.72]],[1,[1,1,1]]],a:[[0,.83],[.18,.79],[.48,.433],[1,0]]} },
+    { ...SOIL_CHIPS, max:16, recycle:true, speed:[2.88,6.56], cone:.51, bounce:.23,
+      size:[.04,.113], life:[.37,.766], gravity:1.54, drag:1.47 }],
+    { name:"Fishing puffs" });
+  const [puff,chips] = dust.emitters;
+  const up = new T.Vector3(0,1,0), ochre = [.876,.756,.586];
+  function scatter(z,y,power) {
+    for (let side=-1;side<=1;side+=2) {
+      base.set(.299*side,y+.117,z);
+      puff.burst(6,base,up.set(side,.37,.44).normalize(),y,ochre,power,1.18);
+      if (power>1.5) {
+        base.z -= .231;
+        puff.burst(6,base,up.set(.62*side,.58,-1).normalize(),y,ochre,power*.883,1.34);
+      }
+      chips.burst(power>1.5 ? 7 : 3,base,up.set(side,1,-.19).normalize(),y,undefined,power*.68);
+    }
+    up.set(0,1,0);
+  }
+  dust.stop();
+  group.add(dust.group);
+  let last = 0, slope = 0, ground = 0;
+  const turnRod = new T.Quaternion(), rodDrop = new T.Euler(), across = new T.Vector3(1,0,0);
   const pole = new T.Group();
   group.add(pole);
   const grip = { gun:pole, grips:[[0,0,.09],[0,0,-.071]], angling:true, reach:0 };
@@ -134,25 +207,49 @@ export function createFishingView(root, floor) {
       handle.rotation.x += wobble*.48;
     }
     const water = f.level-root.position.y;
-    const first = f.bite-f.nips*CAST.nibble;
-    const since = u-first, nudge = Math.max(0,since)%CAST.nibble;
-    const waiting = smooth(.88,1.28,u)*(1-smooth(first-.08,first+.26,u));
-    const peck = since>=0 && u<f.bite ? pulse(nudge,0,.125,.383) : 0;
-    const listening = smooth(0,.21,since)*(1-smooth(f.bite,f.bite+.13,u));
-    const bite = smooth(f.bite,f.bite+.13,u)*(1-smooth(0,.1,Math.max(reel,f.hook>=0 ? u-f.hook : -1)));
-    const fight = FIGHT[f.kind], hooked = f.hook>=0 && fight.wind>0;
-    const age = hooked ? u-f.hook : -1;
-    const brace = smooth(.206,.374,age)*(1-smooth(0,.245,reel));
-    let loadLine=0, sprint=0, surge=-1, warn=0;
-    for (let i=0; hooked && i<fight.runs.length; i++) {
-      const a = age-fight.runs[i];
-      if (a < -RUN.warn || a >= RUN.pull+.28) continue;
-      surge = a;
-      warn = smooth(-RUN.warn,-.03,a)*(1-smooth(RUN.pull-.1,RUN.pull+.036,a));
-      loadLine = smooth(-.074,.117,a)*(1-smooth(RUN.pull-.19,RUN.pull+.235,a));
-      sprint = (i ? -1 : 1)*loadLine;
+    const slipped = f.hook>=0 && reel>=0 && !f.caught;
+    const dt = t-last;
+    last = t;
+    if (t<=dt || dt<0) {
+      ground = surface(0,-2.334);
+      slope = Math.max(-.15,Math.min(.31,(surface(0,-2.614)-surface(0,-1.954))/.66));
     }
-    const crank = f.wound*(Math.PI*2/RUN.turn), winding = f.wind*brace;
+    if (dt<0 || dt>.64) {
+      dust.reset();
+      dust.stop();
+    } else if (dt>0) {
+      if (!dust.done) dust.update(dt);
+      if (t>=.088 && t-dt<.088) {
+        for (let side=-1;side<=1;side+=2)
+          puff.burst(7,base.set(side*.25,seatY+.117,-.154),up.set(side,.64,0).normalize());
+        up.set(0,1,0);
+      }
+      if (t>=.228 && t-dt<.228) puff.burst(9,base.set(place.x,pail.position.y*.29+.079,place.z),up);
+      if (t>=.368 && t-dt<.368) puff.burst(9,base.set(place.boxX,box.position.y*.29+.069,place.boxZ),up);
+      if (slipped) {
+        if (reel>=CAST.impact && reel-dt<CAST.impact) scatter(-2.231,ground,2.44);
+        if (reel>=CAST.seat && reel-dt<CAST.seat) scatter(-.476,seatY,.68);
+        if (reel>=1.056 && reel-dt<1.056) scatter(-1.833,ground,1.3);
+        if (reel>=2.377 && reel-dt<2.377) puff.burst(8,seat.position,up);
+      }
+    }
+    dust.group.visible = !dust.done;
+    const first = f.bite-f.nips*f.gap;
+    const since = u-first, nudge = Math.max(0,since)%f.gap;
+    const departed = f.flee && u>=f.bite;
+    const waiting = smooth(f.splash,f.splash+.49,u)*(1-smooth(first-.08,first+.26,u))*(1-smooth(0,.1,reel));
+    const peck = since>=0 && u<f.bite && reel<0 ? pulse(nudge,0,.104,.32) : 0;
+    const listening = smooth(0,.21,since)*(1-smooth(f.bite,f.bite+(departed?.46:.13),u));
+    const bite = f.flee ? 0 : smooth(f.bite,f.bite+.13,u)*(1-smooth(0,.1,Math.max(reel,f.hook>=0 ? u-f.hook : -1)));
+    const hooked = f.hook>=0;
+    const age = hooked ? u-f.hook : -1;
+    const brace = smooth(.206,.374,age)*(1-smooth(0,slipped?.052:.245,reel));
+    const runIndex = fishRun(f), surge = fishRushAge(f,runIndex);
+    const warn = smooth(-RUN.warn,-.03,surge)*(1-smooth(RUN.pull-.1,RUN.pull+.036,surge));
+    const loadLine = smooth(-.074,.117,surge)*(1-smooth(RUN.pull-.19,RUN.pull+.235,surge));
+    const side = runIndex===1 ? -f.direction : f.direction;
+    const sprint = side*loadLine;
+    const crank = f.spin*Math.PI*1.49, winding = f.wind*brace;
     parts.winch.rotation.x = crank;
     const offhand = grip.grips[0];
     offhand[0] = .111*brace;
@@ -161,15 +258,46 @@ export function createFishingView(root, floor) {
     const tug = loadLine*brace;
     const heave = tug*(1+.13*Math.sin(age*23));
     const shot = hooked && reel<0 ? Math.min(age,.348) : reel;
-    const [pitch,bend,lean,nod,stretch,dy,dz] = shot<0 ? cast.evaluate(u) :
+    let [pitch,bend,lean,nod,stretch,dy,dz] = shot<0 ? cast.evaluate(u) :
       (f.caught || reel<0 ? hook : miss).evaluate(shot);
+    const loose = slipped ? smooth(.02,.073,reel)*(1-smooth(2.197,2.365,reel)) : 0;
+    const flat = slipped ? smooth(.067,.144,reel)*(1-smooth(1.957,2.162,reel)) : 0;
+    grip.up = slipped ? smooth(.118,.261,reel)*(1-smooth(.796,1.055,reel)) : 0;
+    grip.tip = grip.curl = 0;
+    grip.free = loose;
+    grip.flat = flat;
+    grip.flail = flat*(pulse(reel,.131,.216,.362)-.25*pulse(reel,.398,.477,.539)+.51*pulse(reel,1.013,1.089,1.2));
+    let kick = 0;
+    if (slipped) {
+      let tip, h, z;
+      [tip,h,z,lean,nod,stretch,kick] = capsize.evaluate(reel);
+      tip -= flat*(slope+.368)-.27*grip.up;
+      h += flat*(.187-.17*grip.up+.068*pulse(reel,.098,CAST.impact,.249)
+        +.088*pulse(reel,.743,.868,.979)+.045*pulse(reel,1.965,2.03,2.11));
+      const c = grip.c = Math.cos(tip), s = grip.s = Math.sin(tip);
+      const floor = lerp(seatY,ground,smooth(.51,1.835,-z));
+      grip.tip = tip;
+      grip.dy = floor+h-(seatY+.394)*c+.116*s;
+      grip.dz = z+.116*c+(seatY+.394)*s;
+      grip.curl = pulse(reel,.045,.117,.191)+pulse(reel,1.737,2.027,2.252);
+      const [tilt,lift] = rock.evaluate(reel);
+      chair.rotation.x = -tilt;
+      chair.position.set(0,seatY*(1-Math.cos(tilt))+.36*Math.sin(tilt)+lift,
+        seatY*Math.sin(tilt)-.36*(1-Math.cos(tilt)));
+      pitch = .842+.476*pulse(reel,0,.052,.24)-.394*smooth(.19,.59,reel);
+      bend = 1.183-1.692*smooth(0,.124,reel)+.78*smooth(.117,.197,reel);
+      dy = dz = 0;
+    } else {
+      chair.position.set(0,0,0);
+      chair.rotation.x = 0;
+    }
     const [seated,hop,squash,bow] = sit.evaluate(t);
-    const phrase = Math.max(0,u-.91)%2.53;
+    const phrase = Math.max(0,u-f.splash)%2.53;
     const [sway,tilt,chin,foot,rise] = humming.evaluate(phrase);
     const breath = Math.sin(t*2.53), pull = pulse(shot,.01,.19,.416);
     const present = f.caught ? smooth(.915,1.258,reel)*(1-smooth(2.04,2.586,reel)) : 0;
     const pailLook = f.caught ? pulse(reel,2.4,2.96,CAST.recast) : 0;
-    const failed = !f.caught ? pulse(reel,.523,.752,CAST.retry) : 0;
+    const failed = slipped ? Math.max(pulse(reel,.065,.151,.356),pulse(reel,.961,1.062,1.255),pulse(reel,1.803,2.007,2.283)) : !f.caught ? pulse(reel,.523,.752,CAST.retry) : 0;
     const yank = f.caught ? pulse(reel,.39,.55,.78) : 0;
     const effort = pulse(shot,.03,.102,.238);
     const hum = Math.max(pulse(phrase,.087,.45,1.249),pulse(phrase,1.27,1.62,2.42))*waiting;
@@ -181,38 +309,56 @@ export function createFishingView(root, floor) {
       note.scale.setScalar(Math.sqrt(hum)*1.1);
     }
     grip.seated = seated;
-    grip.lap = (seatY+.133)*seated;
+    grip.lap = lerp(seatY+.133,ground,loose)*seated;
     grip.hop = hop+seated*seatY;
-    grip.kick = foot*waiting + .061*peck + .122*pull + .21*yank - .135*tug + .146*present - .067*pailLook;
-    grip.reach = smooth(.442,.739,t);
+    grip.kick = slipped ? kick : foot*waiting + .061*peck + .122*pull + .21*yank - .135*tug + .146*present - .067*pailLook;
+    grip.reach = smooth(.442,.739,t)*(1-loose);
     grip.clench = grip.reach;
-    grip.stretch = squash*lerp(stretch,1-.109*heave+.046*winding,brace)-.083*bite+.034*peck;
-    grip.lean = bow+lerp(lean,-.19+.492*heave-.049*winding*Math.sin(crank),brace)*grip.reach
+    grip.stretch = squash*lerp(stretch,1-.118*heave+.063*winding,brace)-.083*bite+.034*peck;
+    grip.lean = bow+lerp(lean,-.165+.493*heave-.13*winding+.038*Math.sin(crank),brace)*grip.reach
       +.026*breath+.185*bite-.133*waiting+.088*listening+.095*peck;
     grip.nod = lerp(nod,-.12+.185*tug,brace)+.033*Math.sin(t*2.53-.74)+chin*waiting-.111*listening+.103*peck;
-    grip.turn = .82*present+.96*pailLook+(.614+.58*sway)*waiting+.198*listening+.2*failed-.17*sprint*brace;
-    grip.bend = lerp(bend,.827+.565*heave+.069*winding*Math.cos(crank),brace);
+    const target = f.turn*(1-smooth(.026,.522,reel))*smooth(.36,.83,t);
+    grip.turn = .72*target+.82*present+.96*pailLook+(.614+.58*sway)*waiting+.198*listening+.2*failed-.28*sprint*brace;
+    grip.bend = lerp(bend,.82+.591*heave+.148*winding*Math.cos(crank)+.112*f.stress,brace);
     grip.run = surge;
     grip.strain = sprint*brace;
     grip.warning = warn*brace;
-    motion.swayLean = sway*waiting+.105*present-.159*sprint*brace-.111*failed;
+    motion.swayLean = sway*waiting+.083*target+.105*present-.27*sprint*brace-.111*failed;
     motion.swayTilt = tilt*waiting-.14*present+.19*pailLook-.123*failed+.124*peck+.16*sprint*brace;
     motion.shut = Math.max(waiting,load,effort,.81*yank,failed,pulse(reel,1.135,1.46,1.97)*present, .83*tug);
+    motion.spiral = slipped ? smooth(.3,.465,reel)*(1-smooth(1.756,1.935,reel)) : 0;
+    motion.spin = reel*9;
     motion.joy = Math.max(.31*waiting+.26*hum,present,.28*pailLook);
-    motion.gasp = Math.max(bite,.59*pull,.68*heave,.9*yank,.67*pulse(reel,.12,.282,.613)*Number(!f.caught));
+    motion.gasp = Math.max(slipped ? Math.max(pulse(reel,0,.078,.231),pulse(reel,.737,.912,1.06),.46*motion.spiral) : 0,bite,.59*pull,.68*heave,.9*yank,.67*pulse(reel,.12,.282,.613)*Number(!f.caught));
     // One shared transform for the pole and both grips. Counter the
     // fish sideways, then aim the loose end towards the pail.
-    const angle = lerp(pitch,.956-.396*heave+.111*winding*Math.cos(crank),brace);
-    const sweep = pulse(u,-.216,.287,.509)+pull+yank;
+    const angle = lerp(pitch,.87-.437*heave+.218*winding+.075*Math.cos(crank),brace);
+    const sweep = pulse(u,0,.302,.534)+pull+yank;
     const lift = smooth(.55,1.22,angle);
     pole.rotation.set(-angle+.17*lift+.18*bite-.94*rise*waiting+.089*peck,
-      -.055+.23*present+.46*pailLook-.21*grip.strain, .49*lift+.123*grip.strain, "YZX");
-    pole.position.set(-.013-sweep*.095-.077*sway*waiting+.089*pailLook,
+      target-.055+.23*present+.46*pailLook-.34*grip.strain, .49*lift+.123*grip.strain, "YZX");
+    pole.position.set(-.013+.179*Math.sin(target)-sweep*.095-.077*sway*waiting+.089*pailLook,
       .608+grip.hop+lerp(dy*.74,.089-.136*heave+.023*winding*Math.cos(crank),brace)+.013*breath+rise*waiting-.05*bite,
       .216+lerp(dz*.57,-.037+.094*heave+.019*winding*Math.sin(crank),brace)+.043*bite);
     pole.updateWorldMatrix(true,false,true);
     rod.position.copy(pole.position);
     rod.quaternion.copy(pole.quaternion);
+    if (slipped) {
+      rod.position.set(rod.position.x,grip.c*pole.position.y+grip.s*pole.position.z+grip.dy,
+        grip.c*pole.position.z-grip.s*pole.position.y+grip.dz);
+      rod.quaternion.premultiply(turnRod.setFromAxisAngle(across,-grip.tip));
+      if (loose) {
+        const flight = smooth(.057,CAST.pole,reel), jump = pulse(reel,CAST.pole,.745,.864);
+        const catchUp = pulse(reel,2.067,2.261,2.367);
+        // Throw the handle clear on the opposite side of the bucket.
+        // Keep the blank out of the falling body and the bank.
+        base.set(-.231-.44*flight,.962-.779*flight+1.856*flight*(1-flight)+.138*jump+.76*catchUp,-.117+.16*flight);
+        rod.position.lerp(base,loose);
+        rod.quaternion.slerp(turnRod.setFromEuler(rodDrop.set(-1.61+1.536*flight-.122*jump-.41*catchUp,-.32,.074,"YXZ")),loose);
+        grip.bend = lerp(grip.bend,.102+.21*jump-.13*catchUp,loose);
+      }
+    }
     rod.visible = t>.56;
     rod.scale.setScalar(smooth(.551,.74,t));
     line(f,water,grip);
@@ -222,6 +368,12 @@ export function createFishingView(root, floor) {
   // the seat folds, even if the player changes direction during the snap.
   function putAway(dt,immediate) {
     const t=fold+=dt;
+    if (last && !dust.done) {
+      dust.reset();
+      dust.stop();
+    }
+    last = 0;
+    dust.group.visible = false;
     if (immediate || t>=.36) {
       group.visible=false;
       return;
@@ -248,6 +400,7 @@ export function createFishingView(root, floor) {
     if (!seatedAtEnd || !group.visible) return;
     const t = fold, up = smooth(.083,.196,t), push = pulse(t,0,.085,.195);
     const spring = pulse(t,.109,.194,.291), land = pulse(t,.215,.275,.356);
+    grip.tip = grip.up = grip.flat = grip.flail = grip.curl = grip.free = motion.spiral = 0;
     grip.seated = 1-up;
     grip.hop = (axleY-.151)*(1-up)-.045*push+.088*spring-.04*land;
     grip.lap = (axleY-.018)*(1-up);
@@ -263,6 +416,7 @@ export function createFishingView(root, floor) {
     return motion;
   }
   function dispose() {
+    dust.dispose();
     group.removeFromParent();
     group.traverse(o=>{
       if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();

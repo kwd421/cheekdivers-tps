@@ -89,7 +89,7 @@ test("forest, stream, interior and a felled tree use the field grid only on disp
     nearbyCells(x,z,r,out) {queries++;out.add(tree);}};
   const env = new FieldAmbience(world, {job:"other", second:{job:"eldmart", origin:{x:80,z:-2}}});
   const sfx = {loop(a,name,opts) {
-    assert.ok(opts.mix.rank < 0);
+    assert.ok(opts.mix.rank > 0 && opts.mix.rank < 1, "keep the bed under weapon fire and below direct feedback");
     return {playing:true,place(){},set(level){levels[name]=level;},stop(){stopped++;delete levels[name];}};
   }};
   const a = {context:{currentTime:0},running:()=>true, ear:{x:0,y:1.4,z:0},ambientBus:{gain:{value:1}},
@@ -104,14 +104,27 @@ test("forest, stream, interior and a felled tree use the field grid only on disp
   a.context.currentTime=.7;
   env.update(a);
   assert.equal(queries,2);
-  assert.equal(stopped,1);
+  assert.equal(stopped,0);
+  assert.equal(levels.canopy,0, "a disappearing tree fades instead of cutting the bed");
   const open = levels.fieldAir;
   a.ear.x=80;
   a.context.currentTime=1;
   env.update(a);
   assert.ok(levels.fieldAir < open / 2 && !env.enclosed({...a.ear,y:8}));
+  a.ear.x=0;
+  tree.disabled=false;
+  a.context.currentTime=1.3;
+  env.update(a);
+  assert.ok(levels.canopy>0 && !stopped, "returning to the forest resumes the same bed");
+  tree.disabled=true;
+  world.staticRevision++;
+  a.context.currentTime=1.6;
+  env.update(a);
+  a.context.currentTime=3.1;
+  env.update(a);
+  assert.equal(stopped,1, "an inaudible layer releases its voice");
   a.ambientBus.gain.value=0;
-  a.context.currentTime=1.5;
+  a.context.currentTime=3.5;
   env.update(a);
   assert.deepEqual(levels,{});
 });

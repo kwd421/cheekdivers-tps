@@ -343,8 +343,9 @@ for (const [kind, variants] of Object.entries(sizes)) for (const [w,d,height,roo
     check("open");
   }
   building.fallApart(1);
-  assert.equal(building.advanceFall(5),false,"inspect the final wreck");
+  building.advanceFall(5);
   check("ruins");
+  assert.equal(building.advanceFall(5),false,"rubble is retired at ten seconds");
 }
 
 // The end boards and ratchets of an L-shaped load must clear each other

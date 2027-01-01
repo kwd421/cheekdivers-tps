@@ -1,4 +1,5 @@
-import { PAIL, CAST, FISH, FIGHT, RUN } from "../../content/anim/fishing.js";
+import { PAIL, CAST, FISH, FIGHT, RUN, fishRun, fishRushAge } from "../../content/anim/fishing.js";
+import { clamp, angleDelta } from "../../engine/lib/math/scalar.js";
 import { random } from "./context.js";
 import { playerSound } from "./audio-events.js";
 
@@ -37,36 +38,92 @@ export function fishingSpot(mode) {
   }
 }
 
-function cast(f, t) {
-  f.cast = t;
-  f.hook = f.pull = -1;
-  f.wound = f.stress = f.wind = 0;
-  f.caught = false;
-  f.kind = Math.floor(random() * FISH.length);
-  f.nips = 1 + Math.floor(random() * 3);
-  f.bite = CAST.splash + 2.1 + random() * 1.26 + f.nips * CAST.nibble;
+// Keep the shore, chair and bag fixed. The player can look about freely.
+// Only change the destination when the cursor sweeps over open water.
+function selectWater(mode, f) {
+  const { camera } = mode.input;
+  if (!camera) return;
+  const yaw = camera.yaw+Math.PI, pitch = camera.elevation ?? .22;
+  const {x,y,z} = mode.player.position, {query} = mode;
+  // Cast along the centre of the view, not through the angler’s head.
+  // The right axis works from either shoulder, also on a guest's frame.
+  const m = mode.input.frame?.world?.elements;
+  const side = m ? clamp((x-m[12])*m[0]+(z-m[14])*m[2],-1.18,1.18) : 0;
+  const bank = mode.bank ||= {};
+  if (bank.lastYaw === yaw && bank.pitch === pitch && Math.abs(side-bank.side)<.015) return;
+  bank.lastYaw = yaw;
+  bank.pitch = pitch;
+  bank.side = side;
+  const turn = angleDelta(f.yaw, yaw);
+  if (Math.abs(turn)>1.51) return;
+  const water = query.space.waterAt;
+  const want = clamp(7.38-pitch*13.6,CAST.near,CAST.far);
+  // Search outwards in alternating steps. Test each limit once, including
+  // the last short strip of a narrow pool.
+  for (let i=0; i<29; i++) {
+    const offset = Math.ceil(i/2)*(i%2 ? -.48 : .48);
+    if (i>0 && (offset<0 ? want+offset+.48<=CAST.near : want+offset-.48>=CAST.far)) continue;
+    const d = clamp(want+offset,CAST.near,CAST.far), aim = Math.asin(side/d);
+    if (Math.abs(turn+aim)>1.07) continue;
+    const dx = Math.sin(yaw+aim), dz = Math.cos(yaw+aim);
+    const tx = x+dx*d, tz = z+dz*d, level = water.surfaceAt(tx,tz,.22);
+    if (level == null || y < level-.06 || y > level+1.65 ||
+        water.surfaceAt(tx-.46*dx,tz-.46*dz,.08) == null || query.floorAt(tx,tz).surface) continue;
+    if (mode.ai.sight.trace({x,y:y+1,z},{x:tx,y:level+.12,z:tz},{vision:false})) return;
+    f.turn = turn+aim;
+    f.d = d;
+    f.level = level;
+    return;
+  }
 }
 
-// Host clock only. The hand, line, fish and guest picture all follow the
-// same runs. A tap on a peck or leaving the rod unattended still misses.
-function reel(f, held, dt, sound) {
-  const age = f.cast-f.hook, { runs, wind } = FIGHT[f.kind];
-  let resisting = false;
-  for (const start of runs) {
-    if (age >= start && age-dt < start) sound("fish:run", f.d-.19);
-    if (age >= start && age < start+RUN.pull) resisting = true;
+function prepare(f) {
+  f.cast = -.001;
+  f.hook = f.pull = -1;
+  f.wound = f.stress = f.wind = f.spin = 0;
+  f.lastTap = -1;
+  f.caught = f.flee = false;
+  f.kind = Math.floor(random()*FISH.length);
+  f.tempo = f.direction = 1;
+  f.nips = 0;
+  f.gap = .65;
+  f.arrive = f.bite = f.splash = 0;
+}
+
+// The first visitor can investigate without swallowing. Let it leave in
+// full view and send a different fish, without making the player recast.
+function approach(f, first) {
+  const offset = Math.hypot(f.d*Math.sin(f.turn),f.d*Math.cos(f.turn)-f.shoal);
+  const close = first && offset < 1.24;
+  if (!first) f.kind = (f.kind+1+Math.floor(random()*2))%FISH.length;
+  f.flee = first && random() < (close ? .13 : .43);
+  f.nips = Math.floor(random()*(f.flee ? 3 : 4));
+  f.gap = .42+.49*random();
+  f.tempo = .89+.29*random();
+  f.direction = random()<.5 ? -1 : 1;
+  f.arrive = first ? f.splash : f.cast;
+  const inspect = close ? 1.03+random()*1.65 : 1.65+random()*2.8;
+  f.bite = f.arrive + inspect + f.nips*f.gap;
+}
+
+function reel(f, pressed, dt, sound) {
+  const { drag, turns } = FIGHT[f.kind];
+  const age = f.cast-f.hook, rush = fishRushAge(f,fishRun(f));
+  const resisting = rush>=0 && rush<RUN.pull;
+  if (resisting && rush<dt) sound("fish:run", f.d-.19);
+  f.stress = Math.max(0,f.stress-dt*RUN.recover);
+  if (pressed && age>.14 && f.cast-f.lastTap>=RUN.cadence) {
+    f.lastTap = f.cast;
+    f.stress += resisting ? .59 : drag;
+    if (!resisting) f.wound++;
+    if (f.stress<1) sound(resisting ? "fish:drag" : "fish:wind");
   }
-  f.wind += ((held && !resisting ? 1 : 0)-f.wind)*(1-Math.exp(-14*dt));
-  f.stress = Math.max(0, f.stress + dt*(resisting && held ? 1/RUN.snap : -3.2));
-  if (held && !resisting && age > .2) {
-    const old = f.wound;
-    f.wound = Math.min(wind, old+dt);
-    if (Math.floor(f.wound/RUN.turn) > Math.floor(old/RUN.turn)) sound("fish:wind");
-  }
-  if (f.stress >= 1 || age >= RUN.timeout || f.wound >= wind) {
+  f.wind = Math.max(0,1-(f.cast-f.lastTap)/.22);
+  f.spin += (f.wound-f.spin)*(1-Math.exp(-18*dt));
+  if (f.stress>=1 || age>=RUN.timeout || f.spin>turns-.1) {
     f.pull = f.cast;
-    f.caught = f.wound >= wind;
-    if (!f.caught) sound("fish:slip");
+    f.caught = f.stress<1 && f.wound>=turns;
+    if (!f.caught) sound("fish:snap");
   }
 }
 
@@ -90,7 +147,11 @@ export function beginFishing(mode, spot) {
     if (clear(a.boxX,a.boxZ) && clear(a.x,a.z)) break;
   }
   const f = player.fishing = { yaw, d, level, kit, age:0, hp:combat.vitals.health };
-  cast(f, -CAST.open);
+  f.turn = 0;
+  f.shoal = d;
+  f.shoalLevel = level;
+  prepare(f);
+  if (mode.bank) mode.bank.lastYaw = null;
   player.operating = true;
   player.crouched = player.sprinting = player.sprintToggle = false;
   player.character.aim(yaw);
@@ -105,7 +166,8 @@ export function tickFishing(mode, dt) {
   const { player, combat, input } = mode, f = player.fishing;
   const moving = walking(input);
   if (!moving) mode.fishingApproach = false;
-  const pull = input.active && !input.uiBlocked && input.consume("KeyF");
+  const pull = input.active && !input.uiBlocked && (input.consume("KeyF") ||
+    input.singleFire || input.clicks.some(click => click.button===0));
   if (!mode.canAct || player.forced || player.downed || player.vehicle || player.extracted ||
       combat.vitals.health < f.hp || input.callHeld || mode.mission.channel ||
       (moving && (!mode.fishingApproach || f.age >= CAST.open)) ||
@@ -120,13 +182,27 @@ export function tickFishing(mode, dt) {
   const sound = (name, reach, side = 0, height = f.level) => {
     const p = player.position;
     if (reach == null) return playerSound(player, "cue", name, { at: p });
-    const s = Math.sin(f.yaw), c = Math.cos(f.yaw);
+    const angle = name==="fish:pail" ? f.yaw : f.yaw+f.turn;
+    const s = Math.sin(angle), c = Math.cos(angle);
     playerSound(player, "cue", name, { at: { x: p.x+s*reach+c*side, y: height, z: p.z+c*reach-s*side } });
   };
   const crossed = (t, edge) => t >= edge && t - dt < edge;
   f.age += dt;
+  if (crossed(f.age,.088)) sound("fish:poof");
   if (crossed(f.age,.26)) sound("fish:chair");
+  if (crossed(f.age,.353)) sound("fish:bucket");
+  if (crossed(f.age,.475)) sound("fish:box");
   if (crossed(f.age,.63)) sound("fish:sit");
+  if (f.cast<0) {
+    selectWater(mode,f);
+    f.cast = Math.min(-.001, f.age-CAST.open);
+    if (pull && f.age>.43) f.ready = true;
+    if (f.age<CAST.open || !f.ready) return;
+    f.ready = false;
+    f.cast = 0;
+    f.splash = CAST.release+.34+.096*Math.sqrt(f.d-2.12);
+    approach(f,true);
+  }
   const t = f.cast += dt;
   if (f.pull >= 0) {
     const reel = t - f.pull;
@@ -138,36 +214,50 @@ export function tickFishing(mode, dt) {
         sound("fish:pail", z, x, player.position.y+PAIL.rim);
       }
     }
-    if (reel > (f.caught ? CAST.recast : CAST.retry)) cast(f,0);
+    const over = !f.caught && f.hook>=0;
+    if (over) {
+      if (crossed(reel,CAST.impact)) sound("fish:flop");
+      if (crossed(reel,CAST.seat)) sound("fish:box");
+      if (crossed(reel,CAST.pole)) sound("fish:heel");
+      if (crossed(reel,1.056)) sound("fish:drop");
+      if (crossed(reel,1.398)) sound("fish:chair");
+      if (crossed(reel,2.029)) sound("fish:spring");
+      if (crossed(reel,2.377)) sound("fish:sit");
+    }
+    if (reel > (f.caught ? CAST.recast : over ? CAST.right : CAST.retry)) prepare(f);
     return;
   }
   if (f.hook >= 0) {
-    reel(f, input.active && !input.uiBlocked && input.isDown("KeyF"), dt, sound);
+    reel(f,pull,dt,sound);
     return;
   }
-  if (crossed(t,CAST.release)) sound("fish:cast");
-  if (crossed(t,CAST.splash)) sound("fish:plop", f.d);
-  if (t < CAST.splash) return;
-  for (let i=1; i<=f.nips; i++) if (crossed(t,f.bite-i*CAST.nibble)) sound("fish:tap", f.d);
-  if (crossed(t,f.bite)) sound("fish:splash", f.d);
-  if (pull || t >= f.bite + CAST.window) {
-    const hooked = pull && t >= f.bite && t < f.bite + CAST.window;
-    if (hooked) f.hook = t;
-    if (!hooked || !FIGHT[f.kind].wind) {
-      f.pull = t;
-      f.caught = hooked;
-    }
-    sound(hooked ? "fish:reel" : "fish:slip");
+  if (crossed(t,.14)) sound("fish:flex");
+  if (crossed(t,CAST.release-.047)) sound("fish:cast");
+  if (crossed(t,f.splash)) sound("fish:plop",f.d);
+  if (t < f.splash) return;
+  for (let i=1; i<=f.nips; i++) if (crossed(t,f.bite-i*f.gap)) sound("fish:tap",f.d);
+  if (f.flee && !pull) {
+    if (t>=f.bite+.87) approach(f,false);
+    return;
+  }
+  if (!f.flee && crossed(t,f.bite)) sound("fish:splash",f.d);
+  if (pull && !f.flee && t>=f.bite && t<f.bite+CAST.window) {
+    f.hook = t;
+    sound("fish:reel");
+  } else if (pull || t>=f.bite+CAST.window) {
+    f.pull = t;
+    sound("fish:slip");
   }
 }
 
 export function fishingPrompt(f) {
-  if (f.pull < 0 && f.hook >= 0) {
-    const age = f.cast - f.hook;
-    return FIGHT[f.kind].runs.some(at => age >= at-RUN.warn && age < at+RUN.pull)
-      ? "{interact} 떼기" : "{interact} 꾹 · 감기";
+  if (f.cast<0) return f.age<.64 ? "" : "마우스 조준 · 좌클릭 / {interact} 던지기";
+  if (f.pull<0 && f.hook>=0) {
+    const rush = fishRushAge(f,fishRun(f));
+    return rush>=-RUN.warn && rush<RUN.pull || f.stress>.76
+      ? "잠깐 힘 빼기" : "좌클릭 / {interact} 연타";
   }
-  if (f.pull < 0) return f.cast < CAST.splash ? "이동 · 일어서기" : "{interact} · 챔질";
-  if (!f.caught) return "앗, 놓쳤다!";
-  return f.cast - f.pull >= CAST.show ? FISH[f.kind] + "!" : "";
+  if (f.pull<0) return f.cast<f.splash ? "" : "좌클릭 / {interact} 챔질";
+  if (!f.caught) return f.hook>=0 ? "" : "앗, 놓쳤다!";
+  return f.cast-f.pull>=CAST.show ? FISH[f.kind]+"!" : "";
 }

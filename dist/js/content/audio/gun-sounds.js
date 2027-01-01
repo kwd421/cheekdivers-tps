@@ -21,6 +21,8 @@ import slingshotDraw3 from "../../../assets/guns/slingshot-draw-3.mp3";
 import slingshotShot1 from "../../../assets/guns/slingshot-shot-1.mp3";
 import slingshotShot2 from "../../../assets/guns/slingshot-shot-2.mp3";
 import slingshotShot3 from "../../../assets/guns/slingshot-shot-3.mp3";
+import orchard from "../../../assets/sfx/orchard.mp3";
+const APPLE_SHOTS = [.8, 1.32, 1.84].map(offset => ({url:orchard, sampleRate:32000, offset, duration:.477}));
 const SLINGSHOT_SHOTS = [slingshotShot1, slingshotShot2, slingshotShot3];
 import cannaCannonOut from "../../../assets/guns/canna-cannon-out.mp3";
 
@@ -36,6 +38,7 @@ const CARBINE_OUT = [{ url: carbineOut, offset: .020 }], CARBINE_IN = [{ url: ca
 // Sets are named "<kind>:<event>"; WorldAudio falls back to its synth for
 // any it lacks (the grenade's pin).
 export const GUN_SOUNDS = {
+  "apple:out": APPLE_SHOTS, "apple:in": APPLE_SHOTS,
   "pistol:out": [pistolOut], "pistol:in": [pistolIn],
   "carbine:out": CARBINE_OUT, "carbine:in": CARBINE_IN,
   "smg:out": CARBINE_OUT, "smg:in": CARBINE_IN,

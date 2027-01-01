@@ -1,5 +1,5 @@
 import { groundDistance, shapeOverlaps } from "../../engine/areas.js";
-import { clamp, smooth } from "../../engine/lib/math/scalar.js";
+import { clamp, smooth, angleDelta } from "../../engine/lib/math/scalar.js";
 
 // A vehicle (content/world/vehicles.js) as the rules see it. One with wheels
 // is a Jolt wheeled vehicle (vehicle-body.js): the rules are its driver
@@ -51,7 +51,8 @@ export function vehicleRecord(spec, x, y, z, yaw) {
     doors: (spec.doors || []).map(() => 0), doorOpen: (spec.doors || []).map(() => 0),
     occupants: (spec.seats ?? [null]).map(() => null), boarding: (spec.seats ?? [null]).map(() => null),
     boardingPlayer: null, broken: false, impact: 0, occupied: false,
-    pitch: 0, roll: 0, wheelbase: wheelbase(spec), ...(spec.sentry && { shakeTime: 0 }) };
+    pitch: 0, roll: 0, wheelbase: wheelbase(spec), ...(spec.sentry && { shakeTime: 0 }),
+    ...(spec.walker && { draw: 0, hold: 0, pendingShot: 0, gesture: "", gestureTime: 0 }) };
 }
 // Its box: bullets that hit it take spec.hp (combat/shot-resolution.js, as
 // cover); its body in physics when it has wheels (vehicle-body.js), a
@@ -73,6 +74,10 @@ export function resetVehicle(v, at = v) {
 
 export function occupiedSeat(player) {
   return player?.vehicle?.spec?.seats?.[player.vehicleSeat];
+}
+export function mountedGunSeat(player) {
+  const seat = occupiedSeat(player);
+  return seat?.role === "gunner" || (seat?.role === "driver" && !!player.vehicle.spec.walker);
 }
 export function personalGunSeat(player) {
   const role = occupiedSeat(player)?.role;
@@ -124,7 +129,7 @@ export function availableSeat(v, p, multiple = true, reach = 1.4) {
     vehicleEntryPoint(v, seat, entry);
     entry.angle = v.yaw;
     entry.w = seat.rear ? v.spec.w + .8 : reach * 2;
-    entry.d = seat.rear ? reach * 2 : 1.9;
+    entry.d = seat.entryDepth ?? (seat.rear ? reach * 2 : 1.9);
     entry.minY = entry.y - 2; entry.maxY = entry.y + .3;
     if (!shapeOverlaps(entry, p)) continue;
     const d = groundDistance(entry, p);
@@ -147,7 +152,11 @@ export function vehicleInReach(vehicles, p, reach = 1.4, multiple = true) {
 // Every vehicle, every frame, driven or not: doors swing to where they are
 // headed, the starter runs out, a car shot to 0 HP breaks.
 export function tickVehicle(v, dt) {
-  if (v.spec.sentry && (v.engineOn || v.starting || v.impact)) v.shakeTime += dt;
+  if (v.spec.sentry?.draw) {
+    v.hold = Math.max(0, v.hold-dt);
+    if (v.hold && !v.draw) v.events.push("unfold");
+    v.draw = clamp(v.draw + (v.hold > 0 ? dt : -dt) / v.spec.sentry.draw, 0, 1);
+  } else if (v.spec.sentry && (v.engineOn || v.starting || v.impact)) v.shakeTime += dt;
   (v.spec.doors || []).forEach((door, i) => {
     v.doorOpen[i] = Math.max(0, v.doorOpen[i] - dt);
     const target = v.doorOpen[i] > 0 ? 1 : 0, step = dt / door.seconds;
@@ -212,11 +221,40 @@ function arcadeSteer(v, input, arcade, dt) {
   return v.steer + (lock - v.steer) * response;
 }
 
+// Support pads on a dynamic body. Command velocity in camera space with
+// bounded traction, leaving slope, airtime, impacts and walls to Jolt.
+const steps = { holdYaw: true, tyres: { rear: .04, front: .04, longitudinal: .04 }, yawRate: 0 };
+const traction = { x: 0, y: 0, z: 0 };
+function walk(v, command, dt) {
+  const { body, spec } = v, { walker } = spec;
+  const { x, z, firing } = command, yaw = command.yaw ?? v.yaw - Math.PI;
+  const stopping = v.broken || v.righting || v.starting > 0;
+  const move = !stopping && !!(x || z);
+  const turn = angleDelta(v.yaw, command.face ?? yaw + Math.PI);
+  steps.yawRate = !stopping && (move || firing || v.pendingShot || v.hold > 0 || command.face != null)
+    ? clamp(turn*11 - pose.yawRate*.12, -walker.turn, walker.turn) : 0;
+  if (Math.abs(steps.yawRate) < .003 && Math.abs(pose.yawRate) < .003) steps.yawRate = 0;
+  body.system.drive(body, move || steps.yawRate ? steps : parked);
+  if (stopping || !pose.contacts) return 0;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const n = (Math.hypot(x,z) || 1)/(1 - (1-walker.readySpeed)*v.draw);
+  const side = walker.side*x/n, ahead = (z > 0 ? spec.reverse : spec.speed)*z/n;
+  const dx = side*c + ahead*s - pose.vx, dz = ahead*c - side*s - pose.vz;
+  const gain = Math.min(1, dt*(move ? spec.accel : spec.brake)/Math.max(.001,Math.hypot(dx,dz)));
+  if (move || Math.hypot(pose.vx,pose.vz) > .07) {
+    traction.x = dx*gain*spec.mass;
+    traction.z = dz*gain*spec.mass;
+    body.system.push(body, traction);
+  }
+  return dt*Math.hypot(pose.vx,pose.vz);
+}
+const parked = { brake: 1, holdYaw: true };
 // command: readMoveCommand (z -1 is W), Space brakes or drifts while turning. Returns the
 // distance covered this frame; v.events (vehicle-events.js) gets "gear",
 // "shift", "crash".
 export function driveVehicle(v, command, dt) {
   if (!followBody(v, dt)) return 0;
+  if (v.spec.walker) return walk(v, command, dt);
   const { spec } = v, throttle = v.broken || v.starting > 0 ? 0 : -command.z;
   const arcade = !v.broken && !v.righting ? spec.arcade : null;
   v.handbrake = Boolean(command.handbrake);

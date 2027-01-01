@@ -171,7 +171,7 @@ const rest=[.44,-.8,.1,.06], hip=[.3,-.62,.43,.49];
 const hello=[.75,.29,.55,0], hi=[.43,.24,.802,0], cheer=[.74,.51,.39,.94];
 const brim=[.61,.53,.54,0];
 const together=[-.165,-.21,.82,.03], apart=[.39,-.16,.77,.025];
-const up=[.68,-.12,.59,0], stop=[.36,-.16,.83,.03];
+const up=[.68,-.12,.59,0];
 function short(rows, palms) {
   const steps=[], wrists=[];
   for (const [f,y,roll,bend,tilt,joy,l=rest,r=rest,amount=0,x=0] of rows) {
@@ -182,6 +182,11 @@ function short(rows, palms) {
 }
 const start=[0,0,0,0,0,0];
 const out = [0,1,.1, 0,0,1], inward = [0,.77,.64, -1,0,0], ask=[.54,.21,.84,0,1,0];
+// Expressions have their own keys. A blink can lead the wrist, and
+// a smile can linger while both hands have already dropped.
+function look(f, {eyes=0,wink=0,grin=0,intent=0,gasp=0,dizzy=0,pout=0} = {}) {
+  return [f,eyes,wink,grin,intent,gasp,dizzy,pout];
+}
 export const gestures = [
   { steps, wrists, count, palms: [out,out], victory:true, lead:letter },
   short([start,[5,-5,3,6,-2,.45,hip,front],[11,-1,-5,-2,-5,1,hip,hello,1,4],
@@ -210,11 +215,62 @@ export const gestures = [
   short([start,[6,-4,-4,5,3,0,hip,hip],[13,0,1,0,16,0,up,up,1],
     [20,-2,2,1,15,.01,up,up,1],[31,-2,1,2,14,.04,up,up,1],
     [37,-4,-2,3,9,.14,hip,hip,.36],[46,0,0,0,0,.12]],[ask,ask]),
-  short([start,[6,-6,2,9,0,0,chest,chest],[11,-1,-6,-6,-6,0,stop,stop,1,4],
-    [18,-4,6,2,7,0,stop,stop,1,-3],[25,-2,-5,-3,-8,0,stop,stop,1,4],
-    [32,-3,3,0,4,0,stop,stop,1,-2],[38,-4,0,5,1,0,front,front,.55],[46,0,0,0,0,0]],[out,out]),
+  { ...short([start,[6,-7,4,11,6,0,belt,hip],[10,-6,5,8,2,.01,chest,belt,.15,2],
+    [14,0,6,-4,8,.22,[.89,.29,.34,1],belt,1,-4],[18,-3,4,1,6,.65,[.78,.095,.55,1],belt,1,-3],
+    [25,-1,7,-3,8,.56,[.86,.16,.45,1],belt,1,-5],[37,-2,6,-2,7,.35,[.82,.105,.52,1],belt,1,-4],
+    [42,-3,4,0,4,.25,[.74,.08,.6,1],hip,.94,-2],[48,-5,-2,6,-1,.14,front,hip,.14],[55,0,0,0,0,0]],
+    [[.08,1,-.04, -.17,-.04,-1],null]),
+    fingers: { curl:{ Middle:[-.035,.01,.015], Index:[1.32,1.54,1.03], Thumb:[.6,.78,.69] } },
+    face:[look(0), look(6,{eyes:1}), look(11,{eyes:.14,grin:1,intent:.86}),
+      look(18,{grin:1,intent:1}),look(23,{grin:1,intent:.86,wink:1}),look(29,{grin:1,intent:.82,wink:1}),
+      look(34,{grin:1,intent:1}),look(43,{grin:1,intent:.71}),look(53)] },
   { ...short([start,[6,-7,-3,8,-4,.25,belt,belt],[11,-3,3,0,1,.64,front,front,.45],
     [16,-1,6,1,11,.94,peace,peace,1,-6],[22,-4,8,5,7,.83,peace,peace,1,-7],
     [37,-3,6,3,6,.9,peace,peace,1,-6],[44,-4,3,4,3,.71,front,front,.64],
     [53,0,0,0,0,.32]],[out,out]), victory:true },
+  // Expressions. The centre is a short wink, the rest run clockwise.
+  { ...short([start,[5,-4,2,8,-2,.14,hip,belt],[10,0,-7,-4,-10,.89,hip,cheek,1,4],
+    [15,-2,-5,1,-6,.72,hip,cheek,1,3],[26,-1,-6,0,-7,.47,hip,cheek,.98,3],
+    [34,-4,-1,4,1,.34,hip,front,.4],[45,0,0,0,0,0]],[null,out]),
+    face:[look(0),look(6,{grin:.8}),look(10,{wink:-1,grin:1}),look(24,{wink:-1,grin:1}),look(30,{grin:1}),look(44)] },
+  { ...short([start,[8,-5,1,12,3,0,belt,belt],[14,0,-2,-12,-4,.32,hip,hip],
+    [22,-2,1,-5,2,.17,hip,hip],[30,0,2,-10,4,.16,hip,hip],[42,-1,2,-7,4,.19,hip,hip],
+    [49,-3,0,4,0,.13,belt,belt],[57,0,0,0,0,0]]), nod:.17,
+    face:[look(0),look(10,{eyes:.72}),look(14,{eyes:1,grin:1}),look(23,{eyes:1,grin:1}),
+      look(28,{grin:1,intent:.9}),look(44,{grin:1,intent:.82}),look(55)] },
+  { ...short([start,[4,-5,0,7,1,0,chest,chest],[8,4,3,-13,5,0,hello,hello,1,-3],
+    [12,0,1,-8,4,0,hi,hi,1,-2],[17,-6,1,7,3,0,apart,apart,.9,-1],
+    [23,-2,-2,-4,-4,0,front,front,.7],[32,-3,-1,2,-3,0,chest,chest],[42,0,0,0,0,0]],[out,out]),
+    face:[look(0),look(4,{eyes:1}),look(7,{gasp:1}),look(18,{gasp:1}),look(28,{gasp:.62}),look(39)] },
+  { ...short([start,[6,-5,-3,8,-2,0,front,front],[13,-2,8,-5,8,0,chest,chest,0,-4],
+    [17,-4,4,2,5,0,belt,belt,0,-3],[24,-2,6,-4,6,0,hip,hip,0,-3],
+    [41,-3,6,-2,5,0,hip,hip,0,-4],[48,-4,1,5,-1,0,belt,belt],[55,0,0,0,0,0]]),nod:.14,
+    face:[look(0),look(6,{intent:.96}),look(12,{eyes:1,intent:1,pout:.6}),look(18,{eyes:.1,intent:1,pout:.57}),
+      look(41,{eyes:.12,intent:1,pout:.45}),look(53)] },
+  { ...short([start,[6,-6,1,13,-3,0,hip,hip],[13,-1,9,-4,14,0,bend,hello,.46,-6],
+    [25,-5,-8,4,-12,0,hello,bend,.77,6],[37,-2,7,-3,9,0,bend,up,.68,-5],
+    [49,-4,-4,4,-6,0,up,hip,.4,3],[57,-6,1,9,4,0,belt,belt],[64,-1,-1,-3,-1,0],[70,0,0,0,0,0]],[out,out]),
+    face:[look(0),look(6,{eyes:1}),look(11,{gasp:.7,dizzy:1}),look(50,{gasp:.83,dizzy:1}),
+      look(57,{eyes:1,gasp:.35}),look(64)] },
+  { ...short([start,[12,-1,-2,2,-6,0],[25,-5,-3,19,-9,0],[30,-3,1,5,3,0],
+    [42,-4,2,12,7,0],[54,-6,4,24,9,0],[59,-6,4,23,10,0],
+    [64,0,-1,-8,-3,0,up,up,.63],[69,-4,-2,3,-1,0,front,front,.2],[81,0,0,0,0,0]]),nod:.1,
+    face:[look(0),look(13,{eyes:.66}),look(22,{eyes:1}),look(30,{eyes:.62}),look(42,{eyes:1}),
+      look(60,{eyes:1}),look(64,{gasp:.8}),look(71,{gasp:.39}),look(79)] },
+  { ...short([start,[10,-4,2,9,3,0,hip,front],[17,-6,-3,13,-3,0,hip,cheek,1],
+    [23,-3,-3,6,-5,0,hip,hi,1],[32,-6,2,11,2,0,front,front,.31],
+    [39,-3,4,7,5,0,cheek,hip,1],[47,-5,4,10,2,0,hi,hip,1],[54,-3,0,6,2,0,front,hip,.31],[62,0,0,0,0,0]]), nod:.3,
+    face:[look(0),look(8,{pout:.9}),look(17,{eyes:1,pout:1}),look(29,{pout:1}),
+      look(39,{eyes:1,pout:1}),look(50,{pout:.94}),look(62)] },
+  { ...short([start,[7,-5,0,11,0,.21,belt,belt],[13,0,-4,-10,-5,1,chest,ear],
+    [19,-6,-2,12,-3,.8,chest,front],[23,-1,-3,-5,-4,1,chest,cheek],
+    [30,-5,2,11,1,.86,chest,front],[35,-1,3,-4,5,1,chest,cheek],
+    [42,-4,2,9,3,.73,chest,front],[50,-2,-1,0,-3,.52,hip,hip],[60,0,0,0,0,0]]),nod:.33,
+    face:[look(0),look(7,{grin:1}),look(13,{eyes:1,grin:1}),look(40,{eyes:1,grin:1}),
+      look(49,{grin:1}),look(60)] },
+  { ...short([start,[5,0,-3,-4,1,.19,hip,hip],[11,-6,4,8,7,.5,cheek,cheek,1,-3],
+    [20,-4,2,5,6,.18,cheek,cheek,1,-2],[32,-5,-4,9,-6,.26,cheek,cheek,1,3],
+    [42,-4,-4,5,-5,.71,front,cheek,1,4],[49,-5,1,8,1,.31,chest,chest,.45],[60,0,0,0,0,0]]),
+    face:[look(0),look(6,{grin:.8}),look(11,{eyes:1,grin:1}),look(18,{eyes:1,grin:1}),
+      look(24,{wink:1,grin:1}),look(31,{eyes:1,grin:1}),look(43,{grin:1}),look(59)] },
 ];

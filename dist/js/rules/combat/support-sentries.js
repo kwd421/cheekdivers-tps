@@ -2,7 +2,7 @@ import { CALLS } from "../../content/calls.js";
 import { overlapShape } from "../../engine/areas.js";
 import { Vec3 } from "../../engine/lib/math/vec3.js";
 import { angleDelta, smooth } from "../../engine/lib/math/scalar.js";
-import { occupiedSeat, vehicleShake } from "../game/vehicle-drive.js";
+import { mountedGunSeat, vehicleShake } from "../game/vehicle-drive.js";
 import { combatEvent, combatId } from "../simulation/combat-events.js";
 import { random } from "../simulation/context.js";
 import { rulesOf } from "../../content/games/rules-of.js";
@@ -122,7 +122,7 @@ export class SupportSentries {
       if (slot.disabled || slot.broken || !slot.sentryOwner) continue;
       if (entry.cover) {
         if (slot.sentryOwner !== player) continue;
-      } else if (player.vehicle !== slot || occupiedSeat(player)?.role !== "gunner" || slot.occupants[player.vehicleSeat] !== player ||
+      } else if (player.vehicle !== slot || !mountedGunSeat(player) || slot.transfer || slot.occupants[player.vehicleSeat] !== player ||
         combat.dead || player.dead || player.extracted || slot.carried || slot.stowed) continue;
       slot.invulnerabilityLeft -= dt;
       slot.lifetimeLeft -= dt;
@@ -278,7 +278,10 @@ export class SupportSentries {
   }
   aimGun(slot, spec, dt) {
     const { player, input } = this.combat, { camera } = input;
-    if (!input.active || input.uiBlocked || player.inventoryOpen) return false;
+    if (!input.active || input.uiBlocked || player.inventoryOpen) {
+      if (spec.draw) slot.pendingShot = 0;
+      return false;
+    }
     // Use the same centre ray as the handheld gun. A world pick on its own
     // can be behind a nearby soldier and miss because of the camera offset.
     if (input.pointer.inside && input.aimBeam?.perspective && this.combat.frameInput.thirdPerson)
@@ -300,7 +303,16 @@ export class SupportSentries {
       const point = this.gunDirection(slot).multiplyScalar(local.length()).add(pivot);
       landing.x = point.x; landing.y = point.y; landing.z = point.z; landing.shown = true;
     }
-    return slot.nextShot <= 1e-8 && (input.buttons.has(0) || input.singleFire || input.clicks.some(click => click.button === 0));
+    const trigger = input.buttons.has(0) || input.singleFire || input.clicks.some(click => click.button === 0);
+    if (!spec.draw) return slot.nextShot <= 1e-8 && trigger;
+    // Buffer a tap through the hatch opening. A held burst stops on release,
+    // with a short ready period before the arms and muzzle fold away.
+    slot.pendingShot = trigger && slot.draw < 1 ? spec.draw+spec.linger : Math.max(0,slot.pendingShot-dt);
+    if (trigger || slot.pendingShot || input.buttons.has(2)) slot.hold = spec.linger;
+    if (slot.draw < 1 || slot.nextShot > 1e-8 || Math.abs(slot.aimYaw) > spec.arc) return false;
+    if (!trigger && !slot.pendingShot) return false;
+    slot.pendingShot = 0;
+    return true;
   }
   // No target: it turns clockwise seen from above (yaw going down: a yaw up
   // turns +z toward +x, counter-clockwise) and its barrel goes back to level.
@@ -322,7 +334,7 @@ export class SupportSentries {
     const { combat } = this, { slot, attack } = entry, { spec } = attack, owner = combat.player;
     // Apply the bed's local pitch and roll to the muzzle and the shot
     // after aiming, in the same order as the gun model.
-    if (!entry.cover && vehicleShake(slot, shake)) {
+    if (!entry.cover && !spec.draw && vehicleShake(slot, shake)) {
       tilt(this.frame.up, this.frame.forward, shake.x);
       tilt(this.frame.right, this.frame.up, shake.z);
       mountPoint(slot, spec, pivot, this.frame);

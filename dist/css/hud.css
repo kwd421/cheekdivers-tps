@@ -257,6 +257,16 @@
 
 .weapon-hud .ammo-menu [hidden],.weapon-hud [data-grenade-slot] .slot-art[hidden]{display:none}
 
+.reel-gauge:not([hidden]){position:absolute;left:50%;bottom:calc(9% + 39px);transform:translateX(-50%);
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px;
+  width:clamp(175px,21vw,286px);padding:7px 14px 8px 12px;color:#fff7da;text-shadow:0 1px #201718;
+  font-size:14px;font-weight:800;line-height:1.13;background:rgba(29,32,46,.89);border-radius:13px 6px}
+.reel-gauge i{overflow:hidden;border-radius:2px;background:#554f55;box-shadow:0 0 0 2px #181821;height:10px}
+.reel-gauge b{display:block;height:100%;transform-origin:left;background:linear-gradient(#b5fff1 34%,#66d9c2 35%)}
+.reel-gauge i:last-child{height:7px;background:linear-gradient(90deg,#554f55 68%,#853f39 68%)}
+.reel-gauge i:last-child b{background:#ffd174}
+.reel-gauge.taut i:last-child b{background:#ff6652}
+.reel-gauge.taut span:last-of-type{color:#ff9c89}
 .interaction-prompt [hidden]{display:none}
 .interaction-prompt.seated{top:auto;bottom:9%;width:max-content;max-width:94%}
 .interaction-prompt.seated .prompt-pill{height:auto;min-height:28px;padding:5px 12px;white-space:normal;text-align:center;line-height:1.3}
@@ -466,4 +476,20 @@ body:has(.flight-loadout.down) .mission-flight .mission-keys{display:none}
   padding: .42em 1.06em; border-radius: 2em; white-space: nowrap;
   color: #fff2cf; border: 1.5px solid #ffdf94;
   background: #192d42f5; font-size: clamp(14px, 2vmin, 19px);
+}
+
+.ew-pages {
+  display: flex; justify-content: center; align-items: center; gap: 1em;
+  position: absolute; bottom: 101%; width: 100%;
+  color: #e0ebee; font-size: clamp(14px, 2vmin, 19px);
+  text-shadow: 0 1px 3px #0c1b2d, 0 0 7px #0c1b2d;
+}
+.ew-pages .selected { color: #ffdd82; box-shadow: 0 2px #ffcf68; }
+.ew-pages i {
+  display: grid; justify-items: center; width: .77em; height: 1.15em;
+  background: #142637; border: 2px solid #fff4d6; border-radius: .46em;
+}
+.ew-pages i::before {
+  content: ""; width: .17em; height: .39em; margin-top: .13em;
+  background: #ffd670; border-radius: .1em;
 }

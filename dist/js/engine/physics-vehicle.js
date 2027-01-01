@@ -265,16 +265,17 @@ export class PhysicsVehicles {
   // chassis, preserving its linear momentum, pitch and roll. Tyres is a preset of
   // brake torque, longitudinal and front/rear lateral grip multipliers.
   // Omitting it restores the authored values on all wheels.
-  drive(handle, { forward = 0, right = 0, brake = 0, handBrake = 0, gear = 0, clutch = 1, turn = 0, yawRate = 0, tyres = null }) {
+  drive(handle, { forward = 0, right = 0, brake = 0, handBrake = 0, gear = 0, clutch = 1, turn = 0, yawRate = 0, tyres = null, holdYaw = false }) {
     setTyres(handle, tyres);
     if (handle.settling && (forward || right || handBrake || turn)) setDamping(handle, 0);
     handle.controller.SetDriverInput(forward, right, brake, handBrake);
     handle.controller.GetTransmission().Set(gear, clutch);
-    if (!turn && handle.turn && handle.inWorld) { handle.turn = 0; this.#turn(handle); } // let go: it stops turning
+    const stop = !turn && (handle.turn || holdYaw && !yawRate && handle.yawRate);
+    if (stop && handle.inWorld) { handle.turn = handle.yawRate = 0; this.#turn(handle); }
     handle.turn = turn;
     handle.yawRate = yawRate;
     // Only the throttle or a turn wakes it: a parked one held on its brake sleeps.
-    if (handle.inWorld && (forward || turn) && !this.bi.IsActive(handle.id)) this.bi.ActivateBody(handle.id);
+    if (handle.inWorld && (forward || turn || yawRate) && !this.bi.IsActive(handle.id)) this.bi.ActivateBody(handle.id);
     if (turn || yawRate) this.#turn(handle);
   }
 
@@ -313,9 +314,10 @@ export class PhysicsVehicles {
     return off;
   }
 
-  // An impulse (N·s) at a world point.
+  // An impulse (N·s) at a world point, or through the centre of mass.
   push(handle, impulse, at) {
     this.v.Set(impulse.x, impulse.y, impulse.z);
+    if (!at) { this.bi.AddImpulse(handle.id, this.v); return; }
     this.r.Set(at.x, at.y, at.z);
     this.bi.AddImpulse(handle.id, this.v, this.r);
   }

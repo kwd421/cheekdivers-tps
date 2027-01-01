@@ -12,6 +12,11 @@ function reserve(mode, v, seat, out) {
   if (v.spec.rider?.palm && !v.broken) {
     mode.player.mounting = v;
     v.transfer = out ? -.001 : .001;
+    if (v.spec.walker) {
+      v.draw = v.hold = v.gestureTime = 0;
+      v.pendingShot = 0;
+      v.gesture = "";
+    }
     v.events.push("bend");
   }
   v.boarding[seat] = mode.player;

@@ -79,7 +79,7 @@ assert.equal(blasts[0][2].ignore, car.collider);
 assert.equal(car.collider.disabled, false);
 assert.equal(car.collider.trigger, false);
 
-// Blast traces skip only the origin body, for both static and moving records.
+// A wall still stops a shot. Blast damage reaches across it.
 const wall = { ...body, x: 6, w: 1, d: 2, angle: 0 };
 const space = { dynamic: [body, wall], cells: new Map(), cellSize: 8, height: () => -10 };
 const sight = new SightRules(space, () => []);
@@ -92,7 +92,7 @@ const blastCombat = { player: { position: new Vec3() }, quake: 0,
   damage: { deal: hit => blastHits.push(hit) } };
 const grenades = new Grenades(blastCombat, null);
 grenades.explode(new Vec3(0, 1, 0), { radius: 10, damage: 95, sound: false }, { ignore: body });
-assert.equal(blastHits.length, 2, 'blast reaches passenger and exposed enemy; wall shelters the other');
+assert.equal(blastHits.length, 3, "blast reaches passenger and both enemies, including the one behind the wall");
 
 const extra = { x: 0, z: 0, yaw: 0, range: 10, halfAngle: Math.PI / 6 };
 const sees = (x, z, yaw = Math.PI) => visionContains(x, z, 0, 0, yaw, 2, 25, Math.PI / 6, extra);
@@ -101,7 +101,7 @@ assert.equal(sees(0, 11), false);
 assert.equal(sees(6, 6), false);
 assert.equal(sees(0, -20), true);
 assert.equal(sees(0, 20, 0), true);
-console.log('vehicle combat: surface melee, wall/height/range, idle stamina, one blast, occlusion and combined vision passed');
+console.log('vehicle combat: surface melee, wall/height/range, idle stamina, one blast, shot occlusion and combined vision passed');
 
 test('a tank round hits the occupied truck once, and friendly explosives hit its hull', async t => {
   const sim = await raid(t, { id: 'shoulder-random' });
@@ -148,22 +148,23 @@ test('a tank round hits the occupied truck once, and friendly explosives hit its
   assert.equal(vitals.health, after, 'the vehicle explodes only once');
 });
 
-test('blast falloff follows the rotated vehicle surface, height and cover', () => {
+test('blast falloff follows the rotated surface and height through cover', () => {
   const hull = { ...body, hp: 1000 };
   const field = { ...space, records: [], dynamic: [hull, wall], vehicles: [{ collider: hull }], floorHeightAt: () => 0 };
   const blasts = new Grenades({ ...blastCombat, cover: new CoverSystem(field),
     ai: { ...blastCombat.ai, enemies: [], world: field, sight: new SightRules(field, () => []) },
     player: { position: new Vec3(40, 0, 40) } });
   const shell = unitRow('carrier').rangeAttack.blast;
-  blasts.explode(new Vec3(7, 1, 0), shell); // wall at 6, hull edge at 3
   blasts.explode(new Vec3(-7.6, 1, 0), shell);
   blasts.explode(new Vec3(0, 6.6, 0), shell);
   blasts.explode(new Vec3(0, 1, 0), shell, { ignore: hull });
-  assert.equal(hull.hp, 1000, 'blocked, missed or own blast');
+  assert.equal(hull.hp, 1000, 'missed or own blast');
+  blasts.explode(new Vec3(7, 1, 0), shell); // wall at 6, hull edge at 3
+  assert.equal(hull.hp,940,'pressure reaches the far side of the wall');
   blasts.explode(new Vec3(-7, 1, 0), shell);
-  assert.equal(hull.hp, 940, '4m from the hull, 7m from the centre');
+  assert.equal(hull.hp, 880, '4m from the hull, 7m from the centre');
   blasts.explode(new Vec3(-3.5, 1, 0), shell);
-  assert.equal(hull.hp, 850, 'inner radius at the nose');
+  assert.equal(hull.hp, 790, 'inner radius at the nose');
 });
 
 test('a deployed mortar respects its grace period and takes tank splash at the edge', async t => {
@@ -235,7 +236,7 @@ test('a heavy side blast rolls the truck, mirrors the airborne crew and lets the
   assert.ok(states.every(s => s.player.vehicle === v && s.combat.vitals.health === 100));
 });
 
-test('cover stops pressure, light hits rock a parked car and a nearby tank wreck rolls it without damage', async t => {
+test('cover transmits pressure, light hits rock a parked car and a nearby tank wreck rolls it without damage', async t => {
   const { sim, v } = await seatedRaid(t, VEHICLES.grandeur, false, 1);
   sim.runtime.releaseVehicle();
   sim.player.place(-12, 0, 0);
@@ -246,7 +247,8 @@ test('cover stops pressure, light hits rock a parked car and a nearby tank wreck
     return angle;
   };
   sim.combat.grenades.explode({ x: 2, y: 1, z: 0 });
-  assert.ok(peak(40) < .02 && v.collider.hp === v.spec.hp);
+  const through = peak(40);
+  assert.ok(through > .02 && v.collider.hp < v.spec.hp);
   sim.combat.grenades.explode({ x: 1.1, y: 1, z: 0 }, unitRow('signaller').rangeAttack.blast);
   const tilt = peak(120), hp = v.collider.hp;
   assert.ok(tilt > .01 && tilt < .6 && hp < v.spec.hp);

@@ -2,11 +2,11 @@ import * as THREE from "three";
 import { directLookEnabled, settings, hipGain } from "../../rules/settings/settings.js";
 import { emoteFor } from "../../content/anim/chibi-humanoid.js";
 import { TPS_CAMERA } from "../../content/camera/tps.js";
-import { frameWork, placeWork } from "./camera-work.js";
+import { frameWork, placeWork, frameDriver, roadRise, seatAnchor } from "./camera-work.js";
 import { smoothDamp } from "../../engine/lib/math/scalar.js";
 import { SpatialCandidates } from "../../engine/spatial-grid.js";
 import { occupiedSeat } from "../../rules/game/vehicle-drive.js";
-import { frameDriver, frameFall, frameShoulder, fitShoulder, overSeat, roadRise, seatAnchor } from "./camera-framing.js";
+import { frameFall, frameShoulder, fitShoulder, overSeat } from "./camera-framing.js";
 import { actorFrame } from "./actor-snapshot.js";
 import { rulesOf } from "../../content/games/rules-of.js";
 import { gameFor } from "../../content/games/index.js";
@@ -182,7 +182,7 @@ export class TpsCamera {
     // The held map lets her walk, but takes the aim and fire buttons.
     this.mapHeld = uiBlocked;
     const tool = !paused && !uiBlocked && !player.dead && this.mode?.mission?.view?.tool;
-    const fishing = frameWork(this, player, tool, render, input, dt);
+    const mounting = frameWork(this, player, tool, render, input, dt);
     this.uiBlocked = uiBlocked || !!tool;
     // Keep the lock through a held map so closing it cannot jump the view.
     input.centredPointer = true;
@@ -194,11 +194,11 @@ export class TpsCamera {
     const wasDown = this.fall.active;
     frameFall(this, player, paused ? 0 : dt);
     const waiting = (wasDown || this.fall.active) && !this.spectating;
-    this.look(render, input, paused, fishing || this.uiBlocked || player.inventoryOpen || waiting, dt);
+    this.look(render, input, paused, mounting || this.uiBlocked || player.inventoryOpen || waiting, dt);
     // Use held edges: workers and co-op clear presses before the view runs.
     const held = Boolean(input.keys?.has(this.n.shoulderKey));
     if (held && !this.shoulderHeld && !paused && !uiBlocked && !this.fall.active) {
-      if (this.ride && !this.riding.passenger) this.riding.align = true;
+      if (this.ride && !this.riding.passenger && !this.ride.spec.walker) this.riding.align = true;
       else if (this.riding.passenger) this.riding.side *= -1;
       else this.swapShoulder();
     }
@@ -274,7 +274,7 @@ export class TpsCamera {
       // Her snapshot's own flags where she is one (a worker's or a guest's mirror).
       const gait = player.snapshot ? actorFrame(player) : player;
       const pose = player.snapshot ? gait.name : player.snapshotPose?.name;
-      smoothDamp(this.gesture, emoteFor.has(pose) && !v && !fallen ? 1 : 0, n.gesture.ease, dt);
+      smoothDamp(this.gesture, !fallen && (v ? player.vehicle?.gesture : emoteFor.has(pose)) ? 1 : 0, n.gesture.ease, dt);
       smoothDamp(this.sprint, !fallen && gait.sprinting && gait.moving ? 1 : 0, n.sprintEase, dt);
       // A wall behind a falling body shortens the arm. Shorten the
       // camera's lag with it so the body cannot fall out of the frame.
@@ -349,7 +349,8 @@ export class TpsCamera {
     // The player's field of view (settings), ADS narrowing it by the rig's ratio.
     const wide = settings.general.tpsFov ?? n.fov, camera = render.camera;
     const adsFov = gunner ? n.vehicle.gunnerAdsFov : n.adsFov;
-    const fov = seated * (wide + ride.fov) + foot * wide * (1 + (adsFov / n.fov - 1) * a);
+    const shore = this.work.shore ? focus * Math.max(0, Math.min(10, 87 - wide)) : 0;
+    const fov = seated * (wide + ride.fov) + foot * (wide * (1 + (adsFov / n.fov - 1) * a) + shore);
     if (camera.isPerspectiveCamera && (camera.fov !== fov || camera.near !== NEAR)) {
       camera.fov = fov; camera.near = NEAR; camera.updateProjectionMatrix();
     }

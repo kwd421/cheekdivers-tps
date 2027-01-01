@@ -7,6 +7,7 @@ import { breachHeight } from "../../../content/combat/support-pod.js";
 import { blastPressure, shockwaveRadius } from "../../../rules/simulation/grenade-rules.js";
 
 export const frameDetailRange=54;
+export const rubbleLifetime=10;
 export const plungerHalf=[.53,.8,.51];
 const {clamp}=MathUtils;
 const at=new Vector3(), turn=new Quaternion(), offset=new Vector3(), vec=new Vector3();
@@ -329,9 +330,17 @@ export class FrameFailure {
     }
     // Do not freeze an airborne or tipping piece at a fixed cue.
     // Drop a resting island with sub-pixel jitter and bound runaway bodies.
-    if(!busy || (this.age>6.5 && !moving) || this.age>12) {
+    if(!busy || (this.age>6.5 && !moving) || this.age>rubbleLifetime-2) {
       if(this.drop) { world.release(this.drop);this.drop=null; }
+      // Retire the physics before lowering the picture. Measure each
+      // panel once, in its final orientation, against its own patch of ground.
+      this.settled=Math.max(3,this.age);
       for(const p of this.panels) {
+        const [x,y,z]=p.current;
+        const ground=this.floor?.(x,z) ?? this.root.position.y;
+        vec.set(0,1,0).applyQuaternion(turn.fromArray(p.current,3).invert());
+        const [w,h,d]=p.half;
+        p.depth=Math.max(.1,y-ground+Math.abs(w*vec.x)+Math.abs(h*vec.y)+Math.abs(d*vec.z)+.18);
         p.previous.set(p.current);
         world.release(p.handle);
         p.handle=null;
@@ -348,7 +357,16 @@ export class FrameFailure {
       if(this.topStrike) view?.punch?.(this.cause,power);
       else view?.collapse?.(root,w,d,side,power,0,this.originX<0?-1:1);
     }
-    let blow=null;
+    let blow=null, sink=0;
+    if(this.finished) {
+      if(this.settled==null) return false;
+      this.age+=dt;
+      if(this.age>=rubbleLifetime) {
+        for(const p of this.panels) this.batch.setVisibleAt(p.index,false);
+        return false;
+      }
+      sink=MathUtils.smoothstep(this.age,this.settled,rubbleLifetime);
+    }
     for(const p of this.panels) {
       if(!p.scorched && age>=p.charAt) {
         const f=Math.min(1,(age-p.charAt)/.22), soot=p.soot*f*(2-f);
@@ -359,6 +377,7 @@ export class FrameFailure {
       const values=this.finished ? p.current : this.stage.frames(p,pose);
       turn.fromArray(values,3);
       at.fromArray(values).sub(offset.copy(p.center).applyQuaternion(turn));
+      if(sink) at.y-=p.depth*sink;
       this.batch.setMatrixAt(p.index,basis.compose(at,turn,unit).premultiply(this.space));
       if(p.hit && (!blow || p.hit>blow.hit)) blow=p;
     }
@@ -373,6 +392,6 @@ export class FrameFailure {
       this.nextCue=age+.45;
     }
     for(const p of this.panels) p.hit=0;
-    return !this.finished;
+    return true;
   }
 }

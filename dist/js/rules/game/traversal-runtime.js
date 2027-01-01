@@ -1,3 +1,4 @@
+import { angleDelta } from "../../engine/lib/math/scalar.js";
 import { emoteFor } from "../../content/anim/chibi-humanoid.js";
 import { boardFacing } from "../simulation/hit-pose.js";
 import { recordFallPush } from "../simulation/fall-push.js";
@@ -153,12 +154,17 @@ export class TraversalRuntime {
     yield;
     if (input.consume("Backquote")) this.whistle();
     if (input.pressed?.size && !player.fishing && rulesOf(this.map).thirdPerson) for (const code of input.pressed) {
-      const selected = emoteFor.get(code);
+      const selected = player.vehicle?.spec.walker?.gestures.find(g => g.id === code) ?? emoteFor.get(code);
       if (!selected) continue;
       input.consume(code);
       this.combat.emoteAt = this.combat.emoteAt != null && selected === this.combat.emote ? null : this.combat.elapsed;
       this.combat.emote = selected;
       this.combat.emoteYaw = input.camera?.yaw ?? player.yaw;
+      const v = player.vehicle;
+      if (v?.spec.walker && this.combat.emoteAt != null) {
+        const angle = Math.abs(angleDelta(v.yaw, this.combat.emoteYaw));
+        this.combat.emoteAt += Math.max(0, angle/v.spec.walker.turn - .1);
+      }
     }
     if (this.combat.emoteAt != null && (!input.active || input.uiBlocked || input.callHeld || input.pressed.size ||
         input.buttons.size || input.clicks.length || input.singleFire || passing || this.boarding || this.mission?.channel))

@@ -1,6 +1,5 @@
-import { actorFrame } from "./actor-snapshot.js";
-import { CAST, PAIL } from "../../content/anim/fishing.js";
-import { angleDelta, lerp, smoothDamp, smooth } from "../../engine/lib/math/scalar.js";
+import { vehicleSeatPoint } from "../../rules/game/vehicle-drive.js";
+import { angleDelta, smoothDamp, smooth } from "../../engine/lib/math/scalar.js";
 import { settings } from "../../rules/settings/settings.js";
 
 const DEG = Math.PI / 180;
@@ -30,7 +29,7 @@ function dismountSide(camera, mount, v) {
 }
 
 // Move the lens around the same shoulder pivot, retaining the actual aim.
-// Tools take mouse input. Fishing only locks the view, leaving E free.
+// At the shore preserve the player’s aim and the ordinary mouse orbit.
 export function frameWork(camera, player, tool, render, input, dt) {
   const { work } = camera;
   const fish = !player.dead && player.fishing;
@@ -60,26 +59,16 @@ export function frameWork(camera, player, tool, render, input, dt) {
     work.yaw = work.pitch = 0;
   } else if (fish) {
     work.mount = null;
-    const reel = fish.caught ? fish.cast-fish.pull : -1;
-    // Pull back before the flip. Stay above the rim while the fish crosses
-    // the head, then follow it down instead of aiming at the float.
-    const close = smooth(CAST.breach,1.32,reel)*(1-smooth(2.11,CAST.toss+.12,reel));
-    const arc = smooth(2.11,CAST.toss+.08,reel)*(1-smooth(CAST.toss+.34,CAST.recast,reel));
-    const aspect = render.camera?.aspect || 16/9;
-    const fall = Math.max(0,actorFrame(player).position.y-fish.level);
-    // When the bank is narrow the case opens behind the chair. Share
-    // the space between that outer edge and the bobber until the catch.
-    const bank = Math.max(0,-PAIL.layouts[fish.kit ?? 0].boxZ);
-    const frame = Math.max(1.66+.625*fall+.19*bank,(fish.d*.5+1.38+.54*bank)/aspect);
-    work.back = (frame*(1-close)+close*1.036)/Math.tan((settings.general.tpsFov ?? camera.n.fov)*DEG/2)-camera.n.distance;
-    // Look across the cheek while humming. Square up to both ends of
-    // the line before the first peck, keeping the float in the shot.
-    const lull = smooth(.46,1.38,fish.cast)*(1-smooth(fish.bite-2.91,fish.bite-1.7,fish.cast));
-    work.yaw = angleDelta(camera.yaw,fish.yaw+1.42-.495*close-.181*lull);
-    work.pitch = .165+.041*fall*(1-close)-camera.pitch+.037*close;
-    work.shore = fish;
-    work.center = lerp(lerp(.49*fish.d-.44*bank,.405,close),.39-.28*bank,arc);
-    work.rise = lerp(lerp(.477-.59*fall,.768,close),.887,arc);
+    work.shore = true;
+    // Follow the recoil, keeping the chair in frame. Never turn or
+    // pitch the lens for a cast, strike or catch.
+    const t = fish.hook>=0 && fish.pull>=0 && !fish.caught ? fish.cast-fish.pull : -1;
+    const follow = smooth(.012,.259,t)*(1-smooth(1.922,2.465,t));
+    work.yaw = work.pitch = 0;
+    work.rise = -.66*follow;
+    work.dx = -2.02*follow*Math.sin(fish.yaw);
+    work.dz = -2.02*follow*Math.cos(fish.yaw);
+    work.back = .56+.837*follow;
   } else if (tool) {
     work.shore = work.mount = null;
     tool.move(input,dt);
@@ -88,12 +77,12 @@ export function frameWork(camera, player, tool, render, input, dt) {
     work.pitch = tool.pitch * DEG - camera.pitch;
   }
   if (!mount) work.exitSide = 0;
-  const focus = mount ? 1-smooth(1.36,mount.spec.rider.leap-.04,-mount.transfer) : tool || fish ? 1 : 0;
+  const focus = mount ? 1-smooth(1.36,mount.spec.rider.leap-.04,-mount.transfer) : fish ? smooth(.63,1.03,fish.age) : tool ? 1 : 0;
   const folding = work.shore && !fish && !player.dead && !player.rolling && !player.aiming;
   if (dt > 0) smoothDamp(work, focus, mount ? .18 : leaving ? .24 : fish ? .29 : folding ? .228 : .135, dt);
   if (!fish && work.value < .002) work.shore = null;
   if (leaving && work.value < .002) work.mount = null;
-  return !!(fish || mount);
+  return !!mount;
 }
 
 export function placeWork(camera, focus) {
@@ -103,10 +92,93 @@ export function placeWork(camera, focus) {
     camera.hand.x += (v.x+Math.sin(v.yaw)*work.center-camera.hand.x)*focus;
     camera.hand.z += (v.z+Math.cos(v.yaw)*work.center-camera.hand.z)*focus;
     camera.hand.y += (v.y+work.rise-camera.hand.y)*focus;
-  } else if (work.shore && focus) {
-    const dir = work.shore.yaw, center = work.center;
-    camera.hand.x += (camera.anchor.x+Math.sin(dir)*center-camera.hand.x)*focus;
-    camera.hand.z += (camera.anchor.z+Math.cos(dir)*center-camera.hand.z)*focus;
-    camera.hand.y += (camera.anchor.y-camera.n.pivot+work.rise-camera.hand.y)*focus;
-  } else camera.hand.y += work.rise * focus;
+  } else {
+    if (work.shore) {
+      camera.hand.x += work.dx*focus;
+      camera.hand.z += work.dz*focus;
+    }
+    camera.hand.y += work.rise * focus;
+  }
+}
+
+// The seat on the drawn vehicle. A gunner orbits the gun but the camera
+// follows the trunnion so slewing does not swing the lens a second time.
+export function seatAnchor(vehicle, seat, out) {
+  return seat ? vehicleSeatPoint(vehicle, seat.role === "gunner" ? vehicle.spec.sentry : seat, out) : vehicle;
+}
+
+// Follow the road over a quarter body length. Only suspension travel
+// and steep drops (over 1 in 2) should lag behind the displayed chassis.
+export function roadRise(ride, v) {
+  if (ride.mix < 1 || ride.passenger) return 0;
+  const travel = Math.hypot(v.x - ride.x, v.z - ride.z);
+  if (travel < .00001) return 0;
+  const grade = Math.max(-.5, Math.min(.5, (v.y - ride.y) / travel));
+  ride.grade += (grade - ride.grade) * (1 - Math.exp(-4 * travel / v.spec.d));
+  return ride.grade * travel;
+}
+
+// Follow changes of course, never an idle timer. A glance stays where
+// the driver left it. The shoulder key explicitly asks to face the road.
+export function frameDriver(rig, v, dt, camera, previous) {
+  const r = rig.n.vehicle, spec = v.spec, length = spec.d, ride = rig.riding;
+  if (spec.walker) {
+    const aim = rig.zoom.value;
+    ride.want = spec.walker.back - .86*aim;
+    ride.pitch = .17;
+    ride.fov = 4 - 11*aim;
+    const shoulder = spec.walker.shoulder * rig.side * (1 - rig.gesture.value);
+    smoothDamp(rig.bend, shoulder, r.turnEase, dt);
+    if (ride.tilt && previous < 1) rig.pitch += (ride.pitch - rig.pitch) * (ride.mix - previous) / (1 - previous);
+    return;
+  }
+  smoothDamp(rig.rideSpeed, Math.min(1, Math.abs(v.speed) / spec.speed), r.speedEase, dt);
+  // Solve the rear bumper's screen width and the camera tilt together.
+  const wide = Math.tan(((settings.general.tpsFov ?? rig.n.fov) + r.fov) * Math.PI / 360) * (camera?.aspect || 16 / 9);
+  // Open the lens early, before top speed.
+  const speed = settings.general.motionSicknessRelief ? 0 : rig.rideSpeed.value;
+  const fast = speed * (2 - speed);
+  if (ride.spec !== spec || ride.wide !== wide) {
+    const up = Math.max(r.minUp, r.up * length, spec.cameraHeight || 0), depth = spec.w / (2 * r.fill * wide);
+    let back = length / 2 + depth;
+    for (let i = 0; i < 3; i++) {
+      const tilt = Math.atan2(up - spec.height * r.look, back);
+      back = length / 2 + (depth - (up - spec.height / 2) * Math.sin(tilt)) / Math.cos(tilt);
+    }
+    back = Math.max(r.minBack, back);
+    ride.back = Math.hypot(back, up);
+    ride.pitch = Math.atan2(up - spec.height * r.look, back);
+    ride.spec = spec; ride.wide = wide;
+  }
+  ride.want = ride.back * (1 + r.speedBack * fast);
+  ride.fov = r.fov + r.speedFov * fast;
+  // The final camera pass advances the anchor. Take the course from the driver samples.
+  const dx = v.x - ride.courseX, dz = v.z - ride.courseZ;
+  ride.courseX = v.x; ride.courseZ = v.z;
+  if (previous < 1 || v.speed < 2 || ride.align) ride.slip = 0;
+  else if (dx * dx + dz * dz > .0001) {
+    const slip = angleDelta(v.yaw, Math.atan2(dx, dz));
+    ride.slip = Math.max(-.32, Math.min(.32, slip * .58)) * smooth(.08, .27, Math.abs(slip)) * smooth(2, 4, v.speed);
+  }
+  const heading = v.yaw + (ride.slip || 0);
+  const turn = angleDelta(ride.yaw, heading), ahead = angleDelta(rig.yaw, heading + Math.PI);
+  ride.yaw = heading;
+  if (rig.looking) ride.align = ride.tilt = false;
+  if (dt <= 0) return;
+  const follow = !rig.looking && v.speed > .5 && Math.abs(ahead) < r.trackAngle * DEG;
+  const k = 1 - Math.exp(-dt / r.turnLag);
+  ride.lag = ride.align ? ahead : follow ? ride.lag + turn : 0;
+  rig.yaw += ride.lag * k;
+  ride.lag *= 1 - k;
+  const bend = follow ? Math.max(-1, Math.min(1, -ride.lag * 5)) * Math.min(1, v.speed / 6) : 0;
+  smoothDamp(rig.bend, bend * r.lookAhead, r.turnEase, dt);
+  const slope = Math.min(r.slope * DEG, Math.max(-r.slope * DEG, (v.pitch || 0) * .55));
+  // Separate short suspension pitches from the longer change of slope.
+  ride.roadPitch += (slope - ride.roadPitch) * (1 - Math.exp(-dt / r.follow));
+  const tilt = (ride.roadPitch - ride.slope) * k;
+  ride.slope += tilt;
+  if (ride.tilt && previous < 1) rig.pitch += (ride.pitch - rig.pitch) * (ride.mix - previous) / (1 - previous);
+  else if (ride.align) rig.pitch += (ride.pitch + ride.slope - rig.pitch) * k;
+  else if (follow) rig.pitch += tilt;
+  if (ride.align && Math.abs(ahead) < .002 && Math.abs(ride.pitch + ride.slope - rig.pitch) < .002) ride.align = false;
 }

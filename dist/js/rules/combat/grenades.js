@@ -70,13 +70,11 @@ export class Grenades {
     this.dropRay = { flight: true, whole: true, normalOut: this.blastNormal, maxDistance: 0 };
     this.blastHit = {};
     this.blastIgnore = null;
-    this.blastProp = null;
     this.blastEnemies = [];
     this.blastProps = combat.cover?.breakables?.filter(r => [r.breakable.by].flat().includes("blast")).map(collider => ({ collider })) ?? [];
     for (const v of world.vehicles ?? []) if (v.collider?.hp !== undefined) this.blastProps.push(v);
     this.blastDistance = ({ position: p }) => this.blastMetric(this.blastArea, this.blastChest.set(p.x, p.y + CHEST_HEIGHT, p.z));
     this.byBlastDistance = (a, b) => this.blastDistance(a) - this.blastDistance(b);
-    this.blastTrace = { skip: r => r === this.blastIgnore || r === this.blastProp };
     this.velocity = new Vec3();
     this.angular = new Vec3();
     this.groundNormal = new Vec3(0, 1, 0);
@@ -398,6 +396,8 @@ export class Grenades {
   }
   // Overhead hits share damage and armour rules, but project onto the ground.
   // Their cast owns the effects. Only a detonation has pressure and hits cover.
+  // Blast and pressure radiate through cover. Only the incoming projectile
+  // and the resulting displacement collide with the intervening walls.
   explode(center, blast = this.frag, { ignore = null, normal, source = this.combat.player,
     enemies = this.ballistics.friendlyFire || source === this.combat.player || !!source.combat } = EMPTY_OPTIONS) {
     const { combat, blastArea: zone, blastChest: chest, blastHit: hit, blastEnemies } = this, { ai, player } = combat, { overhead } = blast;
@@ -453,12 +453,9 @@ export class Grenades {
       const pushOnly = impulseOnly || distance >= blast.radius;
       const shear = !impulseOnly && r.breakable?.shear;
       if (distance >= reach || (pushOnly && !v.body && !shear)) continue;
-      this.blastProp = r;
-      if (distance > 1e-6 && combat.ai.sight.traceSolid(center, point, this.blastTrace)) continue;
       if (!pushOnly || shear) combat.cover.blast(r, center, blast, distance, reach);
       if (v.body && r.hp > 0 && combat.damage.staggerRule?.blast) blastVehicle(v, center, point, distance, blast, reach);
     }
-    this.blastProp = null;
   }
   blastDamage(target, blast, distance, enemy, vertical = false) {
     const { blastHit: hit, blastChest: chest } = this;
@@ -472,8 +469,6 @@ export class Grenades {
       if (contact) distance = 0;
     }
     if (distance >= this.blastArea.radius) return;
-    const block = !blast.overhead && this.combat.ai.sight.traceSolid(hit.from, chest, this.blastTrace);
-    if (block && block.t <= 0.98) return;
     const rule = this.combat.damage.staggerRule;
     hit.pushScale = blast.overhead ? 0 : blastPushScale(distance, blast, rule?.blast);
     if (distance >= blast.radius) return shockwaveStep(target, hit, rule,

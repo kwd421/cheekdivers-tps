@@ -22,10 +22,11 @@ export const VEHICLE_SOUNDS = {
   bigwood: {
     events: {
       bend: { sample:"creak", gain:.145, cutoff:3400 },
+      unfold: { sample:"branch", gain:.163 },
       palm: { sample:"bodyThud", gain:.12 },
       scoop: { sample:"giantRise", gain:.22 },
       latch: { sample:"doorSeat", gain:.19, cutoff:2100 },
-      spring: { sample:"cast", gain:.235 },
+      spring: { sample:"springBack", gain:.225 },
       land: { sample:"stepEarth", gain:.34 },
       ram: { synth:"thud" }, crash: { synth:"thud" },
       broken: { sample:"shelfCrash", gain:.32 },

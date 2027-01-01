@@ -1,3 +1,4 @@
+import apple from "../../../assets/props/field/apple.json" with { type:"json" };
 import * as THREE from "three";
 import { AMMO_ART } from "../../content/item-media.js";
 
@@ -69,7 +70,21 @@ export function kingSugar(segments=24) {
   for(let i=0;i<uv.count;i++)uv.setY(i,.5+Math.asin(2*position.getY(i))/Math.PI);
   return g.rotateX(.3);
 }
+// Rigid fruit from the suit, normalized like the other sweets. One material for the bark,
+// flesh, leaf and painted glint, shared by every projectile.
+function orchard() {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(apple.pos, 3));
+  geometry.setAttribute("color", new THREE.Uint8BufferAttribute(apple.rgb, 3, true));
+  geometry.setIndex(apple.index);
+  geometry.scale(6.25,6.25,6.25);
+  geometry.computeVertexNormals();
+  const body = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.51 });
+  geometry.userData.shared = body.userData.shared = true;
+  return { geometry, body, size:.182, tracer:0xff6839 };
+}
 export const sweets = {
+  apple: orchard(),
   candy: { geometry:kingSugar(), art:candySkin() },
   star: { geometry:starSugar(), art:AMMO_ART.AP },
 };
